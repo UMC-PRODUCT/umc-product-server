@@ -8,27 +8,27 @@ import com.umc.product.authorization.domain.exception.AuthorizationDomainExcepti
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
-import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailUseCase;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuDetailInfo;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuDetailV2Info;
 
 import lombok.RequiredArgsConstructor;
 
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class RecruitingGisuQueryService implements GetRecruitingGisuDetailUseCase {
+public class RecruitingGisuV2QueryService implements GetRecruitingGisuDetailV2UseCase {
 
     private final CheckChallengerAuthorityUseCase checkChallengerAuthorityUseCase;
     private final GetGisuUseCase getGisuUseCase;
 
     @Override
-    public RecruitingGisuDetailInfo getById(Long gisuId, Long requesterMemberId) {
+    public RecruitingGisuDetailV2Info getById(Long gisuId, Long requesterMemberId) {
         if (!checkChallengerAuthorityUseCase.isCentralMemberInGisu(requesterMemberId, gisuId)) {
             throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
         }
 
         GisuInfo gisu = getGisuUseCase.getById(gisuId);
         boolean canManage = checkChallengerAuthorityUseCase.isCentralCoreInGisu(requesterMemberId, gisuId);
-        return RecruitingGisuDetailInfo.of(gisu, canManage);
+        return RecruitingGisuDetailV2Info.of(gisu, canManage);
     }
 }

@@ -190,6 +190,8 @@ V2 REST 경로는 `/api/v2/recruiting`에서 시작한다. 관리자 API는 `/ap
 | `application/port/in/query`와 `application/service/query` | 조회 계약, 자원 범위와 권한 확인, 읽기 전용 트랜잭션 |
 | `application/port/in/command`와 `application/service/command` | 생성·수정·삭제 계약, 변경 권한과 도메인 규칙 검증, 쓰기 트랜잭션 |
 
+V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 전용 타입은 `V2Controller`, `V2Request`, `V2Response`, `V2UseCase`, `V2Info`, `V2QueryService`처럼 이름에 버전을 표시한다.
+
 | 식별자 | 기준 |
 |---|---|
 | `gisuId` | Organization 기수의 ID. 화면에 표시하는 기수 번호는 `generation`이다. |
@@ -206,7 +208,7 @@ V2 REST 경로는 `/api/v2/recruiting`에서 시작한다. 관리자 API는 `/ap
 - `canEdit`과 `canDelete`는 대상 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`에게 `true`다. 두 값은 역할 권한을 나타낸다.
 - 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
 
-`RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailUseCase`를 호출한다. `RecruitingGisuQueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다.
+`RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
 
 ### V2 후속 작업
 

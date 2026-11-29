@@ -2,12 +2,12 @@ package com.umc.product.recruiting.adapter.in.web.v2.dto.response;
 
 import java.time.Instant;
 
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuDetailInfo;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuDetailV2Info;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(description = "리크루팅 관리자 기수 상세")
-public record RecruitingGisuDetailResponse(
+@Schema(description = "리크루팅 V2 관리자 기수 상세")
+public record RecruitingGisuDetailV2Response(
     Long gisuId,
     Long generation,
     Instant startAt,
@@ -18,8 +18,8 @@ public record RecruitingGisuDetailResponse(
     @Schema(description = "요청자가 대상 기수를 삭제할 권한이 있는지 여부")
     boolean canDelete
 ) {
-    public static RecruitingGisuDetailResponse from(RecruitingGisuDetailInfo info) {
-        return new RecruitingGisuDetailResponse(
+    public static RecruitingGisuDetailV2Response from(RecruitingGisuDetailV2Info info) {
+        return new RecruitingGisuDetailV2Response(
             info.gisuId(),
             info.generation(),
             info.startAt(),

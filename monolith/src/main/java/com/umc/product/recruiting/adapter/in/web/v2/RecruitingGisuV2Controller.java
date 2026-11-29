@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
-import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailResponse;
-import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailUseCase;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailV2Response;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "Recruiting V2 | 기수 설정", description = "리크루팅 관리자용 기수 설정을 조회합니다.")
 public class RecruitingGisuV2Controller {
 
-    private final GetRecruitingGisuDetailUseCase getRecruitingGisuDetailUseCase;
+    private final GetRecruitingGisuDetailV2UseCase getRecruitingGisuDetailV2UseCase;
 
     @GetMapping("/{gisuId}")
     @Operation(
@@ -32,12 +32,12 @@ public class RecruitingGisuV2Controller {
         summary = "리크루팅 관리자 기수 상세 조회",
         description = "대상 기수의 중앙운영사무국 구성원과 SUPER_ADMIN이 기수 정보와 편집·삭제 권한을 조회합니다."
     )
-    public RecruitingGisuDetailResponse getGisu(
+    public RecruitingGisuDetailV2Response getGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
         @PathVariable @Positive Long gisuId
     ) {
-        return RecruitingGisuDetailResponse.from(
-            getRecruitingGisuDetailUseCase.getById(gisuId, memberPrincipal.getMemberId())
+        return RecruitingGisuDetailV2Response.from(
+            getRecruitingGisuDetailV2UseCase.getById(gisuId, memberPrincipal.getMemberId())
         );
     }
 }
