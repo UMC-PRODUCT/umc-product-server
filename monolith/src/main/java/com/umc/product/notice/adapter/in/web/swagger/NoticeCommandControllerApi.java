@@ -30,8 +30,19 @@ public interface NoticeCommandControllerApi {
             ### 작성 권한
 
             작성 권한은 대상 기수와 별개로 현재 활성 기수의 역할을 기준으로 확인합니다.
-            교내 운영진은 본인 학교의 모든 파트에 작성할 수 있으며, 파트 미지정 학교 전체 공지는 회장·부회장만 작성할 수 있습니다.
+            교내 운영진은 본인 학교의 모든 파트에 작성할 수 있으며, 교내 직책 중 회장·부회장은 파트 미지정 학교 전체 공지도 작성할 수 있습니다.
             지부장은 운영진 공지를 작성할 수 없습니다. SUPER_ADMIN의 기존 작성 권한은 유지합니다.
+
+            #### 중앙 직책으로 작성하는 챌린저 공지 (`targetNoticeTab=CHALLENGER`)
+
+            | 작성자 | 특정 기수 (`targetGisuId` 지정) | 모든 기수 (`targetGisuId=null`) |
+            |---|---|---|
+            | 총괄·부총괄·중앙 운영국원 | 전국, 특정 지부 또는 특정 학교 | 전국 전체 |
+            | 중앙 교육국원 | 전국 | 작성 불가 |
+
+            특정 기수에서는 각 범위에 `targetParts`를 선택할 수 있습니다. 지부와 학교는 동시에 지정할 수 없습니다.
+            선택한 지부가 대상 기수에 속하지 않으면 400(NOTICE-0010)을 반환합니다.
+            모든 기수의 전국 전체를 대상으로 할 때는 지부·학교 ID를 비우고, `targetParts`는 생략하거나 빈 배열로 보냅니다.
 
             ### 알림 발송 조건
 
@@ -83,6 +94,10 @@ public interface NoticeCommandControllerApi {
         @ApiResponse(
             responseCode = "400",
             description = "잘못된 요청"
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "대상 범위에 대한 작성 권한이 없습니다 (NOTICE-0009)."
         )
     })
     CreateNoticeResponse createNotice(

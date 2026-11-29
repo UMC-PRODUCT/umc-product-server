@@ -1,5 +1,9 @@
 package com.umc.product.notice.domain.enums;
 
+import static com.umc.product.common.domain.enums.ChallengerRoleType.CENTRAL_OPERATING_TEAM_MEMBER;
+import static com.umc.product.common.domain.enums.ChallengerRoleType.CENTRAL_PRESIDENT;
+import static com.umc.product.common.domain.enums.ChallengerRoleType.CENTRAL_VICE_PRESIDENT;
+
 import com.umc.product.authorization.application.port.in.query.GetChallengerRoleUseCase;
 import com.umc.product.notice.domain.NoticeTargetInfo;
 import com.umc.product.notice.domain.exception.NoticeDomainException;
@@ -14,14 +18,14 @@ public enum NoticeTargetPattern {
     ALL_GISU_ALL_TARGET(false, false, false, false) {
         @Override
         public boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase) {
-            return useCase.isCentralCoreInAnyGisu(memberId);
+            return canWriteAcrossOrganizations(memberId, info.targetGisuId(), useCase);
         }
     },
 
     ALL_GISU_SPECIFIC_SCHOOL(false, false, true, false) {
         @Override
         public boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase) {
-            return useCase.isSchoolCoreInAnyGisu(memberId, info.targetSchoolId());
+            return useCase.isSchoolCoreInGisu(memberId, info.targetGisuId(), info.targetSchoolId());
         }
     },
 
@@ -65,28 +69,32 @@ public enum NoticeTargetPattern {
     SPECIFIC_GISU_SPECIFIC_SCHOOL(true, false, true, false) {
         @Override
         public boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase) {
-            return useCase.isSchoolCoreInGisu(memberId, info.targetGisuId(), info.targetSchoolId());
+            return useCase.isSchoolCoreInGisu(memberId, info.targetGisuId(), info.targetSchoolId())
+                || canWriteAcrossOrganizations(memberId, info.targetGisuId(), useCase);
         }
     },
 
     SPECIFIC_GISU_SPECIFIC_SCHOOL_WITH_PART(true, false, true, true) {
         @Override
         public boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase) {
-            return useCase.isSchoolAdminInGisu(memberId, info.targetGisuId(), info.targetSchoolId());
+            return useCase.isSchoolAdminInGisu(memberId, info.targetGisuId(), info.targetSchoolId())
+                || canWriteAcrossOrganizations(memberId, info.targetGisuId(), useCase);
         }
     },
 
     SPECIFIC_GISU_SPECIFIC_CHAPTER(true, true, false, false) {
         @Override
         public boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase) {
-            return useCase.isChapterPresidentInGisu(memberId, info.targetGisuId(), info.targetChapterId());
+            return useCase.isChapterPresidentInGisu(memberId, info.targetGisuId(), info.targetChapterId())
+                || canWriteAcrossOrganizations(memberId, info.targetGisuId(), useCase);
         }
     },
 
     SPECIFIC_GISU_SPECIFIC_CHAPTER_WITH_PART(true, true, false, true) {
         @Override
         public boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase) {
-            return useCase.isChapterPresidentInGisu(memberId, info.targetGisuId(), info.targetChapterId());
+            return useCase.isChapterPresidentInGisu(memberId, info.targetGisuId(), info.targetChapterId())
+                || canWriteAcrossOrganizations(memberId, info.targetGisuId(), useCase);
         }
     },
 
@@ -201,6 +209,12 @@ public enum NoticeTargetPattern {
         }
     }
 
+    private static boolean canWriteAcrossOrganizations(Long memberId, Long authorityGisuId,
+                                                       GetChallengerRoleUseCase useCase) {
+        return useCase.hasAnyRoleTypeInGisu(memberId, authorityGisuId,
+            CENTRAL_PRESIDENT, CENTRAL_VICE_PRESIDENT, CENTRAL_OPERATING_TEAM_MEMBER);
+    }
+
     private static boolean hasStaffWritePermission(NoticeTargetInfo info, Long memberId,
                                                    GetChallengerRoleUseCase useCase) {
         if (info.targetNoticeTab() == NoticeTab.CENTRAL_MEMBER) {
@@ -217,7 +231,7 @@ public enum NoticeTargetPattern {
         return useCase.isCentralMemberInGisu(memberId, info.targetGisuId());
     }
 
-    public abstract boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase);
+    abstract boolean validatePermission(NoticeTargetInfo info, Long memberId, GetChallengerRoleUseCase useCase);
 
     public void validateTargetSetting(NoticeTargetInfo info) {
         switch (this) {
@@ -238,12 +252,7 @@ public enum NoticeTargetPattern {
 
     public boolean validatePermissionInGisu(NoticeTargetInfo info, Long memberId,
                                              GetChallengerRoleUseCase useCase, Long authorityGisuId) {
-        if (this == ALL_GISU_ALL_TARGET) {
-            return useCase.isCentralCoreInGisu(memberId, authorityGisuId);
-        }
-        if (this == ALL_GISU_SPECIFIC_SCHOOL) {
-            return useCase.isSchoolCoreInGisu(memberId, authorityGisuId, info.targetSchoolId());
-        }
+        // 대상 조합은 이미 결정됐고, 작성자의 직책은 모든 조합에서 활성 기수를 기준으로 확인한다.
         return validatePermission(new NoticeTargetInfo(authorityGisuId, info.targetChapterId(),
             info.targetSchoolId(), info.targetParts(), info.targetNoticeTab()), memberId, useCase);
     }

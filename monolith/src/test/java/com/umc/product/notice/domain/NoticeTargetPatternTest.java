@@ -1,6 +1,8 @@
 package com.umc.product.notice.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.umc.product.authorization.application.port.in.query.GetChallengerRoleUseCase;
 import com.umc.product.common.domain.enums.ChallengerPart;
+import com.umc.product.common.domain.enums.ChallengerRoleType;
 import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.notice.domain.enums.NoticeTargetPattern;
 
@@ -42,7 +45,7 @@ class NoticeTargetPatternTest {
         boolean result = NoticeTargetPattern.from(target).validatePermissionInGisu(target, 1L, roles, 10L);
         // then
         assertThat(result).isFalse();
-        verify(roles).isCentralCoreInGisu(1L, 10L);
+        verify(roles).hasAnyRoleTypeInGisu(eq(1L), eq(10L), any(ChallengerRoleType[].class));
         verify(roles, never()).isCentralCoreInAnyGisu(1L);
     }
 

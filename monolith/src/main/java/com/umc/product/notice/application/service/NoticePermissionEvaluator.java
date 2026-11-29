@@ -53,14 +53,16 @@ public class NoticePermissionEvaluator implements ResourcePermissionEvaluator {
 
         // WRITE는 별도로 지원하지 않음, Service에서 직접 확인함
 
-        NoticeTargetInfo targetInfo =
-            getNoticeTargetUseCase.findByNoticeId(resourcePermission.getResourceIdAsLong());
+        Long noticeId = resourcePermission.getResourceIdAsLong();
+        NoticeTargetInfo targetInfo = getNoticeTargetUseCase.findByNoticeId(noticeId);
 
         return switch (resourcePermission.permission()) {
             case READ -> canReadNotice(subjectAttributes, targetInfo);
-            case EDIT, DELETE -> canDeleteOrEditNotice(subjectAttributes, resourcePermission);
-            // TODO: Check는 임시로 Manage랑 동일하게 적용, 하나야 수정해줘!
-            case MANAGE, CHECK -> canManageNotice(subjectAttributes, targetInfo);
+            case EDIT, DELETE -> subjectAttributes.toAuthoritySnapshot().isSuperAdmin()
+                || isAuthor(subjectAttributes.memberId(), noticeId);
+            case MANAGE -> canManageNotice(subjectAttributes, targetInfo);
+            case CHECK -> canManageNotice(subjectAttributes, targetInfo)
+                || isAuthor(subjectAttributes.memberId(), noticeId);
             default -> throw new AuthorizationDomainException(AuthorizationErrorCode.PERMISSION_TYPE_NOT_IMPLEMENTED,
                 "NoticePE에서 해당 PermissionType을 지원하지 않습니다: " + resourcePermission.permission());
         };
@@ -123,15 +125,11 @@ public class NoticePermissionEvaluator implements ResourcePermissionEvaluator {
         };
     }
 
-    private boolean canDeleteOrEditNotice(SubjectAttributes subjectAttributes, ResourcePermission resourcePermission) {
-        if (subjectAttributes.toAuthoritySnapshot().isSuperAdmin()) {
-            return true;
-        }
-
-        Notice notice = loadNoticePort.findNoticeById(resourcePermission.getResourceIdAsLong())
+    private boolean isAuthor(Long memberId, Long noticeId) {
+        Notice notice = loadNoticePort.findNoticeById(noticeId)
             .orElseThrow(() -> new NoticeDomainException(NoticeErrorCode.NOTICE_NOT_FOUND));
 
-        return Objects.equals(subjectAttributes.memberId(), notice.getAuthorMemberId());
+        return Objects.equals(memberId, notice.getAuthorMemberId());
     }
 
     /**
