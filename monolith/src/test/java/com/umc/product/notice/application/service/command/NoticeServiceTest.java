@@ -306,6 +306,7 @@ class NoticeServiceTest {
 
     private static Stream<NoticeTargetInfo> 잘못된_대상_조합() {
         return Stream.of(
+            new NoticeTargetInfo(null, null, null, List.of(ChallengerPart.WEB_PRODUCT_ENGINEER), NoticeTab.CHALLENGER),
             new NoticeTargetInfo(null, 3L, null, List.of(), NoticeTab.CHALLENGER),
             new NoticeTargetInfo(null, null, 5L, List.of(ChallengerPart.WEB_PRODUCT_ENGINEER), NoticeTab.CHALLENGER),
             new NoticeTargetInfo(GISU_ID, 3L, 5L, List.of(), NoticeTab.CHALLENGER),

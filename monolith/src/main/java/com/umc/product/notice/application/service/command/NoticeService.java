@@ -45,6 +45,7 @@ import com.umc.product.notice.domain.exception.NoticeDomainException;
 import com.umc.product.notice.domain.exception.NoticeErrorCode;
 import com.umc.product.notification.application.port.in.RequestFcmNotificationUseCase;
 import com.umc.product.notification.application.port.in.dto.RequestFcmNotificationCommand;
+import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -79,6 +80,7 @@ public class NoticeService implements ManageNoticeUseCase {
     private final GetNoticeTargetUseCase getNoticeTargetUseCase;
     private final ManageNoticeContentUseCase manageNoticeContentUseCase;
     private final RequestFcmNotificationUseCase requestFcmNotificationUseCase;
+    private final GetChapterUseCase getChapterUseCase;
     private final GetGisuUseCase getGisuUseCase;
     private final NoticeAudienceResolver noticeAudienceResolver;
     private final NoticeReadAudienceService noticeReadAudienceService;
@@ -105,10 +107,15 @@ public class NoticeService implements ManageNoticeUseCase {
     )
     @Override
     public Long createNotice(CreateNoticeCommand command) {
-        validateSelectableTargetParts(command.targetInfo());
+        NoticeTargetInfo target = command.targetInfo();
+        validateSelectableTargetParts(target);
 
-        if (!validateNoticeWritePermission(command.targetInfo(), command.memberId())) {
+        if (!validateNoticeWritePermission(target, command.memberId())) {
             throw new NoticeDomainException(NoticeErrorCode.NO_WRITE_PERMISSION);
+        }
+        if (target.targetChapterId() != null
+            && !target.targetGisuId().equals(getChapterUseCase.getGisuIdByChapterId(target.targetChapterId()))) {
+            throw new NoticeDomainException(NoticeErrorCode.INVALID_TARGET_SETTING, "대상 기수에 속한 지부를 선택해주세요.");
         }
 
         Notice notice = Notice.create(
@@ -124,11 +131,11 @@ public class NoticeService implements ManageNoticeUseCase {
 
         saveNoticeTargetPort.save(NoticeTarget.builder()
             .noticeId(savedNotice.getId())
-            .targetGisuId(command.targetInfo().targetGisuId())
-            .targetChapterId(command.targetInfo().targetChapterId())
-            .targetSchoolId(command.targetInfo().targetSchoolId())
-            .targetChallengerPart(command.targetInfo().targetParts())
-            .targetNoticeTab(command.targetInfo().targetNoticeTab())
+            .targetGisuId(target.targetGisuId())
+            .targetChapterId(target.targetChapterId())
+            .targetSchoolId(target.targetSchoolId())
+            .targetChallengerPart(target.targetParts())
+            .targetNoticeTab(target.targetNoticeTab())
             .build()
         );
 
@@ -140,7 +147,7 @@ public class NoticeService implements ManageNoticeUseCase {
             requestFcmNotificationUseCase.request(
                 RequestFcmNotificationCommand.builder()
                     .requesterMemberId(command.memberId())
-                    .memberIds(noticeAudienceResolver.resolve(command.targetInfo()))
+                    .memberIds(noticeAudienceResolver.resolve(target))
                     .title(alarmTitle)
                     .body(alarmBody)
                     .deepLink("umc://notice/" + savedNotice.getId())
