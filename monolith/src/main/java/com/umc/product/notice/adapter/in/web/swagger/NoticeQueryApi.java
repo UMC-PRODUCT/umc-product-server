@@ -211,7 +211,7 @@ public interface NoticeQueryApi {
     @Operation(
         operationId = "NOTICE-004",
         summary = "공지사항 읽음 통계 조회",
-        description = "공지사항의 전체 대상자 수, 읽은 수, 안 읽은 수 통계를 조회합니다."
+        description = "공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 전체 대상자 수, 읽은 수, 안 읽은 수를 조회합니다."
     )
     GetNoticeStaticsResponse getNoticeReadStatics(
         @Parameter(description = "공지사항 ID", required = true, example = "1")
@@ -222,7 +222,7 @@ public interface NoticeQueryApi {
         operationId = "NOTICE-005",
         summary = "공지사항 읽음 현황 상세 조회",
         description = """
-            공지사항을 읽은/안읽은 사용자 목록을 커서 기반 페이징으로 조회합니다.
+            공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 읽은 사람과 안 읽은 사람의 명단을 커서 기반으로 조회합니다.
 
             - `status=READ` → 읽은 사람 목록
             - `status=UNREAD` → 안 읽은 사람 목록
