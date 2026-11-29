@@ -117,7 +117,8 @@ class RecruitingRestContractTest {
                 "RECRUITING-ADMIN-082",
                 "RECRUITING-ADMIN-083",
                 "RECRUITING-ADMIN-091",
-                "RECRUITING-ADMIN-092"
+                "RECRUITING-ADMIN-092",
+                "RECRUITING-ADMIN-201"
             );
     }
 
