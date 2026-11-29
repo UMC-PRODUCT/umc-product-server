@@ -2,6 +2,11 @@ package com.umc.product.notice.application.service.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 
@@ -9,13 +14,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 import com.umc.product.authorization.application.port.out.SaveChallengerRolePort;
 import com.umc.product.authorization.domain.ChallengerRole;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.common.domain.enums.ChallengerRoleType;
+import com.umc.product.member.application.port.out.SaveMemberPort;
+import com.umc.product.member.domain.Member;
+import com.umc.product.notice.adapter.in.web.dto.request.CreateNoticeRequest;
 import com.umc.product.notice.application.port.in.command.ManageNoticeUseCase;
 import com.umc.product.notice.application.port.in.command.dto.CreateNoticeCommand;
 import com.umc.product.notice.application.port.out.LoadNoticeTargetPort;
@@ -28,7 +38,6 @@ import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChapterFixture;
 import com.umc.product.support.fixture.GisuFixture;
-import com.umc.product.support.fixture.MemberFixture;
 import com.umc.product.support.fixture.SchoolFixture;
 
 @DisplayName("중앙 직책의 챌린저 공지 작성 범위")
@@ -41,25 +50,28 @@ class NoticeChallengerWritePermissionIntegrationTest extends IntegrationTestSupp
     @Autowired private GisuFixture gisuFixture;
     @Autowired private ChapterFixture chapters;
     @Autowired private SchoolFixture schools;
-    @Autowired private MemberFixture members;
+    @Autowired private SaveMemberPort members;
     @Autowired private ChallengerFixture challengers;
 
     private Long activeGisuId;
     private Long previousGisuId;
     private Long chapterId;
     private Long schoolId;
+    private Long authorSchoolId;
     private Long memberId;
     private Long challengerId;
 
     @BeforeEach
     void setUp() {
-        activeGisuId = gisus.findActiveGisu().orElseGet(() -> gisuFixture.활성_기수(9711L)).getId();
+        var activeGisu = gisus.findActiveGisu().orElseGet(() -> gisuFixture.활성_기수(9711L));
+        activeGisuId = activeGisu.getId();
         var previousGisu = gisuFixture.비활성_기수(9710L);
         previousGisuId = previousGisu.getId();
         var chapter = chapters.지부(previousGisu);
         chapterId = chapter.getId();
         schoolId = schools.지부에_소속된_학교("공지 대상 학교", chapter).getId();
-        memberId = members.일반("공지작성자").getId();
+        authorSchoolId = schools.지부에_소속된_학교("작성자 학교", chapters.지부(activeGisu)).getId();
+        memberId = members.save(Member.create("작성자", "작성자", "author@example.com", authorSchoolId, null)).getId();
         challengerId = challengers.웹(memberId, activeGisuId).getId();
     }
 
@@ -79,6 +91,25 @@ class NoticeChallengerWritePermissionIntegrationTest extends IntegrationTestSupp
         expectSaved(new NoticeTargetInfo(null, null, null, List.of(), NoticeTab.CHALLENGER));
         expectDenied(new NoticeTargetInfo(null, null, schoolId, List.of(), NoticeTab.CHALLENGER));
         expectDenied(new NoticeTargetInfo(activeGisuId, null, schoolId, List.of(), NoticeTab.SCHOOL_CORE));
+    }
+
+    @Test
+    void 대상_기수와_지부_소속_기수가_다르면_400을_반환하고_공지를_저장하지_않는다() throws Exception {
+        // given
+        roles.save(ChallengerRole.create(challengerId, ChallengerRoleType.CENTRAL_OPERATING_TEAM_MEMBER,
+            null, null, activeGisuId));
+        setUpToken("notice-token", memberId);
+        var target = new NoticeTargetInfo(activeGisuId, chapterId, null, List.of(), NoticeTab.CHALLENGER);
+        var request = new CreateNoticeRequest("제목", "내용", true, false, target, null);
+
+        // when & then
+        mockMvc.perform(post("/api/v1/notices")
+                .header("Authorization", "Bearer notice-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(NoticeErrorCode.INVALID_TARGET_SETTING.getCode()));
+        assertThat(entityManager.createQuery("select count(n) from Notice n", Long.class).getSingleResult()).isZero();
     }
 
     @Test
@@ -103,13 +134,47 @@ class NoticeChallengerWritePermissionIntegrationTest extends IntegrationTestSupp
         roles.save(ChallengerRole.create(challengerId, ChallengerRoleType.CENTRAL_EDUCATION_TEAM_MEMBER,
             null, null, activeGisuId));
         roles.save(ChallengerRole.create(challengerId, ChallengerRoleType.SCHOOL_PRESIDENT,
-            schoolId, null, activeGisuId));
+            authorSchoolId, null, activeGisuId));
 
         // when & then
-        expectSaved(new NoticeTargetInfo(activeGisuId, null, schoolId, List.of(), NoticeTab.CHALLENGER));
-        expectSaved(new NoticeTargetInfo(null, null, schoolId, List.of(), NoticeTab.CHALLENGER));
-        Long otherSchoolId = schools.학교("다른 학교").getId();
-        expectDenied(new NoticeTargetInfo(activeGisuId, null, otherSchoolId, List.of(), NoticeTab.CHALLENGER));
+        expectSaved(new NoticeTargetInfo(activeGisuId, null, authorSchoolId, List.of(), NoticeTab.CHALLENGER));
+        expectSaved(new NoticeTargetInfo(null, null, authorSchoolId, List.of(), NoticeTab.CHALLENGER));
+        expectDenied(new NoticeTargetInfo(activeGisuId, null, schoolId, List.of(), NoticeTab.CHALLENGER));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"read-statics, $.result.unreadCount", "read-status, $.result.content.length()"})
+    void 대상_학교의_관리_권한이_없는_중앙_운영국원은_본인_공지의_수신_현황만_조회한다(String path, String unreadCountPath) throws Exception {
+        // given
+        Long recipientId = members.save(Member.create("수신자", "수신자", "recipient@example.com", schoolId, null)).getId();
+        challengers.웹(recipientId, previousGisuId);
+        Long otherMemberId = members.save(Member.create("운영국원", "운영국원", "other@example.com", authorSchoolId, null))
+            .getId();
+        Long otherChallengerId = challengers.웹(otherMemberId, activeGisuId).getId();
+        for (Long id : List.of(challengerId, otherChallengerId)) {
+            roles.save(ChallengerRole.create(id, ChallengerRoleType.CENTRAL_OPERATING_TEAM_MEMBER,
+                null, null, activeGisuId));
+        }
+        setUpToken("author-token", memberId);
+        setUpToken("other-token", otherMemberId);
+        Long noticeId = notices.createNotice(command(new NoticeTargetInfo(previousGisuId, null, schoolId,
+            List.of(), NoticeTab.CHALLENGER)));
+
+        // when & then
+        String url = "/api/v1/notices/{noticeId}/" + path;
+        mockMvc.perform(get(url, noticeId).header("Authorization", "Bearer author-token")
+                .param("filterType", "ALL").param("status", "UNREAD"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(unreadCountPath).value(1));
+        mockMvc.perform(get(url, noticeId).header("Authorization", "Bearer other-token")
+                .param("filterType", "ALL").param("status", "UNREAD"))
+            .andExpect(status().isForbidden());
+    }
+
+    private void setUpToken(String token, Long tokenMemberId) {
+        given(jwtTokenProvider.validateAccessToken(token)).willReturn(true);
+        given(jwtTokenProvider.parseAccessToken(token)).willReturn(tokenMemberId);
+        given(jwtTokenProvider.getRolesFromAccessToken(token)).willReturn(List.of());
     }
 
     private void expectSaved(NoticeTargetInfo target) {
