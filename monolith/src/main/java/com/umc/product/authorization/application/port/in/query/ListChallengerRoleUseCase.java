@@ -6,7 +6,7 @@ import java.util.Set;
 
 import com.umc.product.authorization.application.port.in.query.dto.ChallengerRoleBasicInfo;
 import com.umc.product.authorization.application.port.in.query.dto.ChallengerRoleInfo;
-import com.umc.product.authorization.domain.RoleAttribute;
+import com.umc.product.authorization.application.port.in.query.dto.MemberReadAccessInfo;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.common.domain.enums.ChallengerRoleType;
 
@@ -29,6 +29,6 @@ public interface ListChallengerRoleUseCase {
 
     Set<ChallengerPart> listResponsiblePartsByMemberIdAndGisuId(Long memberId, Long gisuId);
 
-    /** 대상 기수의 역할과 기수에 관계없이 열람 가능한 총괄단 역할을 회원별로 조회한다. 기수가 없으면 전체 역할을 조회한다. */
-    Map<Long, List<RoleAttribute>> mapRolesByMemberIncludingCentralCore(Long gisuId);
+    /** 대상 기수의 운영진, 다른 기수의 총괄단 및 시스템 관리자의 열람 권한 범위를 회원별로 조회합니다. */
+    MemberReadAccessInfo getMemberReadAccess(Long gisuId);
 }

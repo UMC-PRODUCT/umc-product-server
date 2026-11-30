@@ -145,5 +145,8 @@ public interface GetChallengerUseCase {
     Map<Long, List<ChallengerBasicInfo>> getHistoriesForActiveOrGraduatedMembers(
         Long gisuId, Set<Long> additionalMemberIds);
 
+    /** 지정한 챌린저 ID 소유자에게 같은 활동·수료 기준을 적용하고 그 회원들의 전체 기수 이력을 반환한다. */
+    Map<Long, List<ChallengerBasicInfo>> getEligibleHistoriesByChallengerIds(Long gisuId, Set<Long> challengerIds);
+
     List<ChallengerBasicInfo> listBasicByIds(Set<Long> challengerIds);
 }

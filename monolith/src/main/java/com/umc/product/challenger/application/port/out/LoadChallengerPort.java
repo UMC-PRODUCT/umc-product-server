@@ -84,4 +84,6 @@ public interface LoadChallengerPort {
     List<Challenger> findLatestPerMember();
 
     List<Challenger> listByGisuOrMemberIds(Long gisuId, Set<Long> memberIds);
+
+    List<Challenger> listHistoriesByChallengerIds(Set<Long> challengerIds);
 }

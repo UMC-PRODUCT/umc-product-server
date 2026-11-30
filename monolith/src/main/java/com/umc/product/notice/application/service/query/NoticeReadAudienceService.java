@@ -2,26 +2,20 @@ package com.umc.product.notice.application.service.query;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.authorization.application.port.in.query.ListChallengerRoleUseCase;
-import com.umc.product.authorization.domain.RoleAttribute;
-import com.umc.product.authorization.domain.SubjectAttributes;
-import com.umc.product.authorization.domain.SubjectAttributes.GisuChallengerInfo;
-import com.umc.product.authorization.domain.SystemRoleType;
+import com.umc.product.authorization.application.port.in.query.dto.MemberReadAccessInfo;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerBasicInfo;
 import com.umc.product.member.application.port.in.query.GetMemberUseCase;
-import com.umc.product.member.application.port.in.query.ListMemberSystemRoleUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberBasicInfo;
 import com.umc.product.notice.application.port.in.query.dto.GetNoticeStatusQuery;
 import com.umc.product.notice.application.port.out.LoadNoticeReadPort;
@@ -48,21 +42,11 @@ public class NoticeReadAudienceService {
     private final GetChallengerUseCase getChallengerUseCase;
     private final GetMemberUseCase getMemberUseCase;
     private final ListChallengerRoleUseCase listChallengerRoleUseCase;
-    private final ListMemberSystemRoleUseCase listMemberSystemRoleUseCase;
     private final GetChapterUseCase getChapterUseCase;
 
-    public List<Long> listUnreadRecipientMemberIds(Long noticeId, Set<Long> requestedChallengerIds) {
-        return listUnreadRecipientMemberIds(noticeId, requestedChallengerIds::contains);
-    }
-
     public List<Long> listAllUnreadRecipientMemberIds(Long noticeId) {
-        return listUnreadRecipientMemberIds(noticeId, id -> true);
-    }
-
-    private List<Long> listUnreadRecipientMemberIds(Long noticeId, Predicate<Long> includesChallenger) {
         return listReaders(noticeId).stream()
             .filter(reader -> reader.readId() == null)
-            .filter(reader -> includesChallenger.test(reader.challenger().challengerId()))
             .map(reader -> reader.challenger().memberId())
             .toList();
     }
@@ -71,14 +55,9 @@ public class NoticeReadAudienceService {
         NoticeTargetInfo target = loadNoticeTargetPort.findByNoticeId(noticeId)
             .map(NoticeTargetInfo::from)
             .orElseThrow(() -> new NoticeDomainException(NoticeErrorCode.NOTICE_NOT_FOUND));
-        Map<Long, List<RoleAttribute>> roles = listChallengerRoleUseCase
-            .mapRolesByMemberIncludingCentralCore(target.targetGisuId());
-        Set<Long> admins = listMemberSystemRoleUseCase.listSuperAdminMemberIds();
-        // 다른 기수의 총괄단이나 시스템 관리자도 기수 공지를 열람할 수 있다.
-        Set<Long> staffMemberIds = new HashSet<>(roles.keySet());
-        staffMemberIds.addAll(admins);
+        MemberReadAccessInfo access = listChallengerRoleUseCase.getMemberReadAccess(target.targetGisuId());
         Map<Long, List<ChallengerBasicInfo>> byMember = getChallengerUseCase
-            .getHistoriesForActiveOrGraduatedMembers(target.targetGisuId(), staffMemberIds);
+            .getHistoriesForActiveOrGraduatedMembers(target.targetGisuId(), access.staffMemberIds());
         List<ChallengerBasicInfo> challengers = byMember.values().stream().flatMap(List::stream).toList();
         Map<Long, MemberBasicInfo> members = getMemberUseCase.findAllBasicByIds(byMember.keySet());
         Map<Long, Map<Long, ChapterInfo>> chapters = loadChapters(target, challengers, members);
@@ -87,11 +66,7 @@ public class NoticeReadAudienceService {
         List<Reader> readers = new ArrayList<>();
         for (MemberBasicInfo member : members.values()) {
             List<ChallengerBasicInfo> history = byMember.get(member.memberId());
-            List<GisuChallengerInfo> gisus = history.stream().map(c -> new GisuChallengerInfo(
-                c.gisuId(), chapterId(chapters, c.gisuId(), member.schoolId()), c.part(), c.challengerId())).toList();
-            SubjectAttributes subject = new SubjectAttributes(member.memberId(), member.schoolId(), gisus,
-                roles.getOrDefault(member.memberId(), List.of()),
-                admins.contains(member.memberId()) ? Set.of(SystemRoleType.SUPER_ADMIN) : Set.of());
+            var subject = access.subjectFor(member, history, gisuId -> chapterId(chapters, gisuId, member.schoolId()));
             if (NoticeReadPolicy.canRead(subject, target,
                 gisuId -> chapterId(chapters, gisuId, target.targetSchoolId()))) {
                 // 명단에는 대상 기수 이력을 우선 표시하고, 없으면 가장 최근 기수 이력을 표시한다.

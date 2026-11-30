@@ -206,7 +206,9 @@ public class NoticeService implements ManageNoticeUseCase {
     )
     @Override
     public void remindNotice(SendNoticeReminderCommand command) {
-        sendReminder(command.noticeId(), command.memberId(), Optional.of(new HashSet<>(command.targetIds())));
+        Set<Long> targetIds = new HashSet<>(command.targetIds());
+        targetIds.remove(null);
+        sendReminder(command.noticeId(), command.memberId(), Optional.of(targetIds));
     }
 
     @Audited(
@@ -230,14 +232,14 @@ public class NoticeService implements ManageNoticeUseCase {
             throw new NoticeDomainException(NoticeErrorCode.INVALID_NOTICE_STATUS_FOR_REMINDER);
         }
 
-        // 관리 권한으로 열람할 수 있어도 공지의 게시 대상에 해당할 때만 재알림을 받는다.
-        Set<Long> recipientIds = new HashSet<>(noticeAudienceResolver.resolve(target));
-        List<Long> unreadMemberIds = selectedChallengerIds
-            .map(ids -> noticeReadAudienceService.listUnreadRecipientMemberIds(noticeId, ids))
-            .orElseGet(() -> noticeReadAudienceService.listAllUnreadRecipientMemberIds(noticeId));
-        List<Long> memberIds = unreadMemberIds.stream()
-            .filter(recipientIds::contains)
-            .toList();
+        List<Long> memberIds = selectedChallengerIds
+            .map(ids -> noticeAudienceResolver.resolveSelectedUnread(noticeId, target, ids))
+            .orElseGet(() -> {
+                // 관리 권한으로 열람할 수 있어도 공지의 게시 대상에 해당할 때만 재알림을 받는다.
+                Set<Long> recipients = new HashSet<>(noticeAudienceResolver.resolve(target));
+                return noticeReadAudienceService.listAllUnreadRecipientMemberIds(noticeId).stream()
+                    .filter(recipients::contains).toList();
+            });
         if (memberIds.isEmpty()) {
             throw new NoticeDomainException(NoticeErrorCode.NO_UNREAD_REMINDER_TARGET);
         }

@@ -99,9 +99,13 @@ class NoticeReadStatusReminderIntegrationTest extends IntegrationTestSupport {
         Challenger staff = challenger("staff", schoolId, gisu, ChallengerPart.PLAN);
         roleFixture.학교_파트장(staff.getId(), ChallengerPart.PLAN, schoolId, gisu.getId());
         Challenger ordinary = challenger("ordinary", schoolId, gisu, ChallengerPart.DESIGN);
+        Long otherSchoolId = schoolFixture.지부에_소속된_학교(chapterFixture.지부(gisu)).getId();
+        Challenger otherPresident = challenger("otherPresident", otherSchoolId, gisu, ChallengerPart.DESIGN);
+        roleFixture.학교_회장(otherPresident.getId(), otherSchoolId, gisu.getId());
         Long noticeId = notice(NoticeTab.SCHOOL_PART_LEADER);
 
         read(noticeId, "ordinary").andExpect(status().isForbidden());
+        read(noticeId, "otherPresident").andExpect(status().isForbidden());
         read(noticeId, "staff").andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/notices/{id}/read-statics", noticeId).header("Authorization", "Bearer author"))
@@ -143,6 +147,35 @@ class NoticeReadStatusReminderIntegrationTest extends IntegrationTestSupport {
         remindAll(noticeId, "author").andExpect(status().isOk());
         assertThat(queuedRecipientIds()).containsExactlyInAnyOrder(
             unread.getMemberId(), unread.getMemberId(), author.getMemberId());
+    }
+
+    @Test
+    @DisplayName("전체 기수 공지의 선택 재알림은 현재 명단의 챌린저 ID와 회원의 과거 읽음까지 확인한다")
+    void selectedReminderUsesDisplayedChallengerAndMemberReadHistory() throws Exception {
+        // given
+        Gisu previous = gisuWithSchool(9700L);
+        Challenger previousReader = challenger("reader", schoolId, previous, ChallengerPart.DESIGN);
+        Challenger previousUnread = challenger("unread", schoolId, previous, ChallengerPart.DESIGN);
+        Long noticeId = notice(NoticeTab.CHALLENGER, null);
+        read(noticeId, "reader").andExpect(status().isOk());
+        previousReader.changeStatus(ChallengerStatus.WITHDRAWN, author.getMemberId(), "이전 기수 탈부");
+        saveChallengerPort.save(previousReader);
+        Challenger currentReader = challengerFixture.챌린저(previousReader.getMemberId(), ChallengerPart.DESIGN,
+            gisu.getId());
+        Challenger currentUnread = challengerFixture.챌린저(previousUnread.getMemberId(), ChallengerPart.DESIGN,
+            gisu.getId());
+
+        // when / then
+        remind(noticeId, "author", (Long) null)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("NOTICE-0015"));
+        remind(noticeId, "author", currentReader.getId(), previousUnread.getId())
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("NOTICE-0015"));
+        assertThat(queuedRecipientIds()).isEmpty();
+        remind(noticeId, "author", null, currentReader.getId(), previousUnread.getId(), currentUnread.getId())
+            .andExpect(status().isOk());
+        assertThat(queuedRecipientIds()).containsExactly(currentUnread.getMemberId());
     }
 
     @Test
@@ -252,12 +285,17 @@ class NoticeReadStatusReminderIntegrationTest extends IntegrationTestSupport {
             Boolean.class, noticeId)).isTrue();
     }
 
-    @Test
-    void 타_기수_총괄의_읽음을_집계하고_소속_표시값이_없는_행도_기존_앱에서_읽을_수_있다() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void 다른_기수의_총괄이나_시스템_관리자가_읽으면_소속이_없어도_명단에_표시한다(boolean superAdmin) throws Exception {
         Gisu other = gisuFixture.비활성_기수(9700L);
         Long otherSchool = schoolFixture.학교().getId();
         Challenger central = challenger("central", otherSchool, other, null);
-        roleFixture.중앙운영사무국_총괄(central.getId(), other.getId());
+        if (superAdmin) {
+            systemRoles.save(MemberSystemRole.create(central.getMemberId(), MemberSystemRoleType.SUPER_ADMIN));
+        } else {
+            roleFixture.중앙운영사무국_총괄(central.getId(), other.getId());
+        }
         Long noticeId = notice(NoticeTab.SCHOOL_CORE);
 
         read(noticeId, "central").andExpect(status().isOk());
@@ -333,7 +371,7 @@ class NoticeReadStatusReminderIntegrationTest extends IntegrationTestSupport {
         return mockMvc.perform(post("/api/v1/notices/{id}/reminders", id)
             .header("Authorization", "Bearer " + token)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(Map.of("targetIds", List.of(targetIds)))));
+            .content(objectMapper.writeValueAsString(Map.of("targetIds", targetIds))));
     }
 
     private ResultActions remindAll(Long id, String token) throws Exception {

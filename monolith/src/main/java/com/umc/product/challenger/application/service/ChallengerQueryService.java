@@ -267,8 +267,22 @@ public class ChallengerQueryService implements GetChallengerUseCase, CheckChalle
     public Map<Long, List<ChallengerBasicInfo>> getHistoriesForActiveOrGraduatedMembers(
         Long gisuId, Set<Long> additionalMemberIds
     ) {
-        Map<Long, List<Challenger>> histories = loadChallengerPort.listByGisuOrMemberIds(gisuId, additionalMemberIds)
-            .stream().collect(Collectors.groupingBy(Challenger::getMemberId));
+        return eligibleHistories(gisuId, loadChallengerPort.listByGisuOrMemberIds(gisuId, additionalMemberIds));
+    }
+
+    @Override
+    public Map<Long, List<ChallengerBasicInfo>> getEligibleHistoriesByChallengerIds(
+        Long gisuId, Set<Long> challengerIds
+    ) {
+        if (challengerIds.isEmpty()) {
+            return Map.of();
+        }
+        return eligibleHistories(gisuId, loadChallengerPort.listHistoriesByChallengerIds(challengerIds));
+    }
+
+    private Map<Long, List<ChallengerBasicInfo>> eligibleHistories(Long gisuId, List<Challenger> challengers) {
+        Map<Long, List<Challenger>> histories = challengers.stream()
+            .collect(Collectors.groupingBy(Challenger::getMemberId));
         Map<Long, List<ChallengerBasicInfo>> result = new HashMap<>();
         histories.forEach((memberId, history) -> {
             Challenger membership = history.stream().filter(c -> c.getGisuId().equals(gisuId)).findFirst()

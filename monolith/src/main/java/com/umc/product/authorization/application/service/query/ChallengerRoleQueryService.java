@@ -15,9 +15,9 @@ import com.umc.product.authorization.application.port.in.query.GetChallengerRole
 import com.umc.product.authorization.application.port.in.query.ListChallengerRoleUseCase;
 import com.umc.product.authorization.application.port.in.query.dto.ChallengerRoleBasicInfo;
 import com.umc.product.authorization.application.port.in.query.dto.ChallengerRoleInfo;
+import com.umc.product.authorization.application.port.in.query.dto.MemberReadAccessInfo;
 import com.umc.product.authorization.application.port.out.LoadChallengerRolePort;
 import com.umc.product.authorization.domain.ChallengerRole;
-import com.umc.product.authorization.domain.RoleAttribute;
 import com.umc.product.authorization.domain.SystemRoleType;
 import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
@@ -432,7 +432,8 @@ public class ChallengerRoleQueryService implements
     }
 
     @Override
-    public Map<Long, List<RoleAttribute>> mapRolesByMemberIncludingCentralCore(Long gisuId) {
-        return loadChallengerRolePort.mapRolesByMemberIncludingCentralCore(gisuId);
+    public MemberReadAccessInfo getMemberReadAccess(Long gisuId) {
+        return new MemberReadAccessInfo(loadChallengerRolePort.mapRolesByMemberIncludingCentralCore(gisuId),
+            listMemberSystemRoleUseCase.listSuperAdminMemberIds());
     }
 }

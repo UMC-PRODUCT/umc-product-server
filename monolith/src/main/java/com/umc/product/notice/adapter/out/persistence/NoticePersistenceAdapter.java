@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -86,6 +87,11 @@ public class NoticePersistenceAdapter implements
     @Override
     public List<NoticeRead> findNoticeReadByNoticeId(Long noticeId) {
         return noticeReadJpaRepository.findAllByNoticeId(noticeId);
+    }
+
+    @Override
+    public Set<Long> listReadChallengerIds(Long noticeId, Set<Long> challengerIds) {
+        return noticeReadJpaRepository.listReadChallengerIds(noticeId, challengerIds);
     }
 
     @Override

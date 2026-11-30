@@ -2,6 +2,7 @@ package com.umc.product.notice.adapter.out.persistence;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -12,6 +13,9 @@ import com.umc.product.notice.domain.NoticeRead;
 
 public interface NoticeReadJpaRepository extends JpaRepository<NoticeRead, Long> {
     List<NoticeRead> findAllByNoticeId(Long noticeId);
+
+    @Query("select nr.challengerId from NoticeRead nr where nr.notice.id = :noticeId and nr.challengerId in :ids")
+    Set<Long> listReadChallengerIds(@Param("noticeId") Long noticeId, @Param("ids") Set<Long> ids);
 
     @Modifying
     @Query(value = """

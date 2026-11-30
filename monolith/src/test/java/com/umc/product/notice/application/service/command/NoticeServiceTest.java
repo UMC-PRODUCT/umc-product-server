@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -105,9 +106,8 @@ class NoticeServiceTest {
     void 재알림_미확인_게시_대상에게만_발송() {
         // Given
         NoticeTargetInfo target = 재알림_대상_준비(NoticeTab.CHALLENGER);
-        when(noticeAudienceResolver.resolve(target)).thenReturn(List.of(70L, 80L));
-        when(noticeReadAudienceService.listUnreadRecipientMemberIds(42L, Set.of(7L, 8L, 9L)))
-            .thenReturn(List.of(70L, 90L));
+        when(noticeAudienceResolver.resolveSelectedUnread(42L, target, Set.of(7L, 8L, 9L)))
+            .thenReturn(List.of(70L));
 
         // When
         sut.remindNotice(new SendNoticeReminderCommand(AUTHOR_MEMBER_ID, 42L, List.of(7L, 8L, 9L, 7L)));
@@ -120,6 +120,8 @@ class NoticeServiceTest {
         verify(requestFcmNotificationUseCase).request(captor.capture());
         assertThat(captor.getValue().deepLink()).isEqualTo("umc://notice/42");
         assertThat(captor.getValue().memberIds()).containsExactly(70L);
+        verify(noticeAudienceResolver, never()).resolve(any());
+        verifyNoInteractions(noticeReadAudienceService);
     }
 
     @Test
@@ -153,8 +155,7 @@ class NoticeServiceTest {
     @DisplayName("요청한 회원 중 미확인 게시 대상이 없으면 일일 횟수를 차감하지 않고 거부한다")
     void 재알림_실제_대상_없음() {
         NoticeTargetInfo target = 재알림_대상_준비(NoticeTab.CHALLENGER);
-        when(noticeAudienceResolver.resolve(target)).thenReturn(List.of(70L));
-        when(noticeReadAudienceService.listUnreadRecipientMemberIds(42L, Set.of(7L, 8L))).thenReturn(List.of(80L));
+        when(noticeAudienceResolver.resolveSelectedUnread(42L, target, Set.of(7L, 8L))).thenReturn(List.of());
 
         SendNoticeReminderCommand command = new SendNoticeReminderCommand(AUTHOR_MEMBER_ID, 42L, List.of(7L, 8L));
         assertThatThrownBy(() -> sut.remindNotice(command))
@@ -190,8 +191,7 @@ class NoticeServiceTest {
     @DisplayName("선택 재알림은 권한과 대상을 검증하고 일일 한도를 사용하지 않는다")
     void 기존_재알림_요청은_반복_발송할_수_있다() {
         NoticeTargetInfo target = 재알림_대상_준비(NoticeTab.CHALLENGER);
-        when(noticeAudienceResolver.resolve(target)).thenReturn(List.of(70L));
-        when(noticeReadAudienceService.listUnreadRecipientMemberIds(42L, Set.of(7L))).thenReturn(List.of(70L));
+        when(noticeAudienceResolver.resolveSelectedUnread(42L, target, Set.of(7L))).thenReturn(List.of(70L));
         SendNoticeReminderCommand command = new SendNoticeReminderCommand(AUTHOR_MEMBER_ID, 42L, List.of(7L));
 
         sut.remindNotice(command);

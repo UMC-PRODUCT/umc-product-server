@@ -17,13 +17,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.umc.product.authorization.application.port.in.query.ListChallengerRoleUseCase;
+import com.umc.product.authorization.application.port.in.query.dto.MemberReadAccessInfo;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerBasicInfo;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.common.domain.enums.ChallengerStatus;
 import com.umc.product.common.domain.enums.MemberStatus;
 import com.umc.product.member.application.port.in.query.GetMemberUseCase;
-import com.umc.product.member.application.port.in.query.ListMemberSystemRoleUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberBasicInfo;
 import com.umc.product.notice.application.port.out.LoadNoticeReadPort;
 import com.umc.product.notice.application.port.out.LoadNoticeTargetPort;
@@ -47,8 +47,6 @@ class NoticeReadAudienceServiceTest {
     @Mock
     private ListChallengerRoleUseCase listChallengerRoleUseCase;
     @Mock
-    private ListMemberSystemRoleUseCase listMemberSystemRoleUseCase;
-    @Mock
     private GetChapterUseCase getChapterUseCase;
     @InjectMocks
     private NoticeReadAudienceService service;
@@ -66,21 +64,13 @@ class NoticeReadAudienceServiceTest {
             assertThat(reader.challenger().challengerId()).isEqualTo(102L);
             assertThat(reader.readId()).isEqualTo(5L);
         });
-        assertThat(service.listUnreadRecipientMemberIds(20L, Set.of(101L, 102L))).isEmpty();
-    }
-
-    @Test
-    @DisplayName("재알림 대상은 미확인 명단에 표시되는 최신 기수의 챌린저 ID로만 선택할 수 있다")
-    void onlyListedChallengerIdCanBeSelected() {
-        givenGlobalNotice();
-
-        assertThat(service.listUnreadRecipientMemberIds(20L, Set.of(101L))).isEmpty();
-        assertThat(service.listUnreadRecipientMemberIds(20L, Set.of(102L))).containsExactly(1L);
+        assertThat(service.listAllUnreadRecipientMemberIds(20L)).isEmpty();
     }
 
     private void givenGlobalNotice() {
         given(loadNoticeTargetPort.findByNoticeId(20L)).willReturn(Optional.of(NoticeTarget.builder()
             .noticeId(20L).targetNoticeTab(NoticeTab.CHALLENGER).build()));
+        given(listChallengerRoleUseCase.getMemberReadAccess(null)).willReturn(new MemberReadAccessInfo(Map.of(), Set.of()));
         List<ChallengerBasicInfo> history = List.of(
             new ChallengerBasicInfo(102L, 1L, 2L, ChallengerPart.PLAN, false, ChallengerStatus.ACTIVE),
             new ChallengerBasicInfo(101L, 1L, 1L, ChallengerPart.DESIGN, false, ChallengerStatus.GRADUATED));
