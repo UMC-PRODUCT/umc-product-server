@@ -1,0 +1,152 @@
+package com.umc.product.recruiting.adapter.in.web.v2;
+
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.umc.product.common.domain.enums.ChallengerPart;
+import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
+import com.umc.product.member.domain.MemberSystemRoleType;
+import com.umc.product.organization.domain.Gisu;
+import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.ChallengerFixture;
+import com.umc.product.support.fixture.ChallengerRoleFixture;
+import com.umc.product.support.fixture.GisuFixture;
+import com.umc.product.support.fixture.MemberFixture;
+
+@DisplayName("리크루팅 V2 관리자 기수 상세 조회")
+class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
+
+    private static final String PATH = "/api/v2/recruiting/admin/gisus/{gisuId}";
+    private static final String TOKEN = "recruiting-gisu-token";
+
+    @Autowired
+    private GisuFixture gisuFixture;
+    @Autowired
+    private MemberFixture memberFixture;
+    @Autowired
+    private ChallengerFixture challengerFixture;
+    @Autowired
+    private ChallengerRoleFixture challengerRoleFixture;
+    @Autowired
+    private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+
+    private Gisu gisu;
+
+    @BeforeEach
+    void setUp() {
+        refreshMaintenanceStateUseCase.refresh();
+        gisu = gisuFixture.비활성_기수(1622L);
+    }
+
+    @Test
+    @DisplayName("대상 기수 중앙 운영국원은 기수 정보를 조회할 수 있다")
+    void centralStaffCanReadGisu() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("gisu-staff").getId();
+        Long challengerId = registerChallenger(memberId, gisu);
+        challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
+
+        // when & then
+        getAsMember(memberId, gisu.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.gisuId").value(gisu.getId()))
+            .andExpect(jsonPath("$.result.generation").value(gisu.getGeneration()))
+            .andExpect(jsonPath("$.result.startAt").value(gisu.getStartAt().toString()))
+            .andExpect(jsonPath("$.result.endAt").value(gisu.getEndAt().toString()))
+            .andExpect(jsonPath("$.result.active").value(false))
+            .andExpect(jsonPath("$.result.canEdit").value(false))
+            .andExpect(jsonPath("$.result.canDelete").value(false));
+    }
+
+    @Test
+    @DisplayName("대상 기수 총괄에게는 편집과 삭제 권한을 표시한다")
+    void centralLeadCanManageGisu() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("gisu-lead").getId();
+        Long challengerId = registerChallenger(memberId, gisu);
+        challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
+
+        // when & then
+        getAsMember(memberId, gisu.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canEdit").value(true))
+            .andExpect(jsonPath("$.result.canDelete").value(true));
+    }
+
+    @Test
+    @DisplayName("다른 기수의 총괄은 대상 기수 정보를 조회할 수 없다")
+    void leadInAnotherGisuCannotRead() throws Exception {
+        // given
+        Gisu otherGisu = gisuFixture.비활성_기수(1623L);
+        Long memberId = memberFixture.일반("other-gisu-lead").getId();
+        Long challengerId = registerChallenger(memberId, otherGisu);
+        challengerRoleFixture.중앙운영사무국_총괄(challengerId, otherGisu.getId());
+
+        // when & then
+        getAsMember(memberId, gisu.getId())
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+    }
+
+    @Test
+    @DisplayName("슈퍼 관리자는 대상 기수 역할 없이 기수 정보와 관리 권한을 조회한다")
+    void superAdminCanReadAndManageGisu() throws Exception {
+        // given
+        Long memberId = registerSuperAdmin();
+
+        // when & then
+        getAsMember(memberId, gisu.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.gisuId").value(gisu.getId()))
+            .andExpect(jsonPath("$.result.canEdit").value(true))
+            .andExpect(jsonPath("$.result.canDelete").value(true));
+    }
+
+    @Test
+    @DisplayName("조회 권한을 통과해도 기수가 존재하지 않으면 404를 응답한다")
+    void missingGisuReturnsNotFound() throws Exception {
+        // given
+        Long memberId = registerSuperAdmin();
+
+        // when & then
+        getAsMember(memberId, Long.MAX_VALUE)
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("ORGANIZATION-0020"));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 401을 응답한다")
+    void anonymousRequestIsUnauthorized() throws Exception {
+        // when & then
+        mockMvc.perform(get(PATH, gisu.getId()))
+            .andExpect(status().isUnauthorized());
+    }
+
+    private Long registerChallenger(Long memberId, Gisu targetGisu) {
+        return challengerFixture.챌린저(memberId, ChallengerPart.WEB_PRODUCT_ENGINEER, targetGisu.getId()).getId();
+    }
+
+    private Long registerSuperAdmin() {
+        Long memberId = memberFixture.일반("gisu-super-admin").getId();
+        memberFixture.시스템_역할_부여(memberId, MemberSystemRoleType.SUPER_ADMIN);
+        return memberId;
+    }
+
+    private ResultActions getAsMember(Long memberId, Long gisuId) throws Exception {
+        given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
+        given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+        return mockMvc.perform(get(PATH, gisuId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
+    }
+}
