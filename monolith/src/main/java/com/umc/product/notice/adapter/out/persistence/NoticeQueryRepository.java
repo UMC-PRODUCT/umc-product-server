@@ -175,7 +175,7 @@ public class NoticeQueryRepository {
     }
 
     /**
-     * 챌린저 공지 파트 조건(파트 미지정 조회 시). 회장단, 중앙운영진, 교내 운영진은 파트 무관하게 조회하고, 일반 챌린저는 본인 파트 공지만 조회합니다.
+     * 운영진은 모든 파트의 챌린저 공지를, 일반 챌린저는 본인 파트와 파트 미지정 공지를 조회합니다.
      */
     private BooleanExpression buildChallengerPartCondition(NoticeViewerInfo viewerInfo) {
         NoticeTab viewerRole = viewerInfo.viewerRole();
@@ -237,7 +237,8 @@ public class NoticeQueryRepository {
         if (hasPart) {
             BooleanExpression gisuAndPartMatch = challengerNoticeOnly
                 .and(noticeTarget.targetGisuId.eq(gisuId))
-                .and(targetPartContains(part));
+                .and(targetPartContains(part))
+                .and(buildChallengerPartCondition(viewerInfo));
 
             BooleanExpression scopeCondition = noticeTarget.targetChapterId.isNull()
                 .and(noticeTarget.targetSchoolId.isNull());
