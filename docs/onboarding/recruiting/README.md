@@ -180,9 +180,47 @@ Form `021`, evaluator `031~033`, 질문 `041~048`, 일정 `051~052`, 판정 `061
 | GET | `/api/v1/recruiting/admin/decision-histories` | 중앙 전용 서류/최종 판정 이력 감사 조회 (`ADMIN-091`) |
 | GET | `/api/v1/recruiting/admin/decision-histories.csv` | 판정 이력 CSV 다운로드, 원문 email·실명 제외 (`ADMIN-092`) |
 
+### V2 구현 기준
+
+V2 REST 경로는 `/api/v2/recruiting`에서 시작한다. 관리자 API는 `/api/v2/recruiting/admin` 아래에 둔다.
+
+| 위치 | 책임 |
+|---|---|
+| `adapter/in/web/v2`와 `dto/request`, `dto/response` | HTTP 요청 검증, 로그인 회원 ID 추출, UseCase 호출, 응답 변환 |
+| `application/port/in/query`와 `application/service/query` | 조회 계약, 자원 범위와 권한 확인, 읽기 전용 트랜잭션 |
+| `application/port/in/command`와 `application/service/command` | 생성·수정·삭제 계약, 변경 권한과 도메인 규칙 검증, 쓰기 트랜잭션 |
+
+V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 전용 타입은 `V2Controller`, `V2Request`, `V2Response`, `V2UseCase`, `V2Info`, `V2QueryService`처럼 이름에 버전을 표시한다.
+
+| 식별자 | 기준 |
+|---|---|
+| `gisuId` | Organization 기수의 ID. 화면에 표시하는 기수 번호는 `generation`이다. |
+| `chapterId` | Organization 지부의 ID. 지부의 기수는 `GetChapterUseCase.getGisuIdByChapterId`로 확인한다. |
+| `schoolId` | Organization 학교의 ID. 기수별 학교의 지부는 `GetChapterUseCase.findByGisuAndSchool(gisuId, schoolId)`로 확인한다. |
+
+관리자 권한은 자원에 연결된 기수를 기준으로 확인한다. 지부·학교 ID를 함께 받는 기능은 Organization 공개 조회 UseCase로 소속 관계를 확인한다. 지원자 본인의 지원 상태 조회와 초안 생성에는 로그인 회원 ID를 사용한다.
+
+### V2 관리자 기수 조회
+
+`RECRUITING-ADMIN-201` (`GET /api/v2/recruiting/admin/gisus/{gisuId}`)은 기수 ID·번호, 활동 시작·종료 시각, 활성 여부를 조회한다. 기수 정보는 Organization의 `GetGisuUseCase`에서 가져온다.
+
+- 대상 기수의 중앙 총괄·부총괄·운영국원·교육국원과 `SUPER_ADMIN`이 조회할 수 있다.
+- `canEdit`과 `canDelete`는 대상 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`에게 `true`다. 두 값은 역할 권한을 나타낸다.
+- 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
+
+`RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
+
+### V2 후속 작업
+
+| 담당 | 범위 |
+|---|---|
+| A · 중앙 설정 | 기수·학교·지부 배정과 커리큘럼 |
+| B · 모집 인원 설정 | TO 조회·일괄 저장·자동 배정 |
+| C · 지원자 모집 공고 | 진행·마감 공고 조회, 로그인 후 본인 지원 상태 조회와 초안 생성 |
+
 ## GraphQL API
 
-GraphQL은 REST와 같은 UseCase를 사용한다. CSV만 REST 전용이다.
+GraphQL은 REST V1과 같은 UseCase를 사용한다. CSV는 REST에서 제공한다.
 
 ### Query
 
