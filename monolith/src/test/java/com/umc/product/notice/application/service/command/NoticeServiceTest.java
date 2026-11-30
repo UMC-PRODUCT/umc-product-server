@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -41,6 +42,7 @@ import com.umc.product.notice.application.port.out.SaveNoticeReadPort;
 import com.umc.product.notice.application.port.out.SaveNoticeTargetPort;
 import com.umc.product.notice.application.service.query.NoticeAudienceResolver;
 import com.umc.product.notice.domain.Notice;
+import com.umc.product.notice.domain.NoticeTarget;
 import com.umc.product.notice.domain.NoticeTargetInfo;
 import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.notice.domain.enums.UpmsNoticeType;
@@ -49,6 +51,7 @@ import com.umc.product.notice.domain.exception.NoticeErrorCode;
 import com.umc.product.notification.application.port.in.RequestFcmNotificationUseCase;
 import com.umc.product.notification.application.port.in.dto.RequestFcmNotificationCommand;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
+import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("NoticeService - 공지 생성 및 재알림")
@@ -222,9 +225,25 @@ class NoticeServiceTest {
         );
     }
 
+    @ParameterizedTest
+    @ValueSource(longs = {8, 10})
+    void 과거_기수의_챌린저_파트_일곱_개를_그대로_저장한다(long generation) {
+        List<ChallengerPart> parts = List.of(ChallengerPart.PLAN, ChallengerPart.DESIGN, ChallengerPart.WEB,
+            ChallengerPart.ANDROID, ChallengerPart.IOS, ChallengerPart.NODEJS, ChallengerPart.SPRINGBOOT);
+        when(getGisuUseCase.getById(GISU_ID)).thenReturn(new GisuInfo(GISU_ID, generation, null, null, false));
+        when(getChallengerRoleUseCase.isSuperAdmin(AUTHOR_MEMBER_ID)).thenReturn(true);
+        when(saveNoticePort.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        sut.createNotice(createCommand(parts));
+
+        ArgumentCaptor<NoticeTarget> target = ArgumentCaptor.forClass(NoticeTarget.class);
+        verify(saveNoticeTargetPort).save(target.capture());
+        assertThat(target.getValue().getTargetChallengerPart()).containsExactlyElementsOf(parts);
+    }
+
     @Test
-    @DisplayName("레거시 파트를 대상으로 지정하면 INVALID_TARGET_PART로 거부한다")
-    void 레거시_파트_대상_거부() {
+    void 십일기에는_레거시_파트를_거부한다() {
+        when(getGisuUseCase.getById(GISU_ID)).thenReturn(new GisuInfo(GISU_ID, 11L, null, null, false));
         CreateNoticeCommand command = createCommand(List.of(ChallengerPart.SPRINGBOOT));
 
         assertThatThrownBy(() -> sut.createNotice(command))
@@ -236,11 +255,10 @@ class NoticeServiceTest {
         verifyNoInteractions(saveNoticePort);
     }
 
-    @Test
-    @DisplayName("선택 가능한 파트와 레거시 파트가 섞여 있어도 거부한다")
-    void 레거시_파트_혼합_거부() {
-        CreateNoticeCommand command =
-            createCommand(List.of(ChallengerPart.WEB_PRODUCT_ENGINEER, ChallengerPart.SPRINGBOOT));
+    @ParameterizedTest
+    @MethodSource("허용하지_않는_레거시_대상")
+    void 레거시_파트는_특정_기수_챌린저의_당시_파트_조합만_허용한다(NoticeTargetInfo target) {
+        CreateNoticeCommand command = new CreateNoticeCommand(AUTHOR_MEMBER_ID, "제목", "내용", false, false, target, null);
 
         assertThatThrownBy(() -> sut.createNotice(command))
             .isInstanceOf(NoticeDomainException.class)
@@ -248,6 +266,16 @@ class NoticeServiceTest {
             .isEqualTo(NoticeErrorCode.INVALID_TARGET_PART);
 
         verifyNoInteractions(saveNoticePort);
+    }
+
+    private static Stream<NoticeTargetInfo> 허용하지_않는_레거시_대상() {
+        return Stream.of(
+            new NoticeTargetInfo(GISU_ID, null, null, List.of(ChallengerPart.ADMIN), NoticeTab.CHALLENGER),
+            new NoticeTargetInfo(null, null, null, List.of(ChallengerPart.IOS), NoticeTab.CHALLENGER),
+            new NoticeTargetInfo(GISU_ID, null, 3L, List.of(ChallengerPart.IOS), NoticeTab.SCHOOL_PART_LEADER),
+            new NoticeTargetInfo(GISU_ID, null, null,
+                List.of(ChallengerPart.WEB_PRODUCT_ENGINEER, ChallengerPart.SPRINGBOOT), NoticeTab.CHALLENGER)
+        );
     }
 
     @Test
