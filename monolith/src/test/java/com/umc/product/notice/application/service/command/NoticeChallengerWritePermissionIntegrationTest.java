@@ -2,6 +2,7 @@ package com.umc.product.notice.application.service.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +34,7 @@ import com.umc.product.notice.domain.NoticeTargetInfo;
 import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.notice.domain.exception.NoticeDomainException;
 import com.umc.product.notice.domain.exception.NoticeErrorCode;
+import com.umc.product.notification.application.event.FcmNotificationRequestedEvent;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
@@ -65,7 +67,7 @@ class NoticeChallengerWritePermissionIntegrationTest extends IntegrationTestSupp
     void setUp() {
         var activeGisu = gisus.findActiveGisu().orElseGet(() -> gisuFixture.활성_기수(9711L));
         activeGisuId = activeGisu.getId();
-        var previousGisu = gisuFixture.비활성_기수(9710L);
+        var previousGisu = gisuFixture.비활성_기수(10L);
         previousGisuId = previousGisu.getId();
         var chapter = chapters.지부(previousGisu);
         chapterId = chapter.getId();
@@ -91,6 +93,43 @@ class NoticeChallengerWritePermissionIntegrationTest extends IntegrationTestSupp
         expectSaved(new NoticeTargetInfo(null, null, null, List.of(), NoticeTab.CHALLENGER));
         expectDenied(new NoticeTargetInfo(null, null, schoolId, List.of(), NoticeTab.CHALLENGER));
         expectDenied(new NoticeTargetInfo(activeGisuId, null, schoolId, List.of(), NoticeTab.SCHOOL_CORE));
+    }
+
+    @Test
+    void 십기_학교_iOS_공지는_파트를_그대로_반환하고_해당_챌린저에게만_발송을_요청한다() throws Exception {
+        // given
+        roles.save(ChallengerRole.create(challengerId, ChallengerRoleType.CENTRAL_OPERATING_TEAM_MEMBER,
+            null, null, activeGisuId));
+        Long recipientId = registerChallenger("ios", schoolId, previousGisuId, ChallengerPart.IOS);
+        registerChallenger("android", schoolId, previousGisuId, ChallengerPart.ANDROID);
+        registerChallenger("other-gisu", schoolId, activeGisuId, ChallengerPart.IOS);
+        registerChallenger("other-school", authorSchoolId, previousGisuId, ChallengerPart.IOS);
+        setUpToken("author-token", memberId);
+        setUpToken("reader-token", recipientId);
+        var target = new NoticeTargetInfo(previousGisuId, null, schoolId, List.of(ChallengerPart.IOS),
+            NoticeTab.CHALLENGER);
+        var request = new CreateNoticeRequest("10기 iOS 공지", "내용", true, false, target, null);
+
+        // when
+        var result = mockMvc.perform(post("/api/v1/notices")
+                .header("Authorization", "Bearer author-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(request)))
+            .andExpect(status().isOk())
+            .andReturn();
+        long noticeId = objectMapper.readTree(result.getResponse().getContentAsByteArray())
+            .requiredAt("/result/noticeId").asLong();
+
+        // then
+        mockMvc.perform(get("/api/v1/notices/{noticeId}", noticeId)
+                .header("Authorization", "Bearer reader-token"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.targetInfo.targetParts").value(contains("IOS")));
+        String payload = entityManager.createQuery(
+            "select e.payload from EventOutbox e where e.eventType = 'notification.fcm.requested'", String.class)
+            .getSingleResult();
+        assertThat(objectMapper.readValue(payload, FcmNotificationRequestedEvent.class).memberIds())
+            .containsExactly(recipientId);
     }
 
     @Test
@@ -169,6 +208,12 @@ class NoticeChallengerWritePermissionIntegrationTest extends IntegrationTestSupp
         mockMvc.perform(get(url, noticeId).header("Authorization", "Bearer other-token")
                 .param("filterType", "ALL").param("status", "UNREAD"))
             .andExpect(status().isForbidden());
+    }
+
+    private Long registerChallenger(String name, Long targetSchoolId, Long gisuId, ChallengerPart part) {
+        Long id = members.save(Member.create(name, name, name + "@example.com", targetSchoolId, null)).getId();
+        challengers.챌린저(id, part, gisuId);
+        return id;
     }
 
     private void setUpToken(String token, Long tokenMemberId) {

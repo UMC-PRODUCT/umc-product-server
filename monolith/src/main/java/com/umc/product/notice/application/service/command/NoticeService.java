@@ -2,6 +2,7 @@ package com.umc.product.notice.application.service.command;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +32,7 @@ import com.umc.product.notice.application.service.query.NoticeAudienceResolver;
 import com.umc.product.notice.domain.Notice;
 import com.umc.product.notice.domain.NoticeTarget;
 import com.umc.product.notice.domain.NoticeTargetInfo;
+import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.notice.domain.enums.NoticeTargetPattern;
 import com.umc.product.notice.domain.exception.NoticeDomainException;
 import com.umc.product.notice.domain.exception.NoticeErrorCode;
@@ -47,6 +49,12 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @RequiredArgsConstructor
 public class NoticeService implements ManageNoticeUseCase {
+
+    private static final int LAST_LEGACY_PART_GENERATION = 10;
+    private static final Set<ChallengerPart> LEGACY_CHALLENGER_PARTS = EnumSet.of(
+        ChallengerPart.PLAN, ChallengerPart.DESIGN, ChallengerPart.WEB, ChallengerPart.ANDROID,
+        ChallengerPart.IOS, ChallengerPart.NODEJS, ChallengerPart.SPRINGBOOT
+    );
 
     // TODO: 기획단과 PREFIX 협의 후에 수정해야 합니다.
     private static final String NOTICE_REMINDER_TITLE_PREFIX = "[⏰ 공지사항 리마인드] ";
@@ -229,18 +237,18 @@ public class NoticeService implements ManageNoticeUseCase {
             .orElseThrow(() -> new NoticeDomainException(NoticeErrorCode.NOTICE_NOT_FOUND));
     }
 
-    /**
-     * 공지 대상 파트가 현재 사용 가능한(선택 가능한) 파트인지 검증한다. 레거시 파트를 대상으로 지정하면 신규 공지를 만들 수 없다. 대상 파트 미지정(전체 대상)은 허용한다.
-     */
-    private void validateSelectableTargetParts(NoticeTargetInfo noticeTargetInfo) {
-        List<ChallengerPart> targetParts = noticeTargetInfo.targetParts();
-        if (targetParts == null || targetParts.isEmpty()) {
+    private void validateSelectableTargetParts(NoticeTargetInfo target) {
+        List<ChallengerPart> parts = target.targetParts();
+        // 기존 클라이언트는 과거 기수에도 현행 파트 코드로 요청한다.
+        if (parts == null || parts.stream().allMatch(part -> part != null && part.isSelectable())) {
             return;
         }
-        boolean hasLegacyPart = targetParts.stream().anyMatch(part -> !part.isSelectable());
-        if (hasLegacyPart) {
-            throw new NoticeDomainException(NoticeErrorCode.INVALID_TARGET_PART);
+        if (target.targetNoticeTab() == NoticeTab.CHALLENGER && target.targetGisuId() != null
+            && LEGACY_CHALLENGER_PARTS.containsAll(parts)
+            && getGisuUseCase.getById(target.targetGisuId()).generation() <= LAST_LEGACY_PART_GENERATION) {
+            return;
         }
+        throw new NoticeDomainException(NoticeErrorCode.INVALID_TARGET_PART);
     }
 
     /**
