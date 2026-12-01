@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AUTO_END, AUTO_START, latestReleaseDate, nextReleaseDate, renderReleaseBody } from "./release-pr.mjs";
+import { AUTO_END, AUTO_START, lastReleaseSunday, nextReleaseDate, renderReleaseBody } from "./release-pr.mjs";
 
 test("직전 릴리스 날짜에 주기를 더하고 지난 회차는 건너뛴다", () => {
     const sundayNight = new Date("2026-11-08T12:00:00Z");
@@ -14,9 +14,21 @@ test("날짜로 된 직전 릴리스가 없으면 오늘 이후의 일요일로 
     assert.equal(nextReleaseDate({ lastReleaseDate: null, intervalDays: 14, now: new Date("2026-11-01T12:00:00Z") }), "2026-11-08");
 });
 
-test("버전 제목은 무시하고 가장 늦은 날짜 제목을 고른다", () => {
-    assert.equal(latestReleaseDate(["[Release] v2.4.24", "[Release] 2026-11-01", "[Release] 2026-11-08", ""]), "2026-11-08");
-    assert.equal(latestReleaseDate(["[Release] v2.4.24"]), null);
+test("직전 릴리스는 제목이 아니라 실제로 머지된 날이 속한 일요일로 정한다", () => {
+    // 제목은 [Release] 2026-12-20 이었지만 실제로는 2026-11-29 일요일 밤(KST)에 머지됐다.
+    const mergedAt = ["2026-11-18T15:20:24Z", "2026-11-29T14:48:53Z", "2026-11-10T14:13:50Z", ""];
+    assert.equal(lastReleaseSunday(mergedAt), "2026-11-29");
+    // 월요일 0시 넘어 머지돼도 전날 일요일 릴리스로 본다.
+    assert.equal(lastReleaseSunday(["2026-11-01T17:21:49Z"]), "2026-11-01");
+    assert.equal(lastReleaseSunday(["2026-11-18T15:20:24Z"]), "2026-11-15");
+    assert.equal(lastReleaseSunday([""]), null);
+});
+
+test("틀린 제목이 쌓여도 다음 릴리스 날짜가 밀리지 않는다", () => {
+    const lastReleaseDate = lastReleaseSunday(["2026-11-29T14:48:53Z"]);
+    const now = new Date("2026-11-30T06:12:49Z");
+    assert.equal(nextReleaseDate({ lastReleaseDate, intervalDays: 7, now }), "2026-12-06");
+    assert.equal(nextReleaseDate({ lastReleaseDate, intervalDays: 14, now }), "2026-12-13");
 });
 
 test("본문이 없으면 자동 영역과 직접 쓰는 영역을 함께 만든다", () => {
