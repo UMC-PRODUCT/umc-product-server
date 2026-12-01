@@ -20,6 +20,9 @@ final class BusinessExceptionResponseResolver {
         if (requiresDefaultMessageFallback(exception)) {
             return ApiErrorResponseFactory.resolveMessage(exception.getBaseCode(), exception.getMessage());
         }
+        if (exception instanceof ClientFacingMessage && exception.getMessage() != null) {
+            return exception.getMessage();
+        }
         return exception.getBaseCode().getMessage();
     }
 
