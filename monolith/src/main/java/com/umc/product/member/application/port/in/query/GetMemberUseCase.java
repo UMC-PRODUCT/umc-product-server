@@ -49,6 +49,8 @@ public interface GetMemberUseCase {
 
     boolean existsByEmail(String email);
 
+    Optional<Long> findIdByEmail(String email);
+
     /** 없는 이메일은 결과에서 빠진다. */
     Map<String, Long> findIdsByEmails(Set<String> emails);
 
