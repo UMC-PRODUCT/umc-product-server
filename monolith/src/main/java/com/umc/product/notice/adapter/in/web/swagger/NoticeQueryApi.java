@@ -212,7 +212,12 @@ public interface NoticeQueryApi {
     @Operation(
         operationId = "NOTICE-004",
         summary = "공지사항 읽음 통계 조회",
-        description = "공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 전체 대상자 수, 읽은 수, 안 읽은 수를 조회합니다."
+        description = """
+            공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 전체 대상자 수, 읽은 수, 안 읽은 수를 조회합니다.
+            공지를 열람할 수 있고 읽음을 등록할 수 있는 회원을 한 명씩 집계합니다.
+            대상 기수 이력(없으면 가장 최근 등록한 챌린저 이력)이 탈부·제명 상태인 회원은 제외합니다.
+            운영진 공지는 대상 역할과 소속을 반영하며, 읽음·미확인 명단에도 같은 기준을 적용합니다.
+            """
     )
     GetNoticeStaticsResponse getNoticeReadStatics(
         @Parameter(description = "공지사항 ID", required = true, example = "1")
@@ -223,11 +228,13 @@ public interface NoticeQueryApi {
         operationId = "NOTICE-005",
         summary = "공지사항 읽음 현황 상세 조회",
         description = """
-            공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 읽은 사람과 안 읽은 사람의 명단을 커서 기반으로 조회합니다.
+            공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 읽음·미확인 명단을 커서 기반으로 조회합니다.
+            명단은 읽음 통계(NOTICE-004)와 같은 대상에 아래 필터를 적용합니다.
+            수강 파트나 학교·지부 정보가 없는 경우 해당 표시 문자열은 비어 있습니다.
 
             - `status=READ` → 읽은 사람 목록
             - `status=UNREAD` → 안 읽은 사람 목록
-            - `filterType`으로 지부/학교별 필터링 가능 (리마인더 발송 대상 선택에 활용)
+            - `filterType`으로 지부/학교별 필터링 가능
             """
     )
     @ApiResponses({
