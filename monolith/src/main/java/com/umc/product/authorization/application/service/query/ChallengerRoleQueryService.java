@@ -15,6 +15,7 @@ import com.umc.product.authorization.application.port.in.query.GetChallengerRole
 import com.umc.product.authorization.application.port.in.query.ListChallengerRoleUseCase;
 import com.umc.product.authorization.application.port.in.query.dto.ChallengerRoleBasicInfo;
 import com.umc.product.authorization.application.port.in.query.dto.ChallengerRoleInfo;
+import com.umc.product.authorization.application.port.in.query.dto.MemberReadAccessInfo;
 import com.umc.product.authorization.application.port.out.LoadChallengerRolePort;
 import com.umc.product.authorization.domain.ChallengerRole;
 import com.umc.product.authorization.domain.SystemRoleType;
@@ -428,5 +429,11 @@ public class ChallengerRoleQueryService implements
             .filter(role -> role.getOrganizationId().equals(chapterId))
             .map(ChallengerRole::getChallengerRoleType)
             .anyMatch(roleType -> roleType == ChallengerRoleType.CHAPTER_PRESIDENT);
+    }
+
+    @Override
+    public MemberReadAccessInfo getMemberReadAccess(Long gisuId) {
+        return new MemberReadAccessInfo(loadChallengerRolePort.mapRolesByMemberIncludingCentralCore(gisuId),
+            listMemberSystemRoleUseCase.listSuperAdminMemberIds());
     }
 }

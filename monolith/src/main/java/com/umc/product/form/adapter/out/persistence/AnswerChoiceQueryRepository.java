@@ -58,7 +58,7 @@ public class AnswerChoiceQueryRepository {
      *
      * @return {optionId -> 투표자 memberId 리스트}. 투표자 없는 선택지는 맵에 키가 없다.
      */
-    public Map<Long, List<Long>> findSelectedMemberIdsByOptionId(Long formId) {
+    public Map<Long, List<Long>> findSelectedMemberIdsByOptionId(Long formId, Long optionId) {
         List<Tuple> rows = queryFactory
             .select(answerChoice.questionOption.id, formResponse.respondentMemberId)
             .from(answerChoice)
@@ -66,7 +66,9 @@ public class AnswerChoiceQueryRepository {
             .join(answer.formResponse, formResponse)
             .where(
                 formResponse.form.id.eq(formId),
-                formResponse.status.eq(FormResponseStatus.SUBMITTED)
+                formResponse.status.eq(FormResponseStatus.SUBMITTED),
+                formResponse.respondentMemberId.isNotNull(),
+                optionId == null ? answerChoice.questionOption.isNotNull() : answerChoice.questionOption.id.eq(optionId)
             )
             .fetch();
 

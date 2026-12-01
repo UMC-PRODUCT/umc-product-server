@@ -1,9 +1,14 @@
 package com.umc.product.notice.application.service.command;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
@@ -12,8 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.audit.application.port.in.annotation.Audited;
 import com.umc.product.audit.domain.AuditAction;
+import com.umc.product.authorization.application.port.in.CheckPermissionUseCase;
 import com.umc.product.authorization.application.port.in.query.GetChallengerRoleUseCase;
-import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
+import com.umc.product.authorization.domain.PermissionType;
+import com.umc.product.authorization.domain.ResourcePermission;
+import com.umc.product.authorization.domain.ResourceType;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.global.exception.constant.Domain;
 import com.umc.product.notice.application.port.in.command.ManageNoticeContentUseCase;
@@ -22,20 +30,24 @@ import com.umc.product.notice.application.port.in.command.dto.CreateNoticeComman
 import com.umc.product.notice.application.port.in.command.dto.DeleteNoticeCommand;
 import com.umc.product.notice.application.port.in.command.dto.SendNoticeReminderCommand;
 import com.umc.product.notice.application.port.in.command.dto.UpdateNoticeCommand;
+import com.umc.product.notice.application.port.in.query.GetNoticeTargetUseCase;
 import com.umc.product.notice.application.port.out.LoadNoticePort;
 import com.umc.product.notice.application.port.out.ManageNoticeTargetPort;
 import com.umc.product.notice.application.port.out.SaveNoticePort;
 import com.umc.product.notice.application.port.out.SaveNoticeReadPort;
 import com.umc.product.notice.application.port.out.SaveNoticeTargetPort;
 import com.umc.product.notice.application.service.query.NoticeAudienceResolver;
+import com.umc.product.notice.application.service.query.NoticeReadAudienceService;
 import com.umc.product.notice.domain.Notice;
 import com.umc.product.notice.domain.NoticeTarget;
 import com.umc.product.notice.domain.NoticeTargetInfo;
+import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.notice.domain.enums.NoticeTargetPattern;
 import com.umc.product.notice.domain.exception.NoticeDomainException;
 import com.umc.product.notice.domain.exception.NoticeErrorCode;
 import com.umc.product.notification.application.port.in.RequestFcmNotificationUseCase;
 import com.umc.product.notification.application.port.in.dto.RequestFcmNotificationCommand;
+import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -46,6 +58,13 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @RequiredArgsConstructor
 public class NoticeService implements ManageNoticeUseCase {
+
+    private static final ZoneId REMINDER_ZONE = ZoneId.of("Asia/Seoul");
+    private static final int LAST_LEGACY_PART_GENERATION = 10;
+    private static final Set<ChallengerPart> LEGACY_CHALLENGER_PARTS = EnumSet.of(
+        ChallengerPart.PLAN, ChallengerPart.DESIGN, ChallengerPart.WEB, ChallengerPart.ANDROID,
+        ChallengerPart.IOS, ChallengerPart.NODEJS, ChallengerPart.SPRINGBOOT
+    );
 
     // TODO: 기획단과 PREFIX 협의 후에 수정해야 합니다.
     private static final String NOTICE_REMINDER_TITLE_PREFIX = "[⏰ 공지사항 리마인드] ";
@@ -64,11 +83,15 @@ public class NoticeService implements ManageNoticeUseCase {
 
     // 도메인 외부 UseCase
     private final GetChallengerRoleUseCase getChallengerRoleUseCase;
-    private final GetChallengerUseCase getChallengerUseCase;
+    private final CheckPermissionUseCase checkPermissionUseCase;
+    private final GetNoticeTargetUseCase getNoticeTargetUseCase;
     private final ManageNoticeContentUseCase manageNoticeContentUseCase;
     private final RequestFcmNotificationUseCase requestFcmNotificationUseCase;
+    private final GetChapterUseCase getChapterUseCase;
     private final GetGisuUseCase getGisuUseCase;
     private final NoticeAudienceResolver noticeAudienceResolver;
+    private final NoticeReadAudienceService noticeReadAudienceService;
+    private final Clock clock;
 
     @Override
     public List<Long> createNoticeBulk(List<CreateNoticeCommand> commands) {
@@ -91,10 +114,15 @@ public class NoticeService implements ManageNoticeUseCase {
     )
     @Override
     public Long createNotice(CreateNoticeCommand command) {
-        validateSelectableTargetParts(command.targetInfo());
+        NoticeTargetInfo target = command.targetInfo();
+        validateSelectableTargetParts(target);
 
-        if (!validateNoticeWritePermission(command.targetInfo(), command.memberId())) {
+        if (!validateNoticeWritePermission(target, command.memberId())) {
             throw new NoticeDomainException(NoticeErrorCode.NO_WRITE_PERMISSION);
+        }
+        if (target.targetChapterId() != null
+            && !target.targetGisuId().equals(getChapterUseCase.getGisuIdByChapterId(target.targetChapterId()))) {
+            throw new NoticeDomainException(NoticeErrorCode.INVALID_TARGET_SETTING, "대상 기수에 속한 지부를 선택해주세요.");
         }
 
         Notice notice = Notice.create(
@@ -110,11 +138,11 @@ public class NoticeService implements ManageNoticeUseCase {
 
         saveNoticeTargetPort.save(NoticeTarget.builder()
             .noticeId(savedNotice.getId())
-            .targetGisuId(command.targetInfo().targetGisuId())
-            .targetChapterId(command.targetInfo().targetChapterId())
-            .targetSchoolId(command.targetInfo().targetSchoolId())
-            .targetChallengerPart(command.targetInfo().targetParts())
-            .targetNoticeTab(command.targetInfo().targetNoticeTab())
+            .targetGisuId(target.targetGisuId())
+            .targetChapterId(target.targetChapterId())
+            .targetSchoolId(target.targetSchoolId())
+            .targetChallengerPart(target.targetParts())
+            .targetNoticeTab(target.targetNoticeTab())
             .build()
         );
 
@@ -126,7 +154,7 @@ public class NoticeService implements ManageNoticeUseCase {
             requestFcmNotificationUseCase.request(
                 RequestFcmNotificationCommand.builder()
                     .requesterMemberId(command.memberId())
-                    .memberIds(noticeAudienceResolver.resolve(command.targetInfo()))
+                    .memberIds(noticeAudienceResolver.resolve(target))
                     .title(alarmTitle)
                     .body(alarmBody)
                     .deepLink("umc://notice/" + savedNotice.getId())
@@ -181,24 +209,60 @@ public class NoticeService implements ManageNoticeUseCase {
         action = AuditAction.REMIND,
         targetType = "Notice",
         targetId = "#command.noticeId()",
-        description = "'공지사항 리마인드를 발송했습니다.'"
+        description = "'공지사항 재알림 발송을 요청했습니다.'"
     )
     @Override
     public void remindNotice(SendNoticeReminderCommand command) {
-        Notice notice = findNoticeById(command.noticeId());
+        Set<Long> targetIds = new HashSet<>(command.targetIds());
+        targetIds.remove(null);
+        sendReminder(command.noticeId(), command.memberId(), Optional.of(targetIds));
+    }
+
+    @Audited(
+        domain = Domain.NOTICE,
+        action = AuditAction.REMIND,
+        targetType = "Notice",
+        targetId = "#noticeId",
+        description = "'공지사항 전체 재알림 발송을 요청했습니다.'"
+    )
+    @Override
+    public void remindAllUnread(Long noticeId, Long memberId) {
+        sendReminder(noticeId, memberId, Optional.empty());
+    }
+
+    private void sendReminder(Long noticeId, Long memberId, Optional<Set<Long>> selectedChallengerIds) {
+        Notice notice = findNoticeById(noticeId);
+        checkPermissionUseCase.checkOrThrow(memberId,
+            ResourcePermission.of(ResourceType.NOTICE, notice.getId(), PermissionType.EDIT));
+        NoticeTargetInfo target = getNoticeTargetUseCase.findByNoticeId(notice.getId());
+        if (target.isStaffNotice()) {
+            throw new NoticeDomainException(NoticeErrorCode.INVALID_NOTICE_STATUS_FOR_REMINDER);
+        }
+
+        List<Long> memberIds = selectedChallengerIds
+            .map(ids -> noticeAudienceResolver.resolveSelectedUnread(noticeId, target, ids))
+            .orElseGet(() -> {
+                // 관리 권한으로 열람할 수 있어도 공지의 게시 대상에 해당할 때만 재알림을 받는다.
+                Set<Long> recipients = new HashSet<>(noticeAudienceResolver.resolve(target));
+                return noticeReadAudienceService.listAllUnreadRecipientMemberIds(noticeId).stream()
+                    .filter(recipients::contains).toList();
+            });
+        if (memberIds.isEmpty()) {
+            throw new NoticeDomainException(NoticeErrorCode.NO_UNREAD_REMINDER_TARGET);
+        }
+
+        if (selectedChallengerIds.isEmpty()) {
+            LocalDate today = LocalDate.ofInstant(clock.instant(), REMINDER_ZONE);
+            if (!saveNoticePort.tryReserveReminder(notice.getId(), today)) {
+                throw new NoticeDomainException(NoticeErrorCode.REMINDER_DAILY_LIMIT_REACHED);
+            }
+        }
 
         String alarmTitle = NOTICE_REMINDER_TITLE_PREFIX + notice.getTitle();
         String alarmBody = StringUtils.abbreviate(REMINDER_BODY_SUFFIX + notice.getContent(), 40);
-
-        // challengerId → memberId 일괄 변환 (쿼리 1회)
-        Set<Long> challengerIdSet = new HashSet<>(command.targetIds());
-        List<Long> memberIds = getChallengerUseCase.getAllByIds(challengerIdSet).stream()
-            .map(info -> info.memberId())
-            .toList();
-
         requestFcmNotificationUseCase.request(
             RequestFcmNotificationCommand.builder()
-                .requesterMemberId(command.memberId())
+                .requesterMemberId(memberId)
                 .memberIds(memberIds)
                 .title(alarmTitle)
                 .body(alarmBody)
@@ -222,18 +286,18 @@ public class NoticeService implements ManageNoticeUseCase {
             .orElseThrow(() -> new NoticeDomainException(NoticeErrorCode.NOTICE_NOT_FOUND));
     }
 
-    /**
-     * 공지 대상 파트가 현재 사용 가능한(선택 가능한) 파트인지 검증한다. 레거시 파트를 대상으로 지정하면 신규 공지를 만들 수 없다. 대상 파트 미지정(전체 대상)은 허용한다.
-     */
-    private void validateSelectableTargetParts(NoticeTargetInfo noticeTargetInfo) {
-        List<ChallengerPart> targetParts = noticeTargetInfo.targetParts();
-        if (targetParts == null || targetParts.isEmpty()) {
+    private void validateSelectableTargetParts(NoticeTargetInfo target) {
+        List<ChallengerPart> parts = target.targetParts();
+        // 기존 클라이언트는 과거 기수에도 현행 파트 코드로 요청한다.
+        if (parts == null || parts.stream().allMatch(part -> part != null && part.isSelectable())) {
             return;
         }
-        boolean hasLegacyPart = targetParts.stream().anyMatch(part -> !part.isSelectable());
-        if (hasLegacyPart) {
-            throw new NoticeDomainException(NoticeErrorCode.INVALID_TARGET_PART);
+        if (target.targetNoticeTab() == NoticeTab.CHALLENGER && target.targetGisuId() != null
+            && LEGACY_CHALLENGER_PARTS.containsAll(parts)
+            && getGisuUseCase.getById(target.targetGisuId()).generation() <= LAST_LEGACY_PART_GENERATION) {
+            return;
         }
+        throw new NoticeDomainException(NoticeErrorCode.INVALID_TARGET_PART);
     }
 
     /**

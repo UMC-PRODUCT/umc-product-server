@@ -17,6 +17,7 @@ import com.umc.product.organization.application.port.in.query.dto.school.SchoolD
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolGisuChapterInfo;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolNameInfo;
 import com.umc.product.organization.application.port.out.query.LoadSchoolPort;
+import com.umc.product.organization.domain.School;
 import com.umc.product.storage.application.port.in.query.GetFileUseCase;
 import com.umc.product.storage.application.port.in.query.dto.FileInfo;
 
@@ -39,6 +40,15 @@ public class SchoolQueryService implements GetSchoolUseCase, CheckSchoolExistenc
     @Override
     public List<SchoolNameInfo> getAllSchoolNames() {
         return loadSchoolPort.findAllNames();
+    }
+
+    @Override
+    public Map<Long, String> findNamesByIds(Set<Long> schoolIds) {
+        if (schoolIds.isEmpty()) {
+            return Map.of();
+        }
+        return loadSchoolPort.findAllByIds(List.copyOf(schoolIds)).stream()
+            .collect(Collectors.toMap(School::getId, School::getName));
     }
 
     @Override

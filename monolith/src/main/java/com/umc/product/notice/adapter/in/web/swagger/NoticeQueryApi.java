@@ -41,13 +41,18 @@ public interface NoticeQueryApi {
             - SCHOOL_CORE -> 학교회장단 공지
             - SCHOOL_PART_LEADER -> 파트장 공지
 
-            자기 role보다 상위 tab 요청시 오류 (403)
+            `challengerRoleId`를 지정하면 본인에게 부여된 활성 기수의 해당 직책을 기준으로 조회합니다.
+            직책 ID를 생략하면 기존처럼 조회 기수에서 보유한 직책을 적용하며, SUPER_ADMIN은 기수에 관계없이 조회할 수 있습니다.
+            다른 회원의 직책이나 만료된 직책 ID를 지정하면 403을 반환합니다.
+            직책을 지정한 경우 운영진 공지는 활성 기수만 조회할 수 있습니다. 챌린저 공지는 총괄·부총괄 직책으로 다른 기수도 조회할 수 있습니다.
+            조회 직책보다 상위 운영진 탭을 요청하면 403을 반환합니다.
 
 
             ### 조회 범위
 
             - `chapterId`, `schoolId`, `part`를 모두 생략하면 'UMC 전체'로 조회하며,
               조회자의 권한 내 전체·지부·학교 공지를 함께 반환합니다. 일반 챌린저는 본인 파트 기준을 유지합니다.
+            - 챌린저 공지에 `part`를 지정하면 본인이 열람할 수 있는 공지 중 해당 파트를 대상으로 한 공지만 반환합니다.
             - 운영진 공지에서도 학교 필터를 생략하면 열람 가능한 중앙·학교 운영진 공지를 함께 반환합니다.
             - 교내 파트장과 기타 교내 운영진은 본인 학교의 `SCHOOL_PART_LEADER` 대상 운영진 공지를 담당 파트와 무관하게 열람합니다.
               `part`를 지정하면 선택한 파트 필터를 적용하며, 중앙 발신 운영진 공지의 기존 파트 처리 방식은 유지합니다.
@@ -98,6 +103,9 @@ public interface NoticeQueryApi {
     PageResponse<GetNoticeSummaryResponse> getAllNotices(
         @ParameterObject @Valid NoticeClassification classification,
 
+        @Parameter(description = "선택한 직책 ID. GET /api/v2/member/me의 challengerRoles[].id")
+        @RequestParam(required = false) Long challengerRoleId,
+
         @Parameter(description = "페이징 정보. page=페이지 번호(0부터), size=페이지 크기, sort=정렬 기준(기본: createdAt,DESC)")
         @PageableDefault(size = 10, page = 0, sort = "createdAt", direction = Sort.Direction.DESC)
         Pageable pageable,
@@ -111,7 +119,7 @@ public interface NoticeQueryApi {
         description = """
             키워드로 공지사항을 검색합니다. 제목과 내용에서 검색합니다.
 
-            **targetNoticeTab 필드 및 필터 조건은 전체 조회와 동일하게 적용됩니다.**
+            `noticeTab`, `challengerRoleId` 및 조직·파트 필터는 전체 조회와 동일하게 적용됩니다.
 
             'UMC 전체' 조회 범위와 `author`의 활성 기수 최상위 역할·소속 표시도 목록 조회와 동일합니다.
 
@@ -150,6 +158,9 @@ public interface NoticeQueryApi {
 
         @ParameterObject @Valid NoticeClassification classification,
 
+        @Parameter(description = "선택한 직책 ID. GET /api/v2/member/me의 challengerRoles[].id")
+        @RequestParam(required = false) Long challengerRoleId,
+
         @Parameter(description = "페이징 정보. page=페이지 번호(0부터), size=페이지 크기")
         @PageableDefault(size = 10, page = 0, sort = "createdAt", direction = Sort.Direction.DESC)
         Pageable pageable,
@@ -163,6 +174,8 @@ public interface NoticeQueryApi {
         description = """
             특정 공지사항의 상세 정보를 조회합니다. READ 권한이 없으면 403을 반환합니다.
             교내 파트장과 기타 교내 운영진은 본인 기수·학교의 `SCHOOL_PART_LEADER` 대상 운영진 공지를 담당 파트와 무관하게 열람합니다.
+
+            `shouldNotify`는 공지 생성 시 선택한 알림 발송 설정입니다.
 
             ### 수정 일시
 
@@ -199,7 +212,12 @@ public interface NoticeQueryApi {
     @Operation(
         operationId = "NOTICE-004",
         summary = "공지사항 읽음 통계 조회",
-        description = "공지사항의 전체 대상자 수, 읽은 수, 안 읽은 수 통계를 조회합니다."
+        description = """
+            공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 전체 대상자 수, 읽은 수, 안 읽은 수를 조회합니다.
+            공지를 열람할 수 있고 읽음을 등록할 수 있는 회원을 한 명씩 집계합니다.
+            대상 기수 이력(없으면 가장 최근 등록한 챌린저 이력)이 탈부·제명 상태인 회원은 제외합니다.
+            운영진 공지는 대상 역할과 소속을 반영하며, 읽음·미확인 명단에도 같은 기준을 적용합니다.
+            """
     )
     GetNoticeStaticsResponse getNoticeReadStatics(
         @Parameter(description = "공지사항 ID", required = true, example = "1")
@@ -210,11 +228,13 @@ public interface NoticeQueryApi {
         operationId = "NOTICE-005",
         summary = "공지사항 읽음 현황 상세 조회",
         description = """
-            공지사항을 읽은/안읽은 사용자 목록을 커서 기반 페이징으로 조회합니다.
+            공지 작성자 또는 해당 공지의 관리 권한이 있는 회원이 읽음·미확인 명단을 커서 기반으로 조회합니다.
+            명단은 읽음 통계(NOTICE-004)와 같은 대상에 아래 필터를 적용합니다.
+            수강 파트나 학교·지부 정보가 없는 경우 해당 표시 문자열은 비어 있습니다.
 
             - `status=READ` → 읽은 사람 목록
             - `status=UNREAD` → 안 읽은 사람 목록
-            - `filterType`으로 지부/학교별 필터링 가능 (리마인더 발송 대상 선택에 활용)
+            - `filterType`으로 지부/학교별 필터링 가능
             """
     )
     @ApiResponses({
