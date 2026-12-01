@@ -44,6 +44,13 @@ public interface NoticeCommandControllerApi {
             선택한 지부가 대상 기수에 속하지 않으면 400(NOTICE-0010)을 반환합니다.
             모든 기수의 전국 전체를 대상으로 할 때는 지부·학교 ID를 비우고, `targetParts`는 생략하거나 빈 배열로 보냅니다.
 
+            #### 특정 기수 챌린저 공지의 파트 선택
+
+            10기 이하에서는 당시 파트인 `PLAN`, `DESIGN`, `WEB`, `ANDROID`, `IOS`, `NODEJS`, `SPRINGBOOT` 중에서 선택합니다.
+            현행 파트(`PLAN`, `DESIGN`, `WEB_PRODUCT_ENGINEER`, `MOBILE_PRODUCT_ENGINEER`)만 담은 요청은 기수에 관계없이 기존처럼 지원합니다.
+            예를 들어 10기 iOS 대상은 `targetGisuId`에 10기의 ID, `targetParts`에 `["IOS"]`를 보냅니다.
+            입력한 파트 코드는 그대로 저장되며, 해당 기수·조직에서 같은 파트로 등록된 챌린저가 수신 대상이 됩니다.
+
             ### 알림 발송 조건
 
             - 작성 권한이 있는 공지는 운영진·전체 기수 공지를 포함하여 `shouldNotify=true`로 알림을 요청할 수 있습니다.

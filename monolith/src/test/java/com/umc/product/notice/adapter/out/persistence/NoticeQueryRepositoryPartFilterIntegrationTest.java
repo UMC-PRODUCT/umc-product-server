@@ -66,6 +66,27 @@ class NoticeQueryRepositoryPartFilterIntegrationTest extends IntegrationTestSupp
     }
 
     @Test
+    void 파트를_지정해도_목록과_검색은_열람_가능한_공지로_제한된다() {
+        // given
+        Long iosOnly = persistChallengerNotice(List.of(ChallengerPart.IOS));
+        Long both = persistChallengerNotice(List.of(ChallengerPart.IOS, ChallengerPart.ANDROID));
+        persistChallengerNotice(List.of(ChallengerPart.ANDROID));
+        NoticeClassification ios = new NoticeClassification(GISU_ID, CHAPTER_ID, null, ChallengerPart.IOS,
+            NoticeTab.CHALLENGER, null);
+        NoticeViewerInfo android = new NoticeViewerInfo(Set.of(ChallengerPart.ANDROID), null, CHAPTER_ID, null);
+        NoticeViewerInfo staff = new NoticeViewerInfo(Set.of(), null, CHAPTER_ID, NoticeTab.SCHOOL_CORE);
+        PageRequest page = PageRequest.of(0, 10);
+
+        // when & then
+        assertThat(noticeQueryRepository.findByClassification(ios, android, page).getContent())
+            .extracting(Notice::getId).containsExactly(both);
+        assertThat(noticeQueryRepository.findByKeyword("제목", ios, android, page).getContent())
+            .extracting(Notice::getId).containsExactly(both);
+        assertThat(noticeQueryRepository.findByClassification(ios, staff, page).getContent())
+            .extracting(Notice::getId).containsExactlyInAnyOrder(iosOnly, both);
+    }
+
+    @Test
     @DisplayName("관리자(회장단)는 지부 전체 조회 시 모든 파트 공지가 조회된다 (현행 동작 유지)")
     void 관리자_전체_파트() {
         Long webNoticeId = persistChallengerNotice(List.of(ChallengerPart.WEB_PRODUCT_ENGINEER));
