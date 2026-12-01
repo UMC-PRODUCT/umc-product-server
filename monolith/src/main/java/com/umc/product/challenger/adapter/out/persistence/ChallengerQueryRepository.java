@@ -542,4 +542,22 @@ public class ChallengerQueryRepository {
             )
             .exists();
     }
+
+    public List<Challenger> listByGisuOrMemberIds(Long gisuId, Set<Long> memberIds) {
+        return listHistories(gisuId == null ? null : challenger.gisuId.eq(gisuId).or(challenger.memberId.in(memberIds)));
+    }
+
+    public List<Challenger> listHistoriesByChallengerIds(Set<Long> challengerIds) {
+        QChallenger selected = new QChallenger("selected");
+        return listHistories(challenger.memberId.in(JPAExpressions.select(selected.memberId)
+            .from(selected).where(selected.id.in(challengerIds))));
+    }
+
+    private List<Challenger> listHistories(BooleanExpression scope) {
+        return queryFactory.selectFrom(challenger)
+            .join(gisu).on(gisu.id.eq(challenger.gisuId))
+            .where(scope)
+            .orderBy(gisu.generation.desc(), challenger.id.desc())
+            .fetch();
+    }
 }

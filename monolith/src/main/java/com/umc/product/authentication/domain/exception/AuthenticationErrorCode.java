@@ -52,6 +52,8 @@ public enum AuthenticationErrorCode implements BaseCode {
         "이미 인증이 끝난 이메일 인증 세션이에요. 다음 단계로 진행해주세요."),
     EMAIL_VERIFICATION_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "AUTHENTICATION-0018",
         "이메일 인증 세션이 만료됐어요. 새로운 인증을 요청해주세요."),
+    PASSWORD_NOT_SET(HttpStatus.CONFLICT, "AUTHENTICATION-0039",
+        "소셜 로그인으로 가입한 계정이라 비밀번호가 없어요. 가입할 때 쓴 소셜 로그인으로 들어가 주세요."),
     EMAIL_VERIFICATION_THROTTLED(HttpStatus.TOO_MANY_REQUESTS, "AUTHENTICATION-0027",
         "이메일 인증 요청이 너무 잦아요. 잠시 후 다시 시도해주세요."),
 
