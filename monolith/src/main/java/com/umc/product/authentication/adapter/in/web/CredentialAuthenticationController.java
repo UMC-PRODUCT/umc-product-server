@@ -72,8 +72,8 @@ public class CredentialAuthenticationController {
     @PatchMapping("/password/reset")
     @Operation(operationId = "CREDENTIAL-007", summary = "비밀번호 초기화",
         description = "비밀번호를 잊은 회원이 이메일 인증으로 발급받은 emailVerificationToken 을 사용해 "
-            + "현재 비밀번호 없이 새 비밀번호로 교체합니다. 사용자 열거 방지를 위해 회원 없음/자격증명 미등록 등의 "
-            + "사유는 모두 동일한 메시지로 응답합니다.")
+            + "현재 비밀번호 없이 새 비밀번호로 교체합니다. 회원 없음/자격증명 미등록이면 "
+            + "INVALID_LOGIN_CREDENTIAL 로 응답합니다.")
     public void resetPasswordByEmail(
         @Valid @RequestBody ResetPasswordByEmailRequest request
     ) {

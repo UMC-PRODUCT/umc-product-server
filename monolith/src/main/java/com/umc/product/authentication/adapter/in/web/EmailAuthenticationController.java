@@ -67,6 +67,9 @@ public class EmailAuthenticationController {
 
             purpose 는 회원가입(REGISTER), 비밀번호 초기화(PASSWORD_RESET), 이메일 변경(CHANGE_EMAIL) 중 하나여야 하며,
             cross-purpose 공격 방어를 위해 세션 단위로 고정됩니다.
+
+            PASSWORD_RESET 은 메일을 보내기 전에 막습니다. 비밀번호 없이 소셜 로그인으로만 가입한 회원은
+            409 AUTHENTICATION-0039 로 연동된 로그인 방식을 안내하고, 가입되지 않은 이메일은 404 AUTHENTICATION-0002 로 응답합니다.
             """)
     @PostMapping("email-verification")
     @Public

@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.authentication.application.port.out.DeleteRefreshTokenPort;
 import com.umc.product.authentication.application.port.out.LoadEmailVerificationPort;
+import com.umc.product.authentication.application.port.out.LoadMemberOAuthPort;
 import com.umc.product.authentication.application.port.out.LoadRefreshTokenPort;
 import com.umc.product.authentication.application.port.out.LoadSsoClientPort;
 import com.umc.product.authentication.application.port.out.SaveEmailVerificationPort;
@@ -33,6 +34,7 @@ import com.umc.product.global.event.application.port.out.SaveEventOutboxPort;
 import com.umc.product.global.event.domain.EventOutbox;
 import com.umc.product.global.security.JwtTokenProvider;
 import com.umc.product.member.application.port.in.query.GetMemberCredentialUseCase;
+import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 
 import io.micrometer.tracing.Tracer;
 
@@ -79,6 +81,8 @@ class SendVerificationEmailOutboxFlowTest {
             jwtTokenProvider,
             authenticationTokenIssuer,
             getMemberCredentialUseCase,
+            mock(GetMemberUseCase.class),
+            mock(LoadMemberOAuthPort.class),
             new OutboxDomainEventPublisher(
                 saveEventOutboxPort,
                 new EventPayloadSerializer(new ObjectMapper().findAndRegisterModules()),
