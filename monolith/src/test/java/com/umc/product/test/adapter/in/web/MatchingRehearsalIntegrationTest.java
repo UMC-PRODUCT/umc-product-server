@@ -103,7 +103,7 @@ class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
         assertThat(kangaroo.path("applied").toString()).isEqualTo(
             "[\"PUBLISH_PROJECTS\",\"INSERT_DESIGN_ROUNDS\",\"PLACE_DESIGNERS\",\"REGISTER_DEVELOPER_ROUNDS\"]");
         assertThat(List.of("DESIGN", "WEB_PRODUCT_ENGINEER", "MOBILE_PRODUCT_ENGINEER").stream()
-            .map(part -> kangaroo.path("quotaTotals").path(part).asInt())).containsExactly(11, 45, 16);
+            .map(part -> kangaroo.path("quotaTotals").path(part).asInt())).containsExactly(11, 54, 19);
         assertThat(kangaroo.path("designers").path("placed").asInt()).isEqualTo(11);
         assertThat(kangaroo.path("designers").path("teamless")).hasSize(1);
         assertThat(kangaroo.path("designers").path("projectsWithoutDesigner")).isEmpty();

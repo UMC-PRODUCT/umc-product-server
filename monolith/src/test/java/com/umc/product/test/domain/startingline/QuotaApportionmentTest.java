@@ -23,23 +23,21 @@ class QuotaApportionmentTest {
     private final RehearsalCast cast = QaCastFixtures.cast();
 
     @Test
-    @DisplayName("지부마다 개발 파트 TO 합계는 매칭 인원의 n/(n+2)를 내림한 값이고 프로젝트마다 디자인 1명과 개발 파트 하나다")
-    void totalsLeaveRoomForDirectProjectsAndEveryProjectHasOneDesignerAndOneEngineerPart() {
+    @DisplayName("지부마다 개발 파트 TO 합계는 매칭 인원 전부이고 프로젝트마다 디자인 1명과 개발 파트 하나다")
+    void totalsCoverEveryEngineerAndEveryProjectHasOneDesignerAndOneEngineerPart() {
         for (String chapter : cast.chapters()) {
             StartingLinePlan plan = cast.startingLine(chapter);
             Map<ChallengerPart, Integer> headcount = cast.matchingHeadcount(chapter);
             int projects = plan.owners().size();
-            int reserve = plan.withoutProject().size();
 
-            Map<RosterKey, ProjectQuota> quotas = QuotaApportionment.apportion(headcount, plan.owners(), reserve);
+            Map<RosterKey, ProjectQuota> quotas = QuotaApportionment.apportion(headcount, plan.owners());
 
-            assertThat(reserve).isEqualTo(2);
             assertThat(quotas.keySet()).containsExactlyElementsOf(plan.owners());
             Map<ChallengerPart, Integer> totals = totals(quotas);
             assertThat(totals.get(DESIGN)).as(chapter).isEqualTo(projects);
             for (ChallengerPart part : List.of(WEB_PRODUCT_ENGINEER, MOBILE_PRODUCT_ENGINEER)) {
                 assertThat(totals.getOrDefault(part, 0)).as(chapter + " " + part)
-                    .isEqualTo(headcount.get(part) * projects / (projects + reserve));
+                    .isEqualTo(headcount.get(part));
             }
             assertThat(quotas.values()).allSatisfy(quota -> {
                 assertThat(quota.entries()).containsEntry(DESIGN, 1).hasSize(2);
@@ -49,18 +47,18 @@ class QuotaApportionmentTest {
     }
 
     @Test
-    @DisplayName("캥거루는 프로젝트 11개에 디자인 11, Web 45, Mobile 16을 나눈다")
+    @DisplayName("캥거루는 프로젝트 11개에 디자인 11, Web 54, Mobile 19를 나눈다")
     void kangarooTotals() {
         StartingLinePlan plan = cast.startingLine("캥거루");
 
         Map<ChallengerPart, Integer> totals = totals(
-            QuotaApportionment.apportion(cast.matchingHeadcount("캥거루"), plan.owners(), 2));
+            QuotaApportionment.apportion(cast.matchingHeadcount("캥거루"), plan.owners()));
 
         assertThat(cast.matchingHeadcount("캥거루"))
             .containsExactlyInAnyOrderEntriesOf(
                 Map.of(DESIGN, 12, WEB_PRODUCT_ENGINEER, 54, MOBILE_PRODUCT_ENGINEER, 19));
         assertThat(totals).containsExactlyInAnyOrderEntriesOf(
-            Map.of(DESIGN, 11, WEB_PRODUCT_ENGINEER, 45, MOBILE_PRODUCT_ENGINEER, 16));
+            Map.of(DESIGN, 11, WEB_PRODUCT_ENGINEER, 54, MOBILE_PRODUCT_ENGINEER, 19));
     }
 
     @Test
@@ -69,8 +67,8 @@ class QuotaApportionmentTest {
         StartingLinePlan plan = cast.startingLine("쿼카");
         Map<ChallengerPart, Integer> headcount = cast.matchingHeadcount("쿼카");
 
-        assertThat(QuotaApportionment.apportion(headcount, plan.owners(), 2))
-            .isEqualTo(QuotaApportionment.apportion(headcount, plan.owners(), 2));
+        assertThat(QuotaApportionment.apportion(headcount, plan.owners()))
+            .isEqualTo(QuotaApportionment.apportion(headcount, plan.owners()));
     }
 
     @Test
@@ -79,10 +77,10 @@ class QuotaApportionmentTest {
         List<RosterKey> owners = List.of(RosterKey.of("hongiksj", 1), RosterKey.of("hongiksj", 2));
 
         Map<RosterKey, ProjectQuota> quotas = QuotaApportionment.apportion(
-            Map.of(DESIGN, 12, WEB_PRODUCT_ENGINEER, 6, MOBILE_PRODUCT_ENGINEER, 0), owners, 4);
+            Map.of(DESIGN, 12, WEB_PRODUCT_ENGINEER, 6, MOBILE_PRODUCT_ENGINEER, 0), owners);
 
         assertThat(quotas.values()).extracting(ProjectQuota::engineerPart).containsOnly(WEB_PRODUCT_ENGINEER);
-        assertThat(totals(quotas)).containsEntry(DESIGN, 2).containsEntry(WEB_PRODUCT_ENGINEER, 2);
+        assertThat(totals(quotas)).containsEntry(DESIGN, 2).containsEntry(WEB_PRODUCT_ENGINEER, 6);
     }
 
     private static Map<ChallengerPart, Integer> totals(Map<RosterKey, ProjectQuota> quotas) {

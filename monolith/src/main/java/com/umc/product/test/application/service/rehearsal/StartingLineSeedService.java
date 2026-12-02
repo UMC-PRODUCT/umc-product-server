@@ -105,8 +105,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         List<ProjectOutcome> projects = new ArrayList<>();
         for (StartingLinePlan plan : plans) {
             ChapterRun chapter = new ChapterRun(plan, context.chapterIds().get(plan.chapter()),
-                QuotaApportionment.apportion(cast.matchingHeadcount(plan.chapter()), plan.owners(),
-                    plan.withoutProject().size()));
+                QuotaApportionment.apportion(cast.matchingHeadcount(plan.chapter()), plan.owners()));
             plan.owners().forEach(owner -> chapter.outcomes().put(owner, unchanged(run, chapter.job(owner))));
             chapters.add(advance(run, chapter));
             projects.addAll(chapter.outcomes().values());
@@ -232,19 +231,12 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private ChapterLine chapterLine(Run run, ChapterRun chapter, ChapterFacts facts, List<ChapterStep> applied,
                                     Failure failure) {
         StartingLinePlan plan = chapter.plan();
-        Map<ChallengerPart, Integer> headcount = run.context().cast().matchingHeadcount(plan.chapter());
         Map<ChallengerPart, Integer> totals = new EnumMap<>(ChallengerPart.class);
         RehearsalCast.MATCHING_PARTS.forEach(part -> totals.put(part, 0));
         chapter.quotas().values().forEach(quota -> quota.entries()
             .forEach((part, value) -> totals.merge(part, value, Integer::sum)));
-        Map<ChallengerPart, Integer> reserved = new EnumMap<>(ChallengerPart.class);
-        totals.forEach((part, total) -> {
-            if (part != ChallengerPart.DESIGN) {
-                reserved.put(part, headcount.getOrDefault(part, 0) - total);
-            }
-        });
         return new ChapterLine(plan.chapter(), plan.withoutProject().stream().map(RosterKey::email).toList(),
-            plan.qaOwners().size(), plan.seededOwners().size(), totals, reserved, facts.designers(),
+            plan.qaOwners().size(), plan.seededOwners().size(), totals, facts.designers(),
             facts.roundLines(MatchingType.PLAN_DESIGN), facts.roundLines(MatchingType.PLAN_DEVELOPER), applied,
             failure == null ? null : failure.step(), failure == null ? null : failure.errorCode(),
             failure == null ? null : failure.message());

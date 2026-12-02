@@ -22,15 +22,15 @@ public final class QuotaApportionment {
      * @return PO별 TO, owners 순서
      */
     public static Map<RosterKey, ProjectQuota> apportion(
-        Map<ChallengerPart, Integer> headcount, List<RosterKey> owners, int reserveSlots
+        Map<ChallengerPart, Integer> headcount, List<RosterKey> owners
     ) {
         int projects = owners.size();
         Map<RosterKey, ProjectQuota> result = new LinkedHashMap<>();
         if (projects == 0) {
             return result;
         }
-        int web = budget(headcount, WEB_PRODUCT_ENGINEER, projects, reserveSlots);
-        int mobile = budget(headcount, MOBILE_PRODUCT_ENGINEER, projects, reserveSlots);
+        int web = headcount.getOrDefault(WEB_PRODUCT_ENGINEER, 0);
+        int mobile = headcount.getOrDefault(MOBILE_PRODUCT_ENGINEER, 0);
         int mobileProjects = mobileProjectCount(projects, web, mobile);
         if (projects - mobileProjects > web) {
             throw new IllegalStateException("Web PE TO가 프로젝트 수보다 적습니다: web=" + web + ", mobile=" + mobile
@@ -57,11 +57,6 @@ public final class QuotaApportionment {
 
     private static double engineerPartOrder(RosterKey owner) {
         return SeedHash.unit(SeedHash.FIXED_SEED, SeedHash.Purpose.ENGINEER_PART, owner.toString());
-    }
-
-    private static int budget(Map<ChallengerPart, Integer> headcount, ChallengerPart part, int projects,
-                              int reserveSlots) {
-        return headcount.getOrDefault(part, 0) * projects / (projects + reserveSlots);
     }
 
     private static int mobileProjectCount(int projects, int web, int mobile) {

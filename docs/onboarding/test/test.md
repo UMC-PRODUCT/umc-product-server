@@ -153,7 +153,7 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [44](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalIntegrationTest.java#L44) | 빈 DB에서 QA 계정과 디자인 매칭이 끝난 출발선을 만들고 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 하며, 각 단계를 다시 부르면 아무것도 바꾸지 않는다 | Testcontainers DB, QA 시딩 → 출발선 → 출발선이 등록한 쿼카 1차 개발 차수 시각을 SQL로 옮기며 봇 지원·결정 | 성공: 59개 프로젝트 모두 공개(캥거루 11·쿼카 17·수달 11·아홀로틀 11·티라노 9)이고 디자인 1명·개발 파트 하나 TO, 서로 다른 기획서 링크 59개, 발표까지 끝난 디자인 차수 20개와 시작 전 개발자 차수 20개(1~3차 알람 15개), 디자이너 59명이 디자인 차수 선발 팀원, 캥거루 지부 단계 4개·TO 11/45/16·남는 디자이너 1명, 재호출은 59개 unchanged·지부 단계 없음, 지원 기간 밖 봇 호출은 409, null 제외 목록은 400, 봇 결정은 QA 프로젝트 2개를 건너뜀 |
+| [44](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalIntegrationTest.java#L44) | 빈 DB에서 QA 계정과 디자인 매칭이 끝난 출발선을 만들고 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 하며, 각 단계를 다시 부르면 아무것도 바꾸지 않는다 | Testcontainers DB, QA 시딩 → 출발선 → 출발선이 등록한 쿼카 1차 개발 차수 시각을 SQL로 옮기며 봇 지원·결정 | 성공: 59개 프로젝트 모두 공개(캥거루 11·쿼카 17·수달 11·아홀로틀 11·티라노 9)이고 디자인 1명·개발 파트 하나 TO, 서로 다른 기획서 링크 59개, 발표까지 끝난 디자인 차수 20개와 시작 전 개발자 차수 20개(1~3차 알람 15개), 디자이너 59명이 디자인 차수 선발 팀원, 캥거루 지부 단계 4개·TO 11/54/19·남는 디자이너 1명, 재호출은 59개 unchanged·지부 단계 없음, 지원 기간 밖 봇 호출은 409, null 제외 목록은 400, 봇 결정은 QA 프로젝트 2개를 건너뜀 |
 
 ### MatchingRehearsalFlowIntegrationTest
 - 위치: `monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalFlowIntegrationTest.java`
@@ -314,10 +314,10 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [25](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L25) | 지부마다 개발 파트 TO 합계는 매칭 인원의 n/(n+2)를 내림한 값이고 프로젝트마다 디자인 1명과 개발 파트 하나다 | 11기 QA 명단의 지부별 매칭 인원, 직접 등록 몫 2 | 성공: 디자인 TO 합계 = 프로젝트 수, Web·Mobile 합계 = 내림(매칭 인원 × n/(n+2)), 프로젝트마다 디자인 1과 개발 파트 하나 |
-| [51](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L51) | 캥거루는 프로젝트 11개에 디자인 11, Web 45, Mobile 16을 나눈다 | 캥거루 지부(매칭 인원 디자인 12·Web 54·Mobile 19) | 성공: TO 합계 디자인 11·Web 45·Mobile 16 |
-| [66](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L66) | 같은 입력이면 같은 배분이 나온다 | 같은 입력 두 번 | 성공: 같은 배분 |
-| [76](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L76) | 한 개발 파트 인원이 0이면 모든 프로젝트가 다른 개발 파트를 쓴다 | Mobile PE 매칭 인원 0, 프로젝트 2개 | 성공: 모든 프로젝트가 Web PE, 디자인 2·Web 2 |
+| [25](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L25) | 지부마다 개발 파트 TO 합계는 매칭 인원 전부이고 프로젝트마다 디자인 1명과 개발 파트 하나다 | 11기 QA 명단의 지부별 매칭 인원 | 성공: 디자인 TO 합계 = 프로젝트 수, Web·Mobile 합계 = 매칭 인원, 프로젝트마다 디자인 1과 개발 파트 하나 |
+| [49](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L49) | 캥거루는 프로젝트 11개에 디자인 11, Web 54, Mobile 19를 나눈다 | 캥거루 지부(매칭 인원 디자인 12·Web 54·Mobile 19) | 성공: TO 합계 디자인 11·Web 54·Mobile 19 |
+| [64](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L64) | 같은 입력이면 같은 배분이 나온다 | 같은 입력 두 번 | 성공: 같은 배분 |
+| [74](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L74) | 한 개발 파트 인원이 0이면 모든 프로젝트가 다른 개발 파트를 쓴다 | Mobile PE 매칭 인원 0, 프로젝트 2개 | 성공: 모든 프로젝트가 Web PE, 디자인 2·Web 6 |
 
 ### StartingLinePlanTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java`
