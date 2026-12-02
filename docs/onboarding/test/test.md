@@ -1,7 +1,7 @@
 # Test Seed 테스트 케이스
 
-- 테스트 파일: 27개
-- 테스트 케이스: 95개
+- 테스트 파일: 33개
+- 테스트 케이스: 116개
 - 분류 기준: `Controller`, `UseCase`, `Repository`, `E2E`, `Scheduler`, `Domain`, `External Adapter`, `Support`
 
 | 카테고리 | 케이스 수 |
@@ -9,8 +9,8 @@
 | Controller / Inbound Adapter | 4 |
 | UseCase / Application Service | 38 |
 | Repository / Outbound Persistence | 1 |
-| E2E / Integration | 6 |
-| Domain | 46 |
+| E2E / Integration | 9 |
+| Domain | 64 |
 
 ## Controller / Inbound Adapter
 
@@ -28,7 +28,7 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [39](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/SeedControllerBeanRegistrationTest.java#L39) | 모든 시딩 빈은 @Profile(!prod) + @ConditionalOnProperty(app.seed.enabled=true) 가드를 가진다 | 파라미터 @ValueSource classes = { SeedController, QaSeedController, MatchingRoundAdvanceController, MatchingRoundAdvanceService, MatchingRoundTimeRewritePersistenceAdapter, QaSeedOrchestrator, QaSeedMarkerPersistenceAdapter, ClasspathQaRosterAdapter, QaGisuIdLoader, MemberSeedService, MemberSystemRoleSeedService, MemberSystemRoleSeedPersistenceAdapter, ChallengerSeedService, StartingLineSeedController, MatchingBotController, SeedProjectReadPersistenceAdapter, ProjectSeedDataCleanupService, CurriculumSeedService, NoticeSeedService, DummyMemberFactory, DummyCurriculumFactory, DummyNoticeFactory, SeedProperties } | 성공: 각 클래스에 @Profile("!prod")와 app.seed.enabled 조건이 있음 |
+| [41](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/SeedControllerBeanRegistrationTest.java#L41) | 모든 시딩 빈은 @Profile(!prod) + @ConditionalOnProperty(app.seed.enabled=true) 가드를 가진다 | 파라미터 @ValueSource classes = { SeedController, QaSeedController, MatchingRoundAdvanceController, MatchingRoundBoardController, QaConsoleController, MatchingRoundListPersistenceAdapter, MatchingRoundAdvanceService, MatchingRoundTimeRewritePersistenceAdapter, QaSeedOrchestrator, QaSeedMarkerPersistenceAdapter, ClasspathQaRosterAdapter, QaGisuIdLoader, MemberSeedService, MemberSystemRoleSeedService, MemberSystemRoleSeedPersistenceAdapter, ChallengerSeedService, StartingLineSeedController, MatchingBotController, SeedProjectReadPersistenceAdapter, StartingLineMatchingPersistenceAdapter, ProjectSeedDataCleanupService, CurriculumSeedService, NoticeSeedService, DummyMemberFactory, DummyCurriculumFactory, DummyNoticeFactory, SeedProperties } | 성공: 각 클래스에 @Profile("!prod")와 app.seed.enabled 조건이 있음 |
 
 ## UseCase / Application Service
 
@@ -128,7 +128,7 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [13](../../../monolith/src/test/java/com/umc/product/test/application/service/rehearsal/RehearsalSeedBeanGuardTest.java#L13) | 매칭 리허설 빈은 @Profile(!prod) + @ConditionalOnProperty(app.seed.enabled=true) 가드를 가진다 | 파라미터 @ValueSource classes = { RehearsalContextLoader, StartingLineSeedService, RoundSummaryQueryService, RoundSnapshotReader, MatchingBotService, BotApplicationWriter } | 성공: 각 클래스에 @Profile("!prod")와 app.seed.enabled=true 조건이 있음 |
+| [13](../../../monolith/src/test/java/com/umc/product/test/application/service/rehearsal/RehearsalSeedBeanGuardTest.java#L13) | 매칭 리허설 빈은 @Profile(!prod) + @ConditionalOnProperty(app.seed.enabled=true) 가드를 가진다 | 파라미터 @ValueSource classes = { RehearsalContextLoader, StartingLineSeedService, RoundSummaryQueryService, RoundBoardQueryService, RoundSnapshotReader, MatchingBotService, BotApplicationWriter } | 성공: 각 클래스에 @Profile("!prod")와 app.seed.enabled=true 조건이 있음 |
 
 ## Repository / Outbound Persistence
 
@@ -153,14 +153,23 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [59](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalIntegrationTest.java#L59) | 빈 DB에서 QA 계정, 출발선, 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 만들고, 각 단계를 다시 부르면 아무것도 바꾸지 않는다 | Testcontainers DB, QA 시딩 → 출발선 → 차수 시각을 SQL로 옮기며 봇 지원·결정 | 성공: 출발선 59개 적용, 59개 프로젝트에 서로 다른 기획서 링크, 지원 기간 밖 봇 호출은 409, null 제외 목록은 400, 봇 지원·결정 결과가 차수 요약과 맞고 재호출은 UNCHANGED |
+| [44](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalIntegrationTest.java#L44) | 빈 DB에서 QA 계정과 디자인 매칭이 끝난 출발선을 만들고 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 하며, 각 단계를 다시 부르면 아무것도 바꾸지 않는다 | Testcontainers DB, QA 시딩 → 출발선 → 출발선이 등록한 쿼카 1차 개발 차수 시각을 SQL로 옮기며 봇 지원·결정 | 성공: 59개 프로젝트 모두 공개(캥거루 11·쿼카 17·수달 11·아홀로틀 11·티라노 9)이고 디자인 1명·개발 파트 하나 TO, 서로 다른 기획서 링크 59개, 발표까지 끝난 디자인 차수 20개와 시작 전 개발자 차수 20개(1~3차 알람 15개), 디자이너 59명이 디자인 차수 선발 팀원, 캥거루 지부 단계 4개·TO 11/45/16·남는 디자이너 1명, 재호출은 59개 unchanged·지부 단계 없음, 지원 기간 밖 봇 호출은 409, null 제외 목록은 400, 봇 결정은 QA 프로젝트 2개를 건너뜀 |
 
 ### MatchingRehearsalFlowIntegrationTest
 - 위치: `monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalFlowIntegrationTest.java`
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [74](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalFlowIntegrationTest.java#L74) | 빈 DB에서 QA 계정과 출발선을 만들고 쿼카 1차 개발을 발표까지 넘긴 뒤, 프로젝트를 지우고 출발선을 다시 만들어도 같은 모양이고 계정·지부 이동은 남는다 | Testcontainers DB, 차수 넘기기 API로 1차를 발표까지 진행한 뒤 DELETE /test/seed/projects와 출발선 재실행 | 성공: 1차 발표 뒤 2차 지원 시작 가능, 출발선을 다시 만들면 지부별 결과가 같고 계정 597개와 지부 이동은 유지 |
+| [60](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalFlowIntegrationTest.java#L60) | 빈 DB에서 QA 계정과 출발선을 만들고 출발선이 등록한 쿼카 1차 개발을 발표까지 넘긴 뒤, 프로젝트를 지우고 출발선을 다시 만들어도 같은 모양이고 계정·지부 이동은 남는다 | Testcontainers DB, 출발선이 등록한 쿼카 개발자 4차수 중 1차를 차수 넘기기 API로 발표까지 진행한 뒤 DELETE /test/seed/projects와 출발선 재실행 | 성공: 선발 마감 뒤 자동 선발 대기·SEED-0301·SEED-0302 거부, 1차 발표 뒤 2차 지원 시작 가능, 지우면 차수 40개 삭제·알람 취소, 다시 만들면 지부별 모양(TO, 디자이너, 차수, 단계)이 같고 계정 597개와 지부 이동은 유지 |
+
+### MatchingRoundBoardIntegrationTest
+- 위치: `monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java`
+
+| 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
+|---:|---|---|---|
+| [72](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L72) | 활성 기수 차수만 지부·개발 매칭·디자인 매칭 순으로 묶고, 차수마다 지금 넘길 수 있는 단계를 알려 준다 | 활성 기수 지부에 디자인 1차·개발 1·2차, 비활성 기수 지부에 개발 1차 등록 뒤 GET /test/seed/matching/rounds | 성공: 지부 1개, 개발 매칭 트랙이 먼저, 개발 1차는 BEFORE_START·nextStep APPLICATION_START·waitUntil null, 2차는 nextStep null |
+| [100](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L100) | 선발 마감으로 넘긴 차수는 자동 선발을 기다리는 단계로 보이고, 선발 마감 + 버퍼를 기다릴 시각으로 준다 | 개발 1차를 지원 시작 → 지원 마감 → 선발 마감으로 넘긴 뒤 목록 조회 | 성공: stage AWAITING_AUTO_DECISION, autoDecided false, nextStep null, waitUntil = 선발 마감 + 1분 |
+| [120](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L120) | QA 콘솔은 HTML 한 장으로 내려간다 | GET /test/console | 성공: 200, text/html, 본문에 매칭 리허설 QA 콘솔 제목 |
 
 ### MatchingRoundAdvanceIntegrationTest
 - 위치: `monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java`
@@ -210,6 +219,19 @@
 | [59](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/BotDecisionPlannerTest.java#L59) | QA 프로젝트와 제외 프로젝트는 결정하지 않고, 이미 결정된 지원서는 바꾸지 않으며, 다시 계획하면 결정이 없다 | QA 프로젝트, 제외 프로젝트, 이미 결정된 지원서가 섞인 스냅샷 | 성공: 해당 프로젝트·지원서는 건드리지 않고 재계획은 빈 결과 |
 | [98](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/BotDecisionPlannerTest.java#L98) | 지터는 PO마다 고정이고 0.8~1.2배 안에 있다 | PO 200명의 지터 계산 | 성공: 모두 0.8~1.2배 |
 
+### RoundBoardTest
+- 위치: `monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java`
+
+| 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
+|---:|---|---|---|
+| [24](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L24) | 지부는 ID 순, 유형은 개발 매칭이 먼저, 차수는 단계 순으로 묶고 차수가 없는 유형은 뺀다 | 지부 2곳의 디자인·개발 차수 행을 섞은 순서로 입력 | 성공: 수달·티라노 순, 수달은 디자인 트랙만, 티라노는 개발·디자인 순, 디자인 차수는 FIRST·SECOND 순 |
+| [50](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L50) | 막 등록한 묶음은 1차만 지원 시작으로 넘길 수 있고 2차는 앞 차수 발표 전이라 다음 단계가 없다 | 시작 전 1·2차 | 성공: 둘 다 BEFORE_START, nextStep은 APPLICATION_START와 null, waitUntil 없음 |
+| [66](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L66) | 선발 마감이 지났는데 자동 선발 전이면 다음 단계 없이 선발 마감 + 버퍼까지 기다린다 | 선발 마감 10초 지남, 자동 선발 전 | 성공: AWAITING_AUTO_DECISION, nextStep null, waitUntil = 선발 마감 + 1분 |
+| [83](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L83) | 자동 선발 뒤 발표 시각 전이면 발표로 넘길 수 있고, 발표 시각이 지났는데 공개 전이면 발표 시각 + 3초까지 기다린다 | 자동 선발 뒤 발표 시각 1시간 전, 발표 시각 1초 지남·공개 전 | 성공: 앞은 AWAITING_PUBLISH·RESULT_PUBLISH·waitUntil 없음, 뒤는 nextStep null·waitUntil = 발표 시각 + 3초 |
+| [106](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L106) | 랜덤 매칭은 3차가 공개되면 공개 시각 + 버퍼까지 랜덤 배정을 기다리고, 3차 공개 전이면 기다릴 시각이 없다 | 3차 공개 20초 뒤, 3차 공개 전 | 성공: 공개 뒤는 AWAITING_ASSIGNMENT·nextStep null·waitUntil = 3차 공개 + 1분, 공개 전은 waitUntil 없음 |
+| [127](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L127) | 랜덤 배정이 끝나면 조정 시작으로 넘길 수 있다 | 3차 공개, 랜덤 배정 30분 전 완료 | 성공: ASSIGNED, nextStep ADJUSTMENT_START, waitUntil 없음 |
+| [145](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L145) | 발표된 차수는 다음 단계도 기다릴 시각도 없다 | 발표된 1차 | 성공: PUBLISHED, nextStep·waitUntil 없음 |
+
 ### RoundSummaryTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundSummaryTest.java`
 
@@ -251,24 +273,59 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [37](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L37) | 명단 583행과 superadmin, 10기 9개, 명단 밖 4개를 합쳐 서로 다른 이메일의 계정 597개를 계획한다 | 클래스패스 명단과 시스템 역할 표 | 성공: 명단 583행, 계정 597개, 이메일 597개 모두 다름, 첫 계정은 가천 1번(가천QA1), superadmin·cau_springboot·중앙대 38번 포함 |
-| [51](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L51) | 학교별 파트 인원이 계획 문서의 인원표와 같다 | 지부가 있는 학교 23곳의 PLAN·디자인·Web PE·Mobile PE 인원 | 성공: 인원표와 같고, 파트가 없는 행은 34 + 15 = 49개 |
-| [72](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L72) | 지부별 PLAN은 캥거루 13, 쿼카 19, 수달 13, 아홀로틀 13, 티라노 11명이다 | 지부 5곳의 명단 순 PLAN | 성공: 지부 순서 캥거루·쿼카·수달·아홀로틀·티라노, PLAN 13·19·13·13·11명 |
-| [80](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L80) | 출발선은 지부마다 QA 프로젝트 2개와 무프로젝트 PLAN 2명을 두고 프로젝트 59개 중 49개를 시딩한다 | 지부별 출발선 계획 | 성공: 지부마다 QA PO 2명·무프로젝트 PLAN 2명, QA·시딩 PO 합계 59명 중 시딩 49명, 캥거루 QA PO는 가천 9·10번, 무프로젝트는 한성 13·26번 |
-| [98](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L98) | QA 몫 A·B·C는 지부마다 매칭 파트별 3명이고 지부 이동 4명은 들어가지 않는다 | 지부별 QA 몫 | 성공: 지부마다 9명, 지부 이동 4명 제외, 모두 일반 챌린저이고 매칭 지부가 그 지부, 라벨 A·B·C 세 번 반복, 캥거루·아홀로틀 앞 3명 고정 |
-| [120](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L120) | 지부가 없는 명지·상명·인천가톨릭은 매칭에서 빠지고 이동 4명은 매칭 지부를 옮긴다 | mju·smu·iccu 1번, 동양미래 4번, 숭실 31번, 지부별 매칭 인원 | 성공: 세 학교는 매칭 지부 없음, 동양미래 4번은 학교 지부 쿼카·매칭 지부 캥거루, 숭실 31번은 수달, 매칭 인원 합계 디자인 72·Web 284·Mobile 109, 캥거루 디자인 12 |
-| [139](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L139) | 중앙 총괄·부총괄과 지부장 5명이 명단 역할에서 나온다 | 명단 역할 컬럼 | 성공: 중앙 총괄 덕성 3번, 부총괄 가천 30번, 지부장 가천 2·숭실 1·중앙 1·홍익 1·동덕 1번, Web 학교 파트장 중앙 5번 |
-| [153](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L153) | 담당 파트가 없는 파트장, 끊긴 순번, 학교표에 없는 학교는 명단 파싱에서 거부한다 | 파트 없는 SCHOOL_PART_LEADER, 순번 1 다음 3, 학교표에 없는 snu, 인프라 표시한 DESIGN 행 | 실패: 네 경우 모두 IllegalArgumentException |
+| [40](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L40) | 명단 583행과 superadmin, 10기 9개, 명단 밖 4개를 합쳐 서로 다른 이메일의 계정 597개를 계획한다 | 클래스패스 명단과 시스템 역할 표 | 성공: 명단 583행, 계정 597개, 이메일 597개 모두 다름, 첫 계정은 가천 1번(가천QA1), superadmin·cau_springboot·중앙대 38번 포함 |
+| [59](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L59) | 학교별 파트 인원이 계획 문서의 인원표와 같다 | 지부가 있는 학교 23곳의 PLAN·디자인·Web PE·Mobile PE 인원 | 성공: 인원표와 같고, 파트가 없는 행은 34 + 15 = 49개 |
+| [80](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L80) | 지부별 PLAN은 캥거루 13, 쿼카 19, 수달 13, 아홀로틀 13, 티라노 11명이다 | 지부 5곳의 명단 순 PLAN | 성공: 지부 순서 캥거루·쿼카·수달·아홀로틀·티라노, PLAN 13·19·13·13·11명 |
+| [88](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L88) | 출발선은 지부마다 QA 프로젝트 2개와 무프로젝트 PLAN 2명을 두고 프로젝트 59개 중 49개를 시딩한다 | 지부별 출발선 계획 | 성공: 지부마다 QA PO 2명·무프로젝트 PLAN 2명, QA·시딩 PO 합계 59명 중 시딩 49명, 캥거루 QA PO는 가천 9·10번, 무프로젝트는 한성 13·26번 |
+| [106](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L106) | 디자이너는 매칭 지부 명단 순서로 PO마다 한 명씩 짝짓고 남는 디자이너는 팀 없이 둔다 | 지부별 출발선 계획의 디자이너와 PO | 성공: 지부 디자이너 수 = 매칭 디자인 인원, 모두 디자인 파트·그 매칭 지부, 앞 PO부터 명단 순서로 한 명씩 짝, 남는 디자이너 캥거루·쿼카·수달 1·아홀로틀 3·티라노 7명, 디자이너 없는 프로젝트 없음 |
+| [128](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L128) | QA 몫 A·B·C는 지부마다 매칭 파트별 3명이고 지부 이동 4명은 들어가지 않는다 | 지부별 QA 몫 | 성공: 지부마다 9명, 지부 이동 4명 제외, 모두 일반 챌린저이고 매칭 지부가 그 지부, 라벨 A·B·C 세 번 반복, 캥거루·아홀로틀 앞 3명 고정 |
+| [150](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L150) | 지부가 없는 명지·상명·인천가톨릭은 매칭에서 빠지고 이동 4명은 매칭 지부를 옮긴다 | mju·smu·iccu 1번, 동양미래 4번, 숭실 31번, 지부별 매칭 인원 | 성공: 세 학교는 매칭 지부 없음, 동양미래 4번은 학교 지부 쿼카·매칭 지부 캥거루, 숭실 31번은 수달, 매칭 인원 합계 디자인 72·Web 284·Mobile 109, 캥거루 디자인 12 |
+| [169](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L169) | 중앙 총괄·부총괄과 지부장 5명이 명단 역할에서 나온다 | 명단 역할 컬럼 | 성공: 중앙 총괄 덕성 3번, 부총괄 가천 30번, 지부장 가천 2·숭실 1·중앙 1·홍익 1·동덕 1번, Web 학교 파트장 중앙 5번 |
+| [183](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L183) | 담당 파트가 없는 파트장, 끊긴 순번, 학교표에 없는 학교는 명단 파싱에서 거부한다 | 파트 없는 SCHOOL_PART_LEADER, 순번 1 다음 3, 학교표에 없는 snu, 인프라 표시한 DESIGN 행 | 실패: 네 경우 모두 IllegalArgumentException |
+
+### ChapterStepTest
+- 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java`
+
+| 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
+|---:|---|---|---|
+| [13](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L13) | 프로젝트가 모두 공개되기 전에는 차수가 없어도 프로젝트 공개부터 한다 | projectsPublished false, 차수 있음·없음 | 성공: PUBLISH_PROJECTS |
+| [22](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L22) | 공개 뒤에는 디자인 차수, 디자이너, 개발자 차수 순서로 빠진 것부터 채운다 | 공개 뒤 디자인 차수 없음, 빠진 디자이너 있음, 개발자 차수 없음 | 성공: INSERT_DESIGN_ROUNDS, PLACE_DESIGNERS(개발자 차수가 있어도), REGISTER_DEVELOPER_ROUNDS 순 |
+| [35](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L35) | 모두 갖춘 지부는 할 일이 없다 | 공개·디자인 차수·디자이너·개발자 차수 모두 있음 | 성공: 다음 단계 없음 |
+
+### DesignerPlacementTest
+- 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/DesignerPlacementTest.java`
+
+| 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
+|---:|---|---|---|
+| [17](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/DesignerPlacementTest.java#L17) | 아무도 배치되지 않았으면 계획한 자리를 모두 넣는다 | 계획 3자리, 디자이너 있는 프로젝트·팀 있는 회원 없음 | 성공: 3자리 모두 |
+| [23](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/DesignerPlacementTest.java#L23) | 이미 디자이너가 있는 프로젝트와 이미 팀이 있는 디자이너의 자리는 다시 넣지 않는다 | 프로젝트 1에 디자이너 있음, 회원 300 팀 있음 / 세 프로젝트 모두 디자이너 있음 | 성공: 프로젝트 2 자리만 남음 / 남은 자리 없음 |
+
+### MatchingScheduleTest
+- 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java`
+
+| 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
+|---:|---|---|---|
+| [24](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L24) | 개발자 차수는 시딩한 날 KST 자정 7일 뒤에 1차를 열고 2·4·6일 뒤에 다음 차수를 연다 | 2026-12-02 23:30 KST | 성공: 1차 12-09 00시 시작·12-10 12시 마감·20시 선발 마감·22시 발표, 2·3차 12-11·12-13 시작, 랜덤 12-15 00시 시작·20시 마감·22시 발표, 이름 기획-개발자 1차 매칭·랜덤 매칭 |
+| [41](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L41) | 디자인 차수는 같은 모양으로 3주 전에 열려 시딩 시각 전에 발표까지 끝나 있다 | 2026-12-02 23:30 KST | 성공: 모두 PLAN_DESIGN, 1차 11-11 00시 시작, 모든 발표 시각이 시딩 시각 전 |
+| [51](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L51) | 두 일정 모두 운영 차수 규칙(시작 < 종료 < 마감, 발표는 마감 5분 뒤 이후, 랜덤은 종료 = 마감, 차수 순서)을 지킨다 | 디자인·개발자 일정 | 성공: ProjectMatchingRound.validateSchedule과 validatePhaseSequence가 예외 없음 |
 
 ### QuotaApportionmentTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java`
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [25](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L25) | 지부마다 파트별 TO 합계는 매칭 인원의 n/(n+4)를 내림한 값이고 프로젝트마다 개발 파트는 하나다 | 11기 QA 명단의 지부별 매칭 인원 | 성공: 파트별 TO 합계 = 내림(매칭 인원 × n/(n+4)), 프로젝트마다 Web·Mobile 중 하나 |
-| [48](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L48) | 캥거루는 시딩 9개에 디자인 8, Web 37, Mobile 13을 나누고 QA 몫으로 4, 17, 6을 남긴다 | 캥거루 지부 | 성공: 시딩 TO 디자인 8·Web 37·Mobile 13, 남은 몫 4·17·6 |
-| [63](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L63) | 같은 입력이면 같은 배분이 나온다 | 같은 입력 두 번 | 성공: 같은 배분 |
-| [73](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L73) | 한 개발 파트 인원이 0이면 모든 프로젝트가 다른 개발 파트를 쓴다 | 한 개발 파트 매칭 인원 0 | 성공: 모든 프로젝트가 다른 개발 파트 |
+| [25](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L25) | 지부마다 개발 파트 TO 합계는 매칭 인원의 n/(n+2)를 내림한 값이고 프로젝트마다 디자인 1명과 개발 파트 하나다 | 11기 QA 명단의 지부별 매칭 인원, 직접 등록 몫 2 | 성공: 디자인 TO 합계 = 프로젝트 수, Web·Mobile 합계 = 내림(매칭 인원 × n/(n+2)), 프로젝트마다 디자인 1과 개발 파트 하나 |
+| [51](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L51) | 캥거루는 프로젝트 11개에 디자인 11, Web 45, Mobile 16을 나눈다 | 캥거루 지부(매칭 인원 디자인 12·Web 54·Mobile 19) | 성공: TO 합계 디자인 11·Web 45·Mobile 16 |
+| [66](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L66) | 같은 입력이면 같은 배분이 나온다 | 같은 입력 두 번 | 성공: 같은 배분 |
+| [76](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java#L76) | 한 개발 파트 인원이 0이면 모든 프로젝트가 다른 개발 파트를 쓴다 | Mobile PE 매칭 인원 0, 프로젝트 2개 | 성공: 모든 프로젝트가 Web PE, 디자인 2·Web 2 |
+
+### StartingLinePlanTest
+- 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java`
+
+| 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
+|---:|---|---|---|
+| [22](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java#L22) | 디자이너가 모자라면 앞 PO부터 채우고 뒤 PO 프로젝트의 디자인 TO는 비워 둔다 | PO 3명, 디자이너 1명 | 성공: 첫 PO만 짝, 뒤 PO 2명은 디자이너 없음, 남는 디자이너 없음 |
+| [33](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java#L33) | 디자이너가 남으면 명단 뒤쪽 디자이너가 팀 없이 남는다 | PO 1명, 디자이너 2명 | 성공: 첫 디자이너만 짝, 두 번째 디자이너는 팀 없음 |
 
 ### StartingLineStepTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java`
@@ -276,5 +333,5 @@
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
 | [18](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java#L18) | 프로젝트가 없으면 초안부터, 초안은 정보 → 지원 폼 → 제출 순서로 남은 단계부터 이어 간다 | 프로젝트 없음, 새 초안, 정보까지 채운 초안, 지원 폼까지 채운 초안 | 성공: CREATE_DRAFT → UPDATE_INFO → UPSERT_FORM → SUBMIT |
-| [29](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java#L29) | QA 프로젝트는 승인 대기에서 멈추고, 시딩 프로젝트는 TO가 다를 때만 TO를 넣고 공개한다 | PENDING_REVIEW 프로젝트, 목표 TO 없음(QA)·있음(시딩) | 성공: QA는 다음 단계 없음, 시딩은 SET_QUOTAS, TO가 맞으면 PUBLISH |
-| [42](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java#L42) | 이미 공개된 프로젝트는 QA·시딩 모두 건드리지 않는다 | IN_PROGRESS 프로젝트 | 성공: QA·시딩 모두 다음 단계 없음 |
+| [29](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java#L29) | 승인 대기 프로젝트는 디자인 1명과 개발 TO가 다를 때만 TO를 넣고 공개한다 | PENDING_REVIEW 프로젝트, TO 없음·개발 TO만 있음·디자인 1과 개발 TO 모두 있음 | 성공: 앞 두 경우는 SET_QUOTAS, TO가 맞으면 PUBLISH |
+| [43](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java#L43) | 이미 공개된 프로젝트는 건드리지 않는다 | IN_PROGRESS 프로젝트 | 성공: 다음 단계 없음 |
