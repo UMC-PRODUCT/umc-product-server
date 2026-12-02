@@ -790,6 +790,7 @@ function toast(msg, err) {
 }
 
 const RESET_STEPS = ['프로젝트·지원서·차수를 지우는 중', '프로젝트와 매칭 차수를 다시 만드는 중', '새 차수를 불러오는 중'];
+const CHAPTER_STEP_LABEL = { INSERT_DESIGN_ROUNDS: '지난 디자인 차수 넣기', PLACE_DESIGNERS: '디자이너 배치', REGISTER_DEVELOPER_ROUNDS: '개발자 차수 등록' };
 const resetState = { running: false, step: 0, start: 0, timer: null, failed: null, deleted: false };
 
 function openReset() {
@@ -837,7 +838,23 @@ function renderResetFailed(message) {
       <button class="danger solid" onclick="runReset()">다시 시도</button>
     </div>`;
 }
+function renderResetPartial(result) {
+  const failed = result.chapters.filter(c => c.failure);
+  document.getElementById('resetBody').innerHTML = `
+    <h2>⚠ 지부 ${failed.length}곳은 아직 준비되지 않았어요</h2>
+    ${failed.map(c => `<div class="result warn" style="margin:10px 0"><b>${esc(chapterLabel(c.chapter))}</b> · ${esc(CHAPTER_STEP_LABEL[c.failure.step] || c.failure.step)}에서 멈췄어요<br>${esc(c.failure.message)}</div>`).join('')}
+    <div class="hint"><b>다시 시도</b>를 누르면 지우지 않고 멈춘 단계부터 이어서 해요. 두 번 넘게 실패하면 이 창을 캡처해 개발 채널에 보내 주세요.</div>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:14px">
+      <button class="secondary" onclick="closeReset()">닫기</button>
+      <button class="danger solid" onclick="runReset()">다시 시도</button>
+    </div>`;
+}
 function renderResetDone(result) {
+  if (result && result.failedChapters > 0) {
+    resetState.deleted = true;
+    renderResetPartial(result);
+    return;
+  }
   const made = result ? result.applied + result.unchanged : null;
   const failed = result ? result.failed : 0;
   document.getElementById('resetBody').innerHTML = `
