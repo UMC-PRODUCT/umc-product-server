@@ -68,13 +68,17 @@ public final class MatchingSchedule {
         Instant resultPublishAt
     ) {
         public String name() {
+            String track = switch (type) {
+                case PLAN_DESIGN -> "기획-디자인";
+                case PLAN_DEVELOPER -> "기획-개발자";
+            };
             String phaseName = switch (phase) {
                 case FIRST -> "1차";
                 case SECOND -> "2차";
                 case THIRD -> "3차";
                 case RANDOM_MATCHING -> "랜덤";
             };
-            return type.getDisplayName().replace(" 매칭", " " + phaseName + " 매칭");
+            return track + " " + phaseName + " 매칭";
         }
     }
 
