@@ -7,6 +7,7 @@ import java.util.Map;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.project.domain.enums.MatchingPhase;
 import com.umc.product.project.domain.enums.ProjectStatus;
+import com.umc.product.test.domain.rehearsal.RoundTimes;
 import com.umc.product.test.domain.startingline.ChapterStep;
 import com.umc.product.test.domain.startingline.StartingLineStep;
 
@@ -53,6 +54,10 @@ public record StartingLineResult(List<ChapterLine> chapters, List<ProjectOutcome
         Instant resultPublishAt,
         boolean published
     ) {
+        public static RoundLine from(RoundTimes times) {
+            return new RoundLine(times.roundId(), times.phase(), times.startsAt(), times.endsAt(),
+                times.decisionDeadline(), times.resultPublishAt(), times.published());
+        }
     }
 
     public record ProjectOutcome(

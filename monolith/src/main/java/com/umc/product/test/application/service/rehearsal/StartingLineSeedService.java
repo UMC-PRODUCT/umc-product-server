@@ -2,6 +2,7 @@ package com.umc.product.test.application.service.rehearsal;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -46,12 +47,13 @@ import com.umc.product.test.application.port.in.command.dto.StartingLineResult.R
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.RoundLine;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.StepFailure;
 import com.umc.product.test.application.port.out.FinishedDesignMatchingWritePort;
+import com.umc.product.test.application.port.out.ListMatchingRoundsPort;
 import com.umc.product.test.application.port.out.SeedProjectReadPort;
-import com.umc.product.test.application.port.out.dto.ChapterRoundRow;
 import com.umc.product.test.application.service.DummyApplicationFormFactory;
 import com.umc.product.test.application.service.SeedFailureCode;
 import com.umc.product.test.domain.exception.SeedErrorCode;
 import com.umc.product.test.domain.exception.SeedRehearsalException;
+import com.umc.product.test.domain.rehearsal.RoundBoard;
 import com.umc.product.test.domain.roster.RehearsalCast;
 import com.umc.product.test.domain.roster.RosterKey;
 import com.umc.product.test.domain.startingline.ChapterStep;
@@ -81,6 +83,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private final RehearsalContextLoader contextLoader;
     private final GetMemberUseCase getMemberUseCase;
     private final SeedProjectReadPort seedProjectReadPort;
+    private final ListMatchingRoundsPort listMatchingRoundsPort;
     private final FinishedDesignMatchingWritePort finishedDesignWritePort;
     private final CreateDraftProjectUseCase createDraftProjectUseCase;
     private final UpdateProjectUseCase updateProjectUseCase;
@@ -190,7 +193,10 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
 
     private ChapterFacts readFacts(Run run, ChapterRun chapter) {
         StartingLinePlan plan = chapter.plan();
-        List<ChapterRoundRow> rounds = seedProjectReadPort.listChapterRounds(chapter.chapterId());
+        List<RoundBoard.Row> rounds = listMatchingRoundsPort.listByGisuId(run.context().gisuId()).stream()
+            .filter(round -> round.chapterId().equals(chapter.chapterId()))
+            .sorted(Comparator.comparing((RoundBoard.Row round) -> round.times().phase()))
+            .toList();
         Map<RosterKey, Long> projectIds = new LinkedHashMap<>();
         chapter.outcomes().forEach((owner, outcome) -> {
             if (outcome.projectId() != null) {
@@ -222,7 +228,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
                 .map(RosterKey::email).toList());
     }
 
-    private static boolean has(List<ChapterRoundRow> rounds, MatchingType type) {
+    private static boolean has(List<RoundBoard.Row> rounds, MatchingType type) {
         return rounds.stream().anyMatch(round -> round.type() == type);
     }
 
@@ -334,19 +340,18 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private record OwnerJob(String chapter, RosterKey owner, ProjectQuota quota, Role role) {
     }
 
-    private record ChapterFacts(ChapterState state, List<ChapterRoundRow> rounds,
+    private record ChapterFacts(ChapterState state, List<RoundBoard.Row> rounds,
                                 List<DesignerPlacement> missingDesigners, Map<RosterKey, Long> projectIds,
                                 Set<Long> withDesigner, Set<Long> withTeam) {
         Long roundId(MatchingType type, MatchingPhase phase) {
-            return rounds.stream().filter(round -> round.type() == type && round.phase() == phase)
-                .map(ChapterRoundRow::roundId).findFirst()
+            return rounds.stream().filter(round -> round.type() == type && round.times().phase() == phase)
+                .map(round -> round.times().roundId()).findFirst()
                 .orElseThrow(() -> new IllegalStateException(type + " " + phase + " 차수가 없습니다."));
         }
 
         List<RoundLine> roundLines(MatchingType type) {
             return rounds.stream().filter(round -> round.type() == type)
-                .map(round -> new RoundLine(round.roundId(), round.phase(), round.startsAt(), round.endsAt(),
-                    round.decisionDeadline(), round.resultPublishAt(), round.resultPublishedAt() != null))
+                .map(round -> RoundLine.from(round.times()))
                 .toList();
         }
     }

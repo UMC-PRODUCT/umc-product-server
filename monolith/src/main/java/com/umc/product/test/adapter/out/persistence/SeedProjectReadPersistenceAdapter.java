@@ -1,6 +1,5 @@
 package com.umc.product.test.adapter.out.persistence;
 
-import static com.umc.product.test.adapter.out.persistence.MatchingRoundRows.toInstant;
 import static com.umc.product.test.adapter.out.persistence.MatchingRoundRows.toInt;
 import static com.umc.product.test.adapter.out.persistence.MatchingRoundRows.toLong;
 
@@ -27,7 +26,6 @@ import com.umc.product.project.domain.enums.MatchingType;
 import com.umc.product.project.domain.enums.ProjectApplicationStatus;
 import com.umc.product.project.domain.enums.ProjectStatus;
 import com.umc.product.test.application.port.out.SeedProjectReadPort;
-import com.umc.product.test.application.port.out.dto.ChapterRoundRow;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot.ApplicationRow;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot.Candidate;
@@ -97,23 +95,6 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
             MatchingType.valueOf((String) row[4]), MatchingRoundRows.roundTimes(row, 5));
         return Optional.of(new RoundSnapshot(round, observedAt, candidates(round, gisuId), projects(round, gisuId),
             applications(round, gisuId), rejectedLastRound(round)));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ChapterRoundRow> listChapterRounds(Long chapterId) {
-        return rows("""
-            SELECT r.id, r.type, r.phase, r.starts_at, r.ends_at, r.decision_deadline,
-                   r.result_publish_at, r.result_published_at
-            FROM project_matching_round r
-            WHERE r.chapter_id = :chapterId
-            ORDER BY r.type, r.starts_at
-            """, Map.of("chapterId", chapterId))
-            .stream()
-            .map(row -> new ChapterRoundRow(toLong(row[0]), MatchingType.valueOf((String) row[1]),
-                MatchingPhase.valueOf((String) row[2]), toInstant(row[3]), toInstant(row[4]), toInstant(row[5]),
-                toInstant(row[6]), toInstant(row[7])))
-            .toList();
     }
 
     @Override

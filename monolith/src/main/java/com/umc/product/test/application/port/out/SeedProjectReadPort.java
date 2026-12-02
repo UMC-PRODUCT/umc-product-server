@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import com.umc.product.test.application.port.out.dto.ChapterRoundRow;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot;
 import com.umc.product.test.domain.startingline.OwnedProject;
 
@@ -21,8 +20,6 @@ public interface SeedProjectReadPort {
     List<OwnedProject> listOwnedProjects(Long gisuId, Collection<Long> ownerMemberIds);
 
     Optional<RoundSnapshot> findRoundSnapshot(Long roundId);
-
-    List<ChapterRoundRow> listChapterRounds(Long chapterId);
 
     Set<Long> listProjectsWithDesigner(Collection<Long> projectIds);
 
