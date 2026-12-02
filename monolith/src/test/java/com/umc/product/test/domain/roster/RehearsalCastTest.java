@@ -120,9 +120,10 @@ class RehearsalCastTest {
             assertThat(plan.designerSeats()).extracting(StartingLinePlan.DesignerSeat::owner)
                 .containsExactlyElementsOf(plan.owners().subList(0, plan.designerSeats().size()));
         });
-        assertThat(plans.stream().map(plan -> plan.teamlessDesigners().size())).containsExactly(1, 1, 1, 3, 7);
+        assertThat(plans.stream().map(plan -> plan.designers().size() - plan.designerSeats().size()))
+            .containsExactly(1, 1, 1, 3, 7);
         assertThat(plans).as("모든 지부에 프로젝트 수 이상의 디자이너가 있어 디자인 TO가 빈 프로젝트는 없다")
-            .allSatisfy(plan -> assertThat(plan.ownersWithoutDesigner()).isEmpty());
+            .allSatisfy(plan -> assertThat(plan.designerSeats()).hasSameSizeAs(plan.owners()));
     }
 
     @Test

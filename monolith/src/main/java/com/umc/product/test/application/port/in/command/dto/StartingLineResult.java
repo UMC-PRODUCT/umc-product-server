@@ -39,7 +39,7 @@ public record StartingLineResult(List<ChapterLine> chapters, List<ProjectOutcome
         }
     }
 
-    public record DesignerLine(int placed, List<String> teamless, List<String> projectsWithoutDesigner) {
+    public record DesignerLine(int withTeam, List<String> teamless, List<String> projectsWithoutDesigner) {
         public DesignerLine {
             teamless = List.copyOf(teamless);
             projectsWithoutDesigner = List.copyOf(projectsWithoutDesigner);

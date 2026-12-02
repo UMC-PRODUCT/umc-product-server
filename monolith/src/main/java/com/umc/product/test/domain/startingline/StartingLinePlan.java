@@ -31,15 +31,6 @@ public record StartingLinePlan(
             .toList();
     }
 
-    public List<RosterKey> teamlessDesigners() {
-        return designers.subList(Math.min(owners().size(), designers.size()), designers.size());
-    }
-
-    public List<RosterKey> ownersWithoutDesigner() {
-        List<RosterKey> owners = owners();
-        return owners.subList(Math.min(owners.size(), designers.size()), owners.size());
-    }
-
     public record DesignerSeat(RosterKey owner, RosterKey designer) {
     }
 }

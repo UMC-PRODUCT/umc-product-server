@@ -278,10 +278,10 @@
 | [80](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L80) | 지부별 PLAN은 캥거루 13, 쿼카 19, 수달 13, 아홀로틀 13, 티라노 11명이다 | 지부 5곳의 명단 순 PLAN | 성공: 지부 순서 캥거루·쿼카·수달·아홀로틀·티라노, PLAN 13·19·13·13·11명 |
 | [88](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L88) | 출발선은 지부마다 QA 프로젝트 2개와 무프로젝트 PLAN 2명을 두고 프로젝트 59개 중 49개를 시딩한다 | 지부별 출발선 계획 | 성공: 지부마다 QA PO 2명·무프로젝트 PLAN 2명, QA·시딩 PO 합계 59명 중 시딩 49명, 캥거루 QA PO는 가천 9·10번, 무프로젝트는 한성 13·26번 |
 | [106](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L106) | 디자이너는 매칭 지부 명단 순서로 PO마다 한 명씩 짝짓고 남는 디자이너는 팀 없이 둔다 | 지부별 출발선 계획의 디자이너와 PO | 성공: 지부 디자이너 수 = 매칭 디자인 인원, 모두 디자인 파트·그 매칭 지부, 앞 PO부터 명단 순서로 한 명씩 짝, 남는 디자이너 캥거루·쿼카·수달 1·아홀로틀 3·티라노 7명, 디자이너 없는 프로젝트 없음 |
-| [128](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L128) | QA 몫 A·B·C는 지부마다 매칭 파트별 3명이고 지부 이동 4명은 들어가지 않는다 | 지부별 QA 몫 | 성공: 지부마다 9명, 지부 이동 4명 제외, 모두 일반 챌린저이고 매칭 지부가 그 지부, 라벨 A·B·C 세 번 반복, 캥거루·아홀로틀 앞 3명 고정 |
-| [150](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L150) | 지부가 없는 명지·상명·인천가톨릭은 매칭에서 빠지고 이동 4명은 매칭 지부를 옮긴다 | mju·smu·iccu 1번, 동양미래 4번, 숭실 31번, 지부별 매칭 인원 | 성공: 세 학교는 매칭 지부 없음, 동양미래 4번은 학교 지부 쿼카·매칭 지부 캥거루, 숭실 31번은 수달, 매칭 인원 합계 디자인 72·Web 284·Mobile 109, 캥거루 디자인 12 |
-| [169](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L169) | 중앙 총괄·부총괄과 지부장 5명이 명단 역할에서 나온다 | 명단 역할 컬럼 | 성공: 중앙 총괄 덕성 3번, 부총괄 가천 30번, 지부장 가천 2·숭실 1·중앙 1·홍익 1·동덕 1번, Web 학교 파트장 중앙 5번 |
-| [183](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L183) | 담당 파트가 없는 파트장, 끊긴 순번, 학교표에 없는 학교는 명단 파싱에서 거부한다 | 파트 없는 SCHOOL_PART_LEADER, 순번 1 다음 3, 학교표에 없는 snu, 인프라 표시한 DESIGN 행 | 실패: 네 경우 모두 IllegalArgumentException |
+| [129](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L129) | QA 몫 A·B·C는 지부마다 매칭 파트별 3명이고 지부 이동 4명은 들어가지 않는다 | 지부별 QA 몫 | 성공: 지부마다 9명, 지부 이동 4명 제외, 모두 일반 챌린저이고 매칭 지부가 그 지부, 라벨 A·B·C 세 번 반복, 캥거루·아홀로틀 앞 3명 고정 |
+| [151](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L151) | 지부가 없는 명지·상명·인천가톨릭은 매칭에서 빠지고 이동 4명은 매칭 지부를 옮긴다 | mju·smu·iccu 1번, 동양미래 4번, 숭실 31번, 지부별 매칭 인원 | 성공: 세 학교는 매칭 지부 없음, 동양미래 4번은 학교 지부 쿼카·매칭 지부 캥거루, 숭실 31번은 수달, 매칭 인원 합계 디자인 72·Web 284·Mobile 109, 캥거루 디자인 12 |
+| [170](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L170) | 중앙 총괄·부총괄과 지부장 5명이 명단 역할에서 나온다 | 명단 역할 컬럼 | 성공: 중앙 총괄 덕성 3번, 부총괄 가천 30번, 지부장 가천 2·숭실 1·중앙 1·홍익 1·동덕 1번, Web 학교 파트장 중앙 5번 |
+| [184](../../../monolith/src/test/java/com/umc/product/test/domain/roster/RehearsalCastTest.java#L184) | 담당 파트가 없는 파트장, 끊긴 순번, 학교표에 없는 학교는 명단 파싱에서 거부한다 | 파트 없는 SCHOOL_PART_LEADER, 순번 1 다음 3, 학교표에 없는 snu, 인프라 표시한 DESIGN 행 | 실패: 네 경우 모두 IllegalArgumentException |
 
 ### ChapterStepTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java`
@@ -324,8 +324,8 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [22](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java#L22) | 디자이너가 모자라면 앞 PO부터 채우고 뒤 PO 프로젝트의 디자인 TO는 비워 둔다 | PO 3명, 디자이너 1명 | 성공: 첫 PO만 짝, 뒤 PO 2명은 디자이너 없음, 남는 디자이너 없음 |
-| [33](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java#L33) | 디자이너가 남으면 명단 뒤쪽 디자이너가 팀 없이 남는다 | PO 1명, 디자이너 2명 | 성공: 첫 디자이너만 짝, 두 번째 디자이너는 팀 없음 |
+| [22](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java#L22) | 디자이너가 모자라면 앞 PO부터 채우고 뒤 PO 프로젝트의 디자인 TO는 비워 둔다 | PO 3명, 디자이너 1명 | 성공: 첫 PO만 첫 디자이너와 짝 |
+| [31](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLinePlanTest.java#L31) | 디자이너가 남으면 명단 뒤쪽 디자이너가 팀 없이 남는다 | PO 1명, 디자이너 2명 | 성공: 첫 디자이너만 짝 |
 
 ### StartingLineStepTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/StartingLineStepTest.java`

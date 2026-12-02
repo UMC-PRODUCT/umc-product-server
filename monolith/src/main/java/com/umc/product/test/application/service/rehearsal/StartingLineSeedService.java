@@ -214,14 +214,19 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         List<DesignerPlacement> missing = DesignerPlacement.missing(planned, withDesigner, withTeam);
         ChapterState state = new ChapterState(published, has(rounds, MatchingType.PLAN_DESIGN), missing.size(),
             has(rounds, MatchingType.PLAN_DEVELOPER));
-        DesignerLine designers = new DesignerLine(
-            (int) plan.designers().stream().filter(designer -> withTeam.contains(run.memberId(designer))).count(),
-            plan.designers().stream().filter(designer -> !withTeam.contains(run.memberId(designer)))
+        return new ChapterFacts(state, rounds, missing, projectIds, withDesigner, withTeam);
+    }
+
+    private static DesignerLine designerLine(Run run, StartingLinePlan plan, ChapterFacts facts) {
+        return new DesignerLine(
+            (int) plan.designers().stream().filter(designer -> facts.withTeam().contains(run.memberId(designer)))
+                .count(),
+            plan.designers().stream().filter(designer -> !facts.withTeam().contains(run.memberId(designer)))
                 .map(RosterKey::email).toList(),
             plan.owners().stream()
-                .filter(owner -> !projectIds.containsKey(owner) || !withDesigner.contains(projectIds.get(owner)))
+                .filter(owner -> !facts.projectIds().containsKey(owner)
+                    || !facts.withDesigner().contains(facts.projectIds().get(owner)))
                 .map(RosterKey::email).toList());
-        return new ChapterFacts(state, rounds, missing, designers);
     }
 
     private static boolean has(List<ChapterRoundRow> rounds, MatchingType type) {
@@ -236,7 +241,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         chapter.quotas().values().forEach(quota -> quota.entries()
             .forEach((part, value) -> totals.merge(part, value, Integer::sum)));
         return new ChapterLine(plan.chapter(), plan.withoutProject().stream().map(RosterKey::email).toList(),
-            plan.qaOwners().size(), plan.seededOwners().size(), totals, facts.designers(),
+            plan.qaOwners().size(), plan.seededOwners().size(), totals, designerLine(run, plan, facts),
             facts.roundLines(MatchingType.PLAN_DESIGN), facts.roundLines(MatchingType.PLAN_DEVELOPER), applied,
             failure == null ? null : failure.step(), failure == null ? null : failure.errorCode(),
             failure == null ? null : failure.message());
@@ -345,7 +350,8 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     }
 
     private record ChapterFacts(ChapterState state, List<ChapterRoundRow> rounds,
-                                List<DesignerPlacement> missingDesigners, DesignerLine designers) {
+                                List<DesignerPlacement> missingDesigners, Map<RosterKey, Long> projectIds,
+                                Set<Long> withDesigner, Set<Long> withTeam) {
         Long roundId(MatchingType type, MatchingPhase phase) {
             return rounds.stream().filter(round -> round.type() == type && round.phase() == phase)
                 .map(ChapterRoundRow::roundId).findFirst()

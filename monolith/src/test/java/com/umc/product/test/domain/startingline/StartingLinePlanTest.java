@@ -26,8 +26,6 @@ class StartingLinePlanTest {
             List.of(SEEDED_OWNER, LAST_OWNER), List.of(FIRST_DESIGNER));
 
         assertThat(plan.designerSeats()).containsExactly(new DesignerSeat(QA_OWNER, FIRST_DESIGNER));
-        assertThat(plan.ownersWithoutDesigner()).containsExactly(SEEDED_OWNER, LAST_OWNER);
-        assertThat(plan.teamlessDesigners()).isEmpty();
     }
 
     @Test
@@ -37,7 +35,5 @@ class StartingLinePlanTest {
             List.of(FIRST_DESIGNER, SECOND_DESIGNER));
 
         assertThat(plan.designerSeats()).containsExactly(new DesignerSeat(QA_OWNER, FIRST_DESIGNER));
-        assertThat(plan.teamlessDesigners()).containsExactly(SECOND_DESIGNER);
-        assertThat(plan.ownersWithoutDesigner()).isEmpty();
     }
 }
