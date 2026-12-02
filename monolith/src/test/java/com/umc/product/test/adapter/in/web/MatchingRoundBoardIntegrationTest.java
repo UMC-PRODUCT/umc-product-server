@@ -95,6 +95,7 @@ class MatchingRoundBoardIntegrationTest extends IntegrationTestSupport {
         assertThat(firstRound.path("waitUntil").isNull()).isTrue();
         assertThat(secondRound.path("roundId").asLong()).isEqualTo(second);
         assertThat(secondRound.path("nextStep").isNull()).isTrue();
+        assertThat(secondRound.path("blockedReason").asText()).isEqualTo("PREVIOUS_UNPUBLISHED");
     }
 
     @Test
@@ -113,6 +114,7 @@ class MatchingRoundBoardIntegrationTest extends IntegrationTestSupport {
         assertThat(firstRound.path("stage").asText()).isEqualTo("AWAITING_AUTO_DECISION");
         assertThat(firstRound.path("autoDecided").asBoolean()).isFalse();
         assertThat(firstRound.path("nextStep").isNull()).isTrue();
+        assertThat(firstRound.path("blockedReason").asText()).isEqualTo("SERVER_WORKING");
         assertThat(Instant.parse(firstRound.path("waitUntil").asText()))
             .isEqualTo(round.getDecisionDeadline().plus(Duration.ofMinutes(1)));
     }

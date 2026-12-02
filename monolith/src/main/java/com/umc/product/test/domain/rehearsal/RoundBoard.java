@@ -50,8 +50,17 @@ public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
         boolean autoDecided,
         boolean published,
         AdvanceStep nextStep,
+        BlockedReason blockedReason,
         Instant waitUntil
     ) {
+    }
+
+    /** {@code nextStep}이 없는 까닭. {@code nextStep}이 있으면 {@code null}이다. */
+    public enum BlockedReason {
+        SERVER_WORKING,
+        PREVIOUS_UNPUBLISHED,
+        MISSING_PUBLISH_TIME,
+        FINISHED
     }
 
     public static RoundBoard of(List<Row> rows, Instant now, Duration deadlineBuffer) {
@@ -77,12 +86,19 @@ public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
         MatchingSequence sequence = new MatchingSequence(type, chapterRows.getFirst().chapterId(),
             rows.values().stream().map(Row::times).toList());
         List<Round> rounds = sequence.rounds().stream()
-            .map(times -> new Round(times.roundId(), rows.get(times.roundId()).roundName(), type, times.phase(),
-                times.startsAt(), times.endsAt(), times.decisionDeadline(), times.resultPublishAt(),
-                times.stageAt(now), times.autoDecided(), times.published(),
-                nextStep(sequence, times, now), waitUntil(sequence, times, now, deadlineBuffer)))
+            .map(times -> round(sequence, times, rows.get(times.roundId()).roundName(), now, deadlineBuffer))
             .toList();
         return Optional.of(new Track(type, rounds));
+    }
+
+    private static Round round(MatchingSequence sequence, RoundTimes times, String name, Instant now,
+                               Duration deadlineBuffer) {
+        AdvanceStep nextStep = nextStep(sequence, times, now);
+        Instant waitUntil = waitUntil(sequence, times, now, deadlineBuffer);
+        return new Round(times.roundId(), name, sequence.type(), times.phase(), times.startsAt(), times.endsAt(),
+            times.decisionDeadline(), times.resultPublishAt(), times.stageAt(now), times.autoDecided(),
+            times.published(), nextStep, nextStep == null ? blockedReason(sequence, times, waitUntil) : null,
+            waitUntil);
     }
 
     private static AdvanceStep nextStep(MatchingSequence sequence, RoundTimes round, Instant now) {
@@ -91,6 +107,21 @@ public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
             .findFirst()
             .filter(step -> AdvancePlanner.plan(sequence, round.roundId(), step, now) instanceof Rewrite)
             .orElse(null);
+    }
+
+    private static BlockedReason blockedReason(MatchingSequence sequence, RoundTimes round, Instant waitUntil) {
+        if (round.published()) {
+            return BlockedReason.FINISHED;
+        }
+        if (waitUntil != null) {
+            return BlockedReason.SERVER_WORKING;
+        }
+        if (sequence.rounds().stream().anyMatch(each -> each.resultPublishAt() == null)) {
+            return BlockedReason.MISSING_PUBLISH_TIME;
+        }
+        boolean previousUnpublished = sequence.previous(round.roundId()).filter(previous -> !previous.published())
+            .isPresent();
+        return previousUnpublished ? BlockedReason.PREVIOUS_UNPUBLISHED : BlockedReason.SERVER_WORKING;
     }
 
     private static Instant waitUntil(MatchingSequence sequence, RoundTimes round, Instant now,
@@ -112,7 +143,16 @@ public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
         return sequence.rounds().stream()
             .filter(round -> round.phase() == MatchingPhase.THIRD && round.autoDecided())
             .findFirst()
-            .map(third -> third.published() ? third.resultPublishedAt()
-                : third.resultPublishAt() == null ? third.autoDecisionExecutedAt() : null);
+            .flatMap(RoundBoard::publishedAt);
+    }
+
+    private static Optional<Instant> publishedAt(RoundTimes third) {
+        if (third.published()) {
+            return Optional.of(third.resultPublishedAt());
+        }
+        if (third.resultPublishAt() == null) {
+            return Optional.of(third.autoDecisionExecutedAt());
+        }
+        return Optional.empty();
     }
 }

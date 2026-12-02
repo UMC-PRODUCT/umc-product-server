@@ -1,7 +1,7 @@
 # Test Seed 테스트 케이스
 
 - 테스트 파일: 33개
-- 테스트 케이스: 117개
+- 테스트 케이스: 118개
 - 분류 기준: `Controller`, `UseCase`, `Repository`, `E2E`, `Scheduler`, `Domain`, `External Adapter`, `Support`
 
 | 카테고리 | 케이스 수 |
@@ -10,7 +10,7 @@
 | UseCase / Application Service | 38 |
 | Repository / Outbound Persistence | 1 |
 | E2E / Integration | 9 |
-| Domain | 65 |
+| Domain | 66 |
 
 ## Controller / Inbound Adapter
 
@@ -167,9 +167,9 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [72](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L72) | 활성 기수 차수만 지부·개발 매칭·디자인 매칭 순으로 묶고, 차수마다 지금 넘길 수 있는 단계를 알려 준다 | 활성 기수 지부에 디자인 1차·개발 1·2차, 비활성 기수 지부에 개발 1차 등록 뒤 GET /test/seed/matching/rounds | 성공: 지부 1개, 개발 매칭 트랙이 먼저, 개발 1차는 BEFORE_START·nextStep APPLICATION_START·waitUntil null, 2차는 nextStep null |
-| [100](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L100) | 선발 마감으로 넘긴 차수는 자동 선발을 기다리는 단계로 보이고, 선발 마감 + 버퍼를 기다릴 시각으로 준다 | 개발 1차를 지원 시작 → 지원 마감 → 선발 마감으로 넘긴 뒤 목록 조회 | 성공: stage AWAITING_AUTO_DECISION, autoDecided false, nextStep null, waitUntil = 선발 마감 + 1분 |
-| [120](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L120) | QA 콘솔은 HTML 한 장으로 내려간다 | GET /test/console | 성공: 200, text/html, 본문에 매칭 리허설 QA 콘솔 제목 |
+| [72](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L72) | 활성 기수 차수만 지부·개발 매칭·디자인 매칭 순으로 묶고, 차수마다 지금 넘길 수 있는 단계를 알려 준다 | 활성 기수 지부에 디자인 1차·개발 1·2차, 비활성 기수 지부에 개발 1차 등록 뒤 GET /test/seed/matching/rounds | 성공: 지부 1개, 개발 매칭 트랙이 먼저, 개발 1차는 BEFORE_START·nextStep APPLICATION_START·waitUntil null, 2차는 nextStep null·blockedReason PREVIOUS_UNPUBLISHED |
+| [101](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L101) | 선발 마감으로 넘긴 차수는 자동 선발을 기다리는 단계로 보이고, 선발 마감 + 버퍼를 기다릴 시각으로 준다 | 개발 1차를 지원 시작 → 지원 마감 → 선발 마감으로 넘긴 뒤 목록 조회 | 성공: stage AWAITING_AUTO_DECISION, autoDecided false, nextStep null, blockedReason SERVER_WORKING, waitUntil = 선발 마감 + 1분 |
+| [122](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundBoardIntegrationTest.java#L122) | QA 콘솔은 HTML 한 장으로 내려간다 | GET /test/console | 성공: 200, text/html, 본문에 매칭 리허설 QA 콘솔 제목 |
 
 ### MatchingRoundAdvanceIntegrationTest
 - 위치: `monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java`
@@ -224,13 +224,14 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [24](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L24) | 지부는 ID 순, 유형은 개발 매칭이 먼저, 차수는 단계 순으로 묶고 차수가 없는 유형은 뺀다 | 지부 2곳의 디자인·개발 차수 행을 섞은 순서로 입력 | 성공: 수달·티라노 순, 수달은 디자인 트랙만, 티라노는 개발·디자인 순, 디자인 차수는 FIRST·SECOND 순 |
-| [50](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L50) | 막 등록한 묶음은 1차만 지원 시작으로 넘길 수 있고 2차는 앞 차수 발표 전이라 다음 단계가 없다 | 시작 전 1·2차 | 성공: 둘 다 BEFORE_START, nextStep은 APPLICATION_START와 null, waitUntil 없음 |
-| [66](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L66) | 선발 마감이 지났는데 자동 선발 전이면 다음 단계 없이 선발 마감 + 버퍼까지 기다린다 | 선발 마감 10초 지남, 자동 선발 전 | 성공: AWAITING_AUTO_DECISION, nextStep null, waitUntil = 선발 마감 + 1분 |
-| [83](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L83) | 자동 선발 뒤 발표 시각 전이면 발표로 넘길 수 있고, 발표 시각이 지났는데 공개 전이면 발표 시각 + 3초까지 기다린다 | 자동 선발 뒤 발표 시각 1시간 전, 발표 시각 1초 지남·공개 전 | 성공: 앞은 AWAITING_PUBLISH·RESULT_PUBLISH·waitUntil 없음, 뒤는 nextStep null·waitUntil = 발표 시각 + 3초 |
-| [106](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L106) | 랜덤 매칭은 3차가 공개되면 공개 시각 + 버퍼까지 랜덤 배정을 기다리고, 3차 공개 전이면 기다릴 시각이 없다 | 3차 공개 20초 뒤, 3차 공개 전 | 성공: 공개 뒤는 AWAITING_ASSIGNMENT·nextStep null·waitUntil = 3차 공개 + 1분, 공개 전은 waitUntil 없음 |
-| [127](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L127) | 랜덤 배정이 끝나면 조정 시작으로 넘길 수 있다 | 3차 공개, 랜덤 배정 30분 전 완료 | 성공: ASSIGNED, nextStep ADJUSTMENT_START, waitUntil 없음 |
-| [145](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L145) | 발표된 차수는 다음 단계도 기다릴 시각도 없다 | 발표된 1차 | 성공: PUBLISHED, nextStep·waitUntil 없음 |
+| [25](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L25) | 지부는 ID 순, 유형은 개발 매칭이 먼저, 차수는 단계 순으로 묶고 차수가 없는 유형은 뺀다 | 지부 2곳의 디자인·개발 차수 행을 섞은 순서로 입력 | 성공: 수달·티라노 순, 수달은 디자인 트랙만, 티라노는 개발·디자인 순, 디자인 차수는 FIRST·SECOND 순 |
+| [51](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L51) | 막 등록한 묶음은 1차만 지원 시작으로 넘길 수 있고 2차는 앞 차수 발표 전이라 다음 단계가 없다 | 시작 전 1·2차 | 성공: 둘 다 BEFORE_START, nextStep은 APPLICATION_START와 null, 2차 blockedReason PREVIOUS_UNPUBLISHED, waitUntil 없음 |
+| [68](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L68) | 선발 마감이 지났는데 자동 선발 전이면 다음 단계 없이 선발 마감 + 버퍼까지 기다린다 | 선발 마감 10초 지남, 자동 선발 전 | 성공: AWAITING_AUTO_DECISION, nextStep null, blockedReason SERVER_WORKING, waitUntil = 선발 마감 + 1분 |
+| [86](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L86) | 자동 선발 뒤 발표 시각 전이면 발표로 넘길 수 있고, 발표 시각이 지났는데 공개 전이면 발표 시각 + 3초까지 기다린다 | 자동 선발 뒤 발표 시각 1시간 전, 발표 시각 1초 지남·공개 전 | 성공: 앞은 AWAITING_PUBLISH·RESULT_PUBLISH·blockedReason·waitUntil 없음, 뒤는 nextStep null·SERVER_WORKING·waitUntil = 발표 시각 + 3초 |
+| [111](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L111) | 랜덤 매칭은 3차가 공개되면 공개 시각 + 버퍼까지 랜덤 배정을 기다리고, 3차 공개 전이면 기다릴 시각이 없다 | 3차 공개 20초 뒤, 3차 공개 전 | 성공: 공개 뒤는 AWAITING_ASSIGNMENT·nextStep null·SERVER_WORKING·waitUntil = 3차 공개 + 1분, 공개 전은 PREVIOUS_UNPUBLISHED·waitUntil 없음 |
+| [134](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L134) | 랜덤 배정이 끝나면 조정 시작으로 넘길 수 있다 | 3차 공개, 랜덤 배정 30분 전 완료 | 성공: ASSIGNED, nextStep ADJUSTMENT_START, blockedReason·waitUntil 없음 |
+| [153](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L153) | 발표된 차수는 다음 단계도 기다릴 시각도 없다 | 발표된 1차 | 성공: PUBLISHED, nextStep·waitUntil 없음, blockedReason FINISHED |
+| [166](../../../monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundBoardTest.java#L166) | 발표 시각이 없는 차수가 묶음에 있으면 넘길 수 없고 그 까닭을 발표 시각 없음으로 알려 준다 | 발표 시각 없는 시작 전 1차 | 성공: nextStep null, blockedReason MISSING_PUBLISH_TIME, waitUntil 없음 |
 
 ### RoundSummaryTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/rehearsal/RoundSummaryTest.java`

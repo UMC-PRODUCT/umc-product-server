@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.umc.product.project.domain.enums.MatchingPhase;
 import com.umc.product.project.domain.enums.MatchingType;
+import com.umc.product.test.domain.rehearsal.RoundBoard.BlockedReason;
 import com.umc.product.test.domain.rehearsal.RoundBoard.Round;
 import com.umc.product.test.domain.rehearsal.RoundBoard.Row;
 
@@ -60,6 +61,7 @@ class RoundBoardTest {
         // then
         assertThat(rounds).extracting(Round::stage).containsExactly(RoundStage.BEFORE_START, RoundStage.BEFORE_START);
         assertThat(rounds).extracting(Round::nextStep).containsExactly(AdvanceStep.APPLICATION_START, null);
+        assertThat(rounds).extracting(Round::blockedReason).containsExactly(null, BlockedReason.PREVIOUS_UNPUBLISHED);
         assertThat(rounds).extracting(Round::waitUntil).containsOnlyNulls();
     }
 
@@ -77,6 +79,7 @@ class RoundBoardTest {
         // then
         assertThat(round.stage()).isEqualTo(RoundStage.AWAITING_AUTO_DECISION);
         assertThat(round.nextStep()).isNull();
+        assertThat(round.blockedReason()).isEqualTo(BlockedReason.SERVER_WORKING);
         assertThat(round.waitUntil()).isEqualTo(deadline.plus(BUFFER));
     }
 
@@ -99,7 +102,9 @@ class RoundBoardTest {
         assertThat(waitingForButton.stage()).isEqualTo(RoundStage.AWAITING_PUBLISH);
         assertThat(waitingForButton.nextStep()).isEqualTo(AdvanceStep.RESULT_PUBLISH);
         assertThat(waitingForButton.waitUntil()).isNull();
+        assertThat(waitingForButton.blockedReason()).isNull();
         assertThat(waitingForServer.nextStep()).isNull();
+        assertThat(waitingForServer.blockedReason()).isEqualTo(BlockedReason.SERVER_WORKING);
         assertThat(waitingForServer.waitUntil()).isEqualTo(publishAt.plusSeconds(3));
     }
 
@@ -121,7 +126,9 @@ class RoundBoardTest {
         assertThat(afterThird.stage()).isEqualTo(RoundStage.AWAITING_ASSIGNMENT);
         assertThat(afterThird.nextStep()).isNull();
         assertThat(afterThird.waitUntil()).isEqualTo(thirdPublishedAt.plus(BUFFER));
+        assertThat(afterThird.blockedReason()).isEqualTo(BlockedReason.SERVER_WORKING);
         assertThat(beforeThird.waitUntil()).isNull();
+        assertThat(beforeThird.blockedReason()).isEqualTo(BlockedReason.PREVIOUS_UNPUBLISHED);
     }
 
     @Test
@@ -139,6 +146,7 @@ class RoundBoardTest {
         // then
         assertThat(round.stage()).isEqualTo(RoundStage.ASSIGNED);
         assertThat(round.nextStep()).isEqualTo(AdvanceStep.ADJUSTMENT_START);
+        assertThat(round.blockedReason()).isNull();
         assertThat(round.waitUntil()).isNull();
     }
 
@@ -151,6 +159,23 @@ class RoundBoardTest {
         // then
         assertThat(round.stage()).isEqualTo(RoundStage.PUBLISHED);
         assertThat(round.nextStep()).isNull();
+        assertThat(round.blockedReason()).isEqualTo(BlockedReason.FINISHED);
+        assertThat(round.waitUntil()).isNull();
+    }
+
+    @Test
+    @DisplayName("발표 시각이 없는 차수가 묶음에 있으면 넘길 수 없고 그 까닭을 발표 시각 없음으로 알려 준다")
+    void missingPublishTimeBlocksAdvance() {
+        // given
+        RoundTimes legacy = new RoundTimes(1L, MatchingPhase.FIRST, NOW.plus(HOUR), NOW.plus(Duration.ofDays(1)),
+            NOW.plus(Duration.ofDays(1)).plus(HOUR), null, null, null);
+
+        // when
+        Round round = rounds(legacy).getFirst();
+
+        // then
+        assertThat(round.nextStep()).isNull();
+        assertThat(round.blockedReason()).isEqualTo(BlockedReason.MISSING_PUBLISH_TIME);
         assertThat(round.waitUntil()).isNull();
     }
 

@@ -373,12 +373,14 @@ function stageInfo(r) {
 }
 
 function isLocked(r) {
-  return !r.nextStep && !r.waitUntil && !r.published;
+  return r.blockedReason === 'PREVIOUS_UNPUBLISHED' || r.blockedReason === 'MISSING_PUBLISH_TIME';
 }
 
 function lockMessage(r) {
-  if (r.stage === 'BEFORE_START') return '앞 차수가 발표된 뒤에 진행할 수 있어요.';
-  if (r.stage === 'AWAITING_ASSIGNMENT') return '3차 결과가 발표되면 서버가 약 1분 뒤 랜덤 배정을 해요.';
+  if (r.blockedReason === 'PREVIOUS_UNPUBLISHED') {
+    return isRandom(r) ? '3차 결과가 발표되면 서버가 약 1분 뒤 랜덤 배정을 해요.' : '앞 차수가 발표된 뒤에 진행할 수 있어요.';
+  }
+  if (r.blockedReason === 'MISSING_PUBLISH_TIME') return '발표 시각이 없는 차수가 있어 콘솔로 넘길 수 없어요. 개발 채널에 알려 주세요.';
   return '지금은 넘길 단계가 없어요. 화면이 잠시 뒤 다시 확인해요.';
 }
 
