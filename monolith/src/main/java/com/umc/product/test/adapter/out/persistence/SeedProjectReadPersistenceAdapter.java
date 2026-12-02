@@ -105,8 +105,8 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
         }
         return ids("""
             SELECT DISTINCT pm.project_id FROM project_member pm
-            WHERE pm.project_id IN (:ids) AND pm.part = 'DESIGN' AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION')
-            """, Map.of("ids", projectIds));
+            WHERE pm.project_id IN (:ids) AND pm.part = 'DESIGN' AND pm.status IN %s
+            """.formatted(ProjectMemberSql.OCCUPYING_STATUSES), Map.of("ids", projectIds));
     }
 
     @Override
@@ -117,8 +117,8 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
         }
         return ids("""
             SELECT DISTINCT pm.member_id FROM project_member pm JOIN project p ON p.id = pm.project_id
-            WHERE p.gisu_id = :gisuId AND pm.member_id IN (:ids) AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION')
-            """, Map.of("gisuId", gisuId, "ids", memberIds));
+            WHERE p.gisu_id = :gisuId AND pm.member_id IN (:ids) AND pm.status IN %s
+            """.formatted(ProjectMemberSql.OCCUPYING_STATUSES), Map.of("gisuId", gisuId, "ids", memberIds));
     }
 
     private List<Candidate> candidates(Round round, Long gisuId) {
@@ -126,7 +126,7 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
             SELECT m.id, m.email, ch.part,
                    EXISTS (SELECT 1 FROM project_member pm JOIN project p ON p.id = pm.project_id
                            WHERE pm.member_id = m.id AND p.gisu_id = :gisuId
-                             AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION'))
+                             AND pm.status IN %s)
             FROM challenger ch
             JOIN member m ON m.id = ch.member_id
             LEFT JOIN project_matching_chapter_transfer t
@@ -136,7 +136,8 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
             WHERE ch.gisu_id = :gisuId AND ch.status = 'ACTIVE' AND ch.part IN (:parts)
               AND COALESCE(t.to_chapter_id, cs.chapter_id) = :chapterId
             ORDER BY m.id
-            """, Map.of("gisuId", gisuId, "chapterId", round.chapterId(), "parts", partNames(round)))
+            """.formatted(ProjectMemberSql.OCCUPYING_STATUSES),
+            Map.of("gisuId", gisuId, "chapterId", round.chapterId(), "parts", partNames(round)))
             .stream()
             .map(row -> new Candidate(toLong(row[0]), (String) row[1], ChallengerPart.valueOf((String) row[2]),
                 (Boolean) row[3]))
@@ -160,9 +161,10 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
         for (Object[] row : rows("""
             SELECT pm.project_id, pm.part, COALESCE(pm.assigned_matching_round_id = :roundId, FALSE), count(*)
             FROM project_member pm
-            WHERE pm.project_id IN (:ids) AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION')
+            WHERE pm.project_id IN (:ids) AND pm.status IN %s
             GROUP BY 1, 2, 3
-            """, Map.of("ids", projectIds, "roundId", round.times().roundId()))) {
+            """.formatted(ProjectMemberSql.OCCUPYING_STATUSES),
+            Map.of("ids", projectIds, "roundId", round.times().roundId()))) {
             members.put(new MemberCountKey(toLong(row[0]), ChallengerPart.valueOf((String) row[1]), (Boolean) row[2]),
                 toInt(row[3]));
         }

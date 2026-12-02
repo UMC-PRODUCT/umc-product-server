@@ -69,11 +69,11 @@ public class FinishedDesignMatchingPersistenceAdapter implements FinishedDesignM
                     WHERE p.id = :projectId
                       AND NOT EXISTS (SELECT 1 FROM project_member pm
                                       WHERE pm.project_id = p.id AND pm.part = 'DESIGN'
-                                        AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION'))
+                                        AND pm.status IN %1$s)
                       AND NOT EXISTS (SELECT 1 FROM project_member pm JOIN project other ON other.id = pm.project_id
                                       WHERE pm.member_id = :memberId AND other.gisu_id = :gisuId
-                                        AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION'))
-                    """)
+                                        AND pm.status IN %1$s)
+                    """.formatted(ProjectMemberSql.OCCUPYING_STATUSES))
                 .setParameter("now", now)
                 .setParameter("memberId", placement.designerMemberId())
                 .setParameter("projectId", placement.projectId())
