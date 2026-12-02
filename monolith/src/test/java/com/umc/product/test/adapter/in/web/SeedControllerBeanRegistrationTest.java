@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 
+import com.umc.product.test.adapter.out.persistence.MatchingRoundListPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MatchingRoundTimeRewritePersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MemberSystemRoleSeedPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.QaSeedMarkerPersistenceAdapter;
@@ -41,6 +42,9 @@ class SeedControllerBeanRegistrationTest {
         SeedController.class,
         QaSeedController.class,
         MatchingRoundAdvanceController.class,
+        MatchingRoundBoardController.class,
+        QaConsoleController.class,
+        MatchingRoundListPersistenceAdapter.class,
         MatchingRoundAdvanceService.class,
         MatchingRoundTimeRewritePersistenceAdapter.class,
         QaSeedOrchestrator.class,

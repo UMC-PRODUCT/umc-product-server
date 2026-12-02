@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>매칭 리허설 QA 콘솔</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #191f28; --sub: #4e5968; --muted: #8b95a1; --line: #e5e8eb;
+    --accent: #3182f6; --accent-soft: #e8f3ff; --ok: #12b76a; --ok-soft: #e7f8ef; --warn: #f79009; --warn-soft: #fff4e5;
+    --wait-ink: #b54708; --danger: #f04452; --danger-soft: #ffeeee; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: Pretendard, -apple-system, system-ui, sans-serif; font-size: 15px; line-height: 1.5; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1200px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .bar h1 { font-size: 18px; margin: 0; }
+  .env { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--wait-ink); }
+  .bar .spacer { flex: 1; }
+  .refreshed { color: var(--muted); font-size: 13px; }
+  .refreshed.err { color: #b42318; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tab { border: 1px solid var(--line); background: var(--card); padding: 8px 16px; border-radius: 999px; cursor: pointer; font: inherit; color: var(--sub); }
+  .tab[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tab .pill { font-size: 11px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--warn-soft); color: var(--wait-ink); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .track { padding: 16px; margin-bottom: 16px; }
+  .track h2 { font-size: 15px; margin: 0 0 4px; color: var(--sub); font-weight: 600; }
+  .track.folded { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+  .track.folded h2 { margin: 0; flex: 1; }
+  .fold { font: inherit; font-size: 13px; border: 0; background: #f2f4f6; color: var(--sub); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .round { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 10px; cursor: pointer; transition: border-color .15s; }
+  .round:hover { border-color: #c9cdd2; }
+  .round.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .round.waiting { border-color: #fcd9a8; background: #fffcf7; }
+  .round.waiting.selected { box-shadow: 0 0 0 3px var(--warn-soft); }
+  .round.locked { opacity: .55; }
+  .rhead { display: flex; align-items: center; gap: 8px; }
+  .rname { font-weight: 700; font-size: 16px; }
+  .rid { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+  .b-idle { background: #f2f4f6; color: var(--sub); }
+  .b-live { background: var(--accent-soft); color: var(--accent); }
+  .b-wait { background: var(--warn-soft); color: var(--wait-ink); }
+  .b-done { background: var(--ok-soft); color: #027a48; }
+  .steps { display: flex; gap: 4px; margin: 10px 0 4px; }
+  .steps span { flex: 1; height: 5px; border-radius: 3px; background: #eef0f3; }
+  .steps span.on { background: var(--accent); }
+  .steps span.wait { background: repeating-linear-gradient(90deg, var(--warn) 0 6px, #fcd9a8 6px 12px); animation: slide 1s linear infinite; background-size: 24px 100%; }
+  .steps span.done { background: var(--ok); }
+  @keyframes slide { to { background-position: 24px 0; } }
+  .steplabels { display: flex; gap: 4px; font-size: 11px; color: var(--muted); }
+  .steplabels span { flex: 1; }
+  .next { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .hint { font-size: 13px; color: var(--sub); background: #f9fafb; border-radius: 8px; padding: 8px 10px; }
+  .hint b { color: var(--ink); }
+  .result { font-size: 13px; background: var(--ok-soft); color: #05603a; border-radius: 8px; padding: 8px 10px; }
+  .result.warn { background: var(--warn-soft); color: #93370d; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button.primary, button.secondary, button.danger { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  button.primary { background: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #1b64da; }
+  button.secondary { background: #f2f4f6; color: var(--ink); }
+  button.secondary:hover:not(:disabled) { background: #e5e8eb; }
+  button.danger { background: var(--danger-soft); color: var(--danger); }
+  button.danger.solid { background: var(--danger); color: #fff; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .chip { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.25); }
+  button.secondary .chip { background: #e5e8eb; color: var(--sub); }
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; flex: none; }
+  .spinner.dark { border-color: #fcd9a8; border-top-color: var(--warn); }
+  button.secondary .spinner { border-color: #d1d6db; border-top-color: var(--ink); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .lockmsg { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  .waitcard { margin-top: 12px; border-radius: 12px; background: #fff; border: 1px solid #fcd9a8; padding: 14px; }
+  .waitcard .top { display: flex; align-items: center; gap: 10px; }
+  .waitcard .title { font-weight: 700; color: var(--wait-ink); flex: 1; }
+  .clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--wait-ink); }
+  .clock small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); text-align: right; }
+  .progress { height: 8px; background: #fdecd3; border-radius: 4px; overflow: hidden; margin: 10px 0 12px; }
+  .progress i { display: block; height: 100%; background: var(--warn); transition: width 1s linear; }
+  .checklist { list-style: none; padding: 0; margin: 0 0 10px; font-size: 14px; }
+  .checklist li { display: flex; gap: 8px; padding: 4px 0; color: var(--muted); }
+  .checklist li .ic { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: #f2f4f6; }
+  .checklist li.done { color: var(--ink); }
+  .checklist li.done .ic { background: var(--ok); color: #fff; }
+  .checklist li.now { color: var(--ink); font-weight: 600; }
+  .checklist li.now .ic { background: var(--warn); }
+  .checklist li.now .ic::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.2s ease-in-out infinite; }
+  .checklist li.fail { color: #912018; font-weight: 600; }
+  .checklist li.fail .ic { background: var(--danger); color: #fff; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  .calm { font-size: 13px; color: var(--sub); background: #f9fafb; border-radius: 8px; padding: 8px 10px; }
+  .calm b { color: var(--ink); }
+  .overdue { margin-top: 10px; font-size: 13px; background: var(--danger-soft); color: #912018; border-radius: 8px; padding: 10px 12px; }
+  .overdue ol { margin: 6px 0; padding-left: 18px; }
+  .copybox { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .copybox code { flex: 1; background: #fff; border-radius: 6px; padding: 6px 8px; font-size: 12px; color: var(--ink); }
+  .copybox button { font: inherit; font-size: 12px; border: 1px solid #fda29b; background: #fff; border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+
+  .summary { padding: 18px; position: sticky; top: 76px; }
+  .summary h2 { margin: 0; font-size: 17px; }
+  .summary .meta { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: #f9fafb; border-radius: 10px; padding: 10px 12px; }
+  .kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12px; color: var(--sub); }
+  h3 { font-size: 14px; margin: 18px 0 8px; color: var(--sub); }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 6px; border-bottom: 1px solid #f2f4f6; font-variant-numeric: tabular-nums; }
+  td.num, th.num { text-align: right; }
+  .fill { display: flex; align-items: center; gap: 6px; }
+  .fill .bar2 { flex: 1; height: 6px; background: #eef0f3; border-radius: 3px; overflow: hidden; min-width: 50px; }
+  .fill .bar2 i { display: block; height: 100%; background: var(--ok); }
+  .fill .bar2 i.low { background: var(--warn); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); margin-left: 4px; }
+  .alert { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); color: #93370d; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: none; max-width: 90vw; z-index: 20; }
+  .toast.err { background: #b42318; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal { background: #fff; border-radius: 16px; padding: 22px; width: 460px; max-width: 100%; }
+  .modal h2 { margin: 0 0 8px; font-size: 18px; }
+  .modal ul { padding-left: 18px; color: var(--sub); font-size: 14px; }
+  .modal input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0 14px; }
+  .guide-bg { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: none; z-index: 15; }
+  .guide { position: fixed; top: 0; right: 0; bottom: 0; width: 440px; max-width: 100%; background: #fff; z-index: 16; overflow-y: auto; padding: 22px 24px 40px; box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(100%); transition: transform .25s ease; }
+  .guide.open { transform: none; }
+  .guide h2 { margin: 0; font-size: 19px; }
+  .guide h3 { color: var(--ink); font-size: 15px; margin: 22px 0 8px; }
+  .guide p, .guide li { font-size: 14px; color: var(--sub); }
+  .guide ol, .guide ul { padding-left: 20px; margin: 6px 0; }
+  .guide li { margin: 4px 0; }
+  .guide b { color: var(--ink); }
+  .guide .close { float: right; font: inherit; border: 0; background: #f2f4f6; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .legend { display: grid; gap: 6px; }
+  .legend div { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sub); }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .toc a { font-size: 13px; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 999px; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>매칭 리허설 QA 콘솔</h1>
+    <span class="env" id="env">dev</span>
+    <span class="spacer"></span>
+    <span class="refreshed" id="refreshed">불러오는 중</span>
+    <button class="secondary" onclick="openGuide()">☰ 사용법</button>
+    <button class="danger" onclick="openReset()">리허설 초기화</button>
+  </div>
+</header>
+
+<main>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="layout">
+    <section id="tracks"></section>
+    <aside class="card summary" id="summary"></aside>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="guide-bg" id="guideBg" onclick="closeGuide()"></div>
+<aside class="guide" id="guide" aria-label="사용법">
+  <button class="close" onclick="closeGuide()">닫기 ✕</button>
+  <h2>QA 콘솔 사용법</h2>
+  <p>dev 서버의 개발 프로젝트 매칭을 원하는 단계까지 바로 넘겨 보는 화면이에요. 지원·선발·발표 시각을 기다리지 않고 버튼으로 진행하고, 결과는 앱 화면에서 확인해요.</p>
+  <div class="toc"><a href="#g-prep">시작 전 준비</a><a href="#g-round">1·2·3차 진행</a><a href="#g-random">랜덤 매칭</a><a href="#g-wait">기다리는 단계</a><a href="#g-colors">색 의미</a><a href="#g-trouble">문제가 생기면</a></div>
+
+  <h3 id="g-prep">시작 전 준비</h3>
+  <ol>
+    <li>필요한 계정(QA A·B·C, PM, 운영진)은 <b>노션의 dev QA 계정 문서</b>에 있어요.</li>
+    <li>처음부터 다시 하고 싶으면 오른쪽 위 <b>리허설 초기화</b>를 눌러요. 1~2분 걸려요. 프로젝트와 매칭 차수는 서버가 알아서 다시 만들어요.</li>
+    <li>위쪽 지부 탭을 고르면 그 지부의 <b>개발 매칭</b> 차수가 보여요. 디자인 매칭은 이미 끝난 상태라 한 줄로 접혀 있어요.</li>
+  </ol>
+
+  <h3 id="g-round">1·2·3차 진행</h3>
+  <p>차수 카드 안의 <b>파란 버튼</b>이 지금 누를 다음 단계예요. 위에서부터 차례대로 하면 돼요.</p>
+  <ol>
+    <li><b>지원 시작하기</b>: 앱에서 바로 지원할 수 있게 돼요.</li>
+    <li><b>봇이 지원하게 하기</b>: 다른 사람들 지원서를 채워요. 10~30초 걸려요.</li>
+    <li>앱에서 <b>QA A·B 계정</b>으로 직접 지원해 봐요.</li>
+    <li><b>지원 마감하기</b>: PM 결정 기간이 시작돼요.</li>
+    <li>앱에서 <b>QA 프로젝트 PM 계정</b>으로 합격·불합격을 정해요.</li>
+    <li><b>봇 PM이 결정하게 하기</b>: 나머지 프로젝트를 정해요.</li>
+    <li><b>선발 마감하기</b>: 서버가 약 1분 뒤 자동 선발을 해요. 기다리기만 하면 돼요.</li>
+    <li><b>결과 발표하기</b>: 앱에서 지원자·PM 결과 화면을 확인해요.</li>
+  </ol>
+  <p>앞 차수를 발표해야 다음 차수 버튼이 열려요.</p>
+
+  <h3 id="g-random">랜덤 매칭</h3>
+  <ol>
+    <li>3차를 발표하면 서버가 약 1분 뒤 팀 없는 사람을 랜덤으로 배정해요.</li>
+    <li><b>조정 기간 시작하기</b> → 어드민 화면에서 수동 배정·해제 → <b>조정 마감하기</b></li>
+    <li><b>최종 공개하기</b>: 앱에서 <b>QA C 계정</b>이 어느 팀에 들어갔는지 확인해요.</li>
+  </ol>
+
+  <h3 id="g-wait">기다리는 단계</h3>
+  <p>버튼 옆에 <b>⏱ 기다려요</b> 표시가 있으면, 누른 뒤 서버가 따로 일하는 시간이 있어요. 그동안 차수 카드가 주황색으로 바뀌고 남은 시간이 보여요.</p>
+  <ul>
+    <li>아무것도 누르지 않아도 돼요. 화면이 5초마다 스스로 확인해요.</li>
+    <li>창을 닫거나 새로고침해도 서버에서는 계속 진행돼요.</li>
+    <li>끝나면 다음 버튼이 저절로 나타나요.</li>
+  </ul>
+
+  <h3 id="g-colors">색 의미</h3>
+  <div class="legend">
+    <div><span class="badge b-live">파랑</span>지금 할 일이 있어요</div>
+    <div><span class="badge b-wait">주황</span>서버가 일하는 중이에요. 기다려 주세요</div>
+    <div><span class="badge b-done">초록</span>끝났어요</div>
+    <div><span class="badge b-idle">회색</span>아직 차례가 아니에요</div>
+  </div>
+  <p>오른쪽 요약 숫자는 서버가 직접 센 정답이에요. 앱 화면 숫자와 다르면 버그이니 캡처해서 알려 주세요.</p>
+
+  <h3 id="g-trouble">문제가 생기면</h3>
+  <ul>
+    <li>빨간 알림이 뜨면 그 안내대로 해요. 대부분 "조금 뒤 다시 눌러 주세요"예요.</li>
+    <li>기다리는 단계가 예상 시간의 두 배를 넘기면 카드에 신고 문장이 나와요. <b>복사</b>해서 개발 채널에 보내 주세요.</li>
+    <li>어떻게 해야 할지 모르겠으면 <b>리허설 초기화</b>로 처음부터 다시 해도 돼요. 계정은 지워지지 않아요.</li>
+  </ul>
+</aside>
+
+<div class="modal-bg" id="resetModal"><div class="modal" role="dialog" aria-modal="true" id="resetBody"></div></div>
+
+<script>
+const API = 'seed/matching/rounds';
+const FAST_POLL_MS = 5000;
+const SLOW_POLL_MS = 30000;
+const MIN_OVERDUE_BASE_MS = 15000;
+const TRACK_LABEL = { PLAN_DEVELOPER: '개발 매칭', PLAN_DESIGN: '디자인 매칭' };
+const PART_LABEL = { WEB_PRODUCT_ENGINEER: 'Web PE', MOBILE_PRODUCT_ENGINEER: 'Mobile PE', DESIGN: '디자인', PLAN: '기획' };
+const REGULAR_STEPS = ['지원', '마감', '선발', '발표'];
+const RANDOM_STEPS = ['랜덤 배정', '조정', '최종 공개'];
+
+const STAGE = {
+  BEFORE_START:           { label: '시작 전', cls: 'b-live', done: 0 },
+  APPLICATION_OPEN:       { label: '지원 받는 중', cls: 'b-live', done: 1 },
+  DECISION_WINDOW:        { label: 'PM 결정 중', cls: 'b-live', done: 2 },
+  AWAITING_AUTO_DECISION: { label: '⏳ 자동 선발 기다리는 중', cls: 'b-wait', done: 2 },
+  AWAITING_PUBLISH:       { label: '발표 대기', cls: 'b-live', done: 3 },
+  PUBLISHED:              { label: '발표됨', cls: 'b-done', done: 4 },
+  AWAITING_ASSIGNMENT:    { label: '⏳ 랜덤 배정 기다리는 중', cls: 'b-wait', done: 0 },
+  ASSIGNED:               { label: '랜덤 배정 끝', cls: 'b-live', done: 1 },
+  ADJUSTMENT_OPEN:        { label: '운영진 조정 중', cls: 'b-live', done: 1 },
+  ADJUSTMENT_CLOSED:      { label: '조정 마감', cls: 'b-live', done: 2 },
+};
+
+const NEXT = {
+  APPLICATION_START: {
+    primary: { label: '지원 시작하기' },
+    hint: '누르면 지원 시작 시각이 <b>지금</b>이 되고, 앱에서 바로 지원할 수 있어요.',
+    done: '지원을 시작했어요. 앱에서 지원할 수 있어요.' },
+  APPLICATION_CLOSE: {
+    secondary: 'bot-apply',
+    primary: { label: '지원 마감하기' },
+    hint: '① <b>봇이 지원하게 하기</b>를 눌러 다른 사람들 지원서를 채우세요.<br>② 앱에서 <b>QA A·B 계정</b>으로 직접 지원해 보세요.<br>③ 다 했으면 <b>지원 마감하기</b>를 누르세요.',
+    done: '지원을 마감했어요. 이제 PM 결정 기간이에요.' },
+  DECISION_DEADLINE: {
+    secondary: 'bot-decide',
+    primary: { label: '선발 마감하기', wait: '약 1분' },
+    hint: '① 앱에서 <b>QA 프로젝트 PM 계정</b>으로 지원자 합격·불합격을 직접 정하세요.<br>② <b>봇 PM이 결정하게 하기</b>로 나머지 프로젝트를 정하세요.<br>③ <b>선발 마감하기</b>를 누르면 서버가 약 1분 뒤 자동 선발을 해요.',
+    done: '선발을 마감했어요. 서버가 약 1분 뒤 자동 선발을 해요.' },
+  RESULT_PUBLISH: {
+    primary: { label: '결과 발표하기', wait: '몇 초' },
+    hint: '자동 선발이 끝났어요. 발표하면 지원자와 PM 화면에 결과가 보여요. 오른쪽 숫자와 앱 화면을 비교해 보세요.',
+    done: '발표 시각을 지금으로 바꿨어요. 몇 초 안에 결과가 공개돼요.' },
+  ADJUSTMENT_START: {
+    primary: { label: '조정 기간 시작하기' },
+    hint: '랜덤 배정이 끝났어요. 조정 기간에는 운영진 화면에서 수동 배정·해제를 할 수 있어요.',
+    done: '조정 기간을 시작했어요.' },
+  ADJUSTMENT_END: {
+    primary: { label: '조정 마감하기' },
+    hint: '운영진 화면에서 조정을 마친 뒤 누르세요.',
+    done: '조정을 마감했어요.' },
+  FINAL_PUBLISH: {
+    primary: { label: '최종 공개하기', wait: '몇 초' },
+    hint: '공개하면 <b>QA C 계정</b>과 남은 사람이 어느 팀에 배정됐는지 앱에서 볼 수 있어요.',
+    done: '최종 공개 시각을 지금으로 바꿨어요. 몇 초 안에 결과가 공개돼요.' },
+};
+
+const JOBS = {
+  'bot-apply': { label: '봇이 지원하게 하기', busy: '봇이 지원서를 쓰는 중', expect: '보통 10~30초', doneLabel: '봇 지원 완료', path: 'bot-applications' },
+  'bot-decide': { label: '봇 PM이 결정하게 하기', busy: '봇 PM이 지원자를 고르는 중', expect: '보통 10~20초', doneLabel: '봇 결정 완료', path: 'bot-decisions' },
+};
+
+const ERRORS = {
+  'SEED-0101': 'QA 계정이 아직 없어요. 개발 채널에 QA 시딩을 먼저 해 달라고 알려 주세요.',
+  'SEED-0301': '앞 차수 결과가 아직 발표되지 않았어요. 앞 차수를 먼저 발표해 주세요.',
+  'SEED-0302': '자동 선발이 아직 안 끝났어요. 1분쯤 기다렸다가 다시 눌러 주세요.',
+  'SEED-0303': '순서가 맞지 않아요. 화면을 새로고침한 뒤 파란 버튼을 눌러 주세요.',
+  'SEED-0304': '랜덤 배정이 아직 안 끝났어요. 3차 발표 뒤 1분쯤 기다렸다가 다시 눌러 주세요.',
+  'SEED-0305': '지금은 지원 기간이 아니에요. 봇 지원은 지원 시작 뒤, 지원 마감 전에만 할 수 있어요.',
+  'SEED-0306': '지금은 PM 결정 기간이 아니에요. 봇 결정은 지원 마감 뒤, 선발 마감 전에만 할 수 있어요.',
+  'SEED-0307': '차수를 찾을 수 없어요. 누군가 초기화했을 수 있어요. 화면을 새로고침해 주세요.',
+};
+
+const state = {
+  board: null,
+  clockOffset: 0,
+  chapterId: null,
+  selected: null,
+  summary: null,
+  expanded: {},
+  jobs: {},
+  results: {},
+  waiting: {},
+  loadError: null,
+  lastLoadedAt: null,
+};
+
+class ApiError extends Error {
+  constructor(message, code) { super(message); this.code = code; }
+}
+
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'same-origin',
+    });
+  } catch (e) {
+    throw new ApiError('서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.', 'NETWORK');
+  }
+  let json = null;
+  try { json = await res.json(); } catch (e) { json = null; }
+  if (res.ok && json && json.success !== false) return json.result;
+  const code = json && json.code;
+  if (code && ERRORS[code]) throw new ApiError(ERRORS[code], code);
+  if (res.status === 429) throw new ApiError('요청이 너무 많아요. 10초쯤 뒤에 다시 눌러 주세요.', 'RATE_LIMIT');
+  if (res.status === 401 || res.status === 403) throw new ApiError('접근 권한이 없어요. 페이지를 새로고침하고 dev 계정 정보를 다시 넣어 주세요.', String(res.status));
+  if (res.status === 404 && !code) throw new ApiError('이 서버에서는 QA 콘솔을 쓸 수 없어요. dev 서버 주소인지 확인해 주세요.', '404');
+  const detail = json && json.message ? ` (${json.message})` : '';
+  throw new ApiError(`알 수 없는 오류예요${detail}. 코드 ${code || res.status}를 개발 채널에 알려 주세요.`, code || String(res.status));
+}
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ms = iso => iso ? Date.parse(iso) : null;
+const serverNow = () => Date.now() + state.clockOffset;
+const hhmm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const dayTime = iso => { if (!iso) return '미정'; const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${hhmm(d)}`; };
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
+const chapterLabel = name => /지부$/.test(name) ? name : `${name} 지부`;
+const partLabel = p => PART_LABEL[p] || p;
+const isRandom = r => r.phase === 'RANDOM_MATCHING';
+
+function chapters() { return (state.board && state.board.chapters) || []; }
+function currentChapter() { return chapters().find(c => c.chapterId === state.chapterId) || null; }
+
+function findRound(id) {
+  for (const c of chapters()) for (const t of c.tracks) for (const r of t.rounds) if (r.roundId === id) return { c, t, r };
+  return null;
+}
+
+function stageInfo(r) {
+  if (r.stage === 'PUBLISHED') return isRandom(r) ? { label: '최종 공개됨', cls: 'b-done', done: 3 } : STAGE.PUBLISHED;
+  const base = STAGE[r.stage] || { label: r.stage, cls: 'b-idle', done: 0 };
+  if (r.waitUntil && r.autoDecided) {
+    return { label: isRandom(r) ? '⏳ 최종 공개 중' : '⏳ 결과 공개 중', cls: 'b-wait', done: isRandom(r) ? 2 : 3 };
+  }
+  return base;
+}
+
+function isLocked(r) {
+  return !r.nextStep && !r.waitUntil && !r.published;
+}
+
+function lockMessage(r) {
+  if (r.stage === 'BEFORE_START') return '앞 차수가 발표된 뒤에 진행할 수 있어요.';
+  if (r.stage === 'AWAITING_ASSIGNMENT') return '3차 결과가 발표되면 서버가 약 1분 뒤 랜덤 배정을 해요.';
+  return '지금은 넘길 단계가 없어요. 화면이 잠시 뒤 다시 확인해요.';
+}
+
+function anythingWaiting() {
+  return chapters().some(c => c.tracks.some(t => t.rounds.some(r => r.waitUntil)));
+}
+
+function anyJobRunning() {
+  return Object.keys(state.jobs).length > 0 || resetState.running;
+}
+
+function trackFinished(t) { return t.rounds.length > 0 && t.rounds.every(r => r.published); }
+
+function renderTabs() {
+  const el = document.getElementById('tabs');
+  el.innerHTML = chapters().map(c => {
+    const waiting = c.tracks.some(t => t.rounds.some(r => r.waitUntil));
+    return `<button class="tab" role="tab" aria-selected="${c.chapterId === state.chapterId}" onclick="pickChapter(${c.chapterId})">${esc(chapterLabel(c.name))}${waiting ? '<span class="pill">⏳ 진행 중</span>' : ''}</button>`;
+  }).join('');
+}
+
+function pickChapter(id) {
+  state.chapterId = id;
+  state.selected = defaultRound(currentChapter());
+  state.summary = null;
+  render();
+  loadSummary();
+}
+
+function defaultRound(chapter) {
+  if (!chapter) return null;
+  const all = chapter.tracks.flatMap(t => t.rounds);
+  const active = all.find(r => r.nextStep || r.waitUntil);
+  return (active || all[0] || {}).roundId || null;
+}
+
+function waitKind(r) {
+  if (r.autoDecided) return 'publish';
+  return isRandom(r) ? 'assign' : 'decide';
+}
+
+function waitSince(t, r) {
+  const kind = waitKind(r);
+  if (kind === 'publish') return ms(r.resultPublishAt);
+  if (kind === 'decide') return ms(r.decisionDeadline);
+  const third = t.rounds.find(x => x.phase === 'THIRD');
+  return (third && ms(third.resultPublishAt)) || state.waiting[r.roundId] || serverNow();
+}
+
+function waitCopy(kind, r, since, until) {
+  if (kind === 'decide') return {
+    title: '자동 선발을 기다리는 중',
+    steps: [`선발 마감 시각(${hhmm(since)})이 지났어요`, `서버가 ${hhmm(until)}쯤 자동 선발을 시작해요`, '끝나면 이 자리에 <b>결과 발표하기</b> 버튼이 나타나요'],
+    report: '자동 선발이 예상 시각보다 오래 걸려요',
+  };
+  if (kind === 'assign') return {
+    title: '랜덤 배정을 기다리는 중',
+    steps: ['3차 결과를 발표했어요', `서버가 ${hhmm(until)}쯤 팀 없는 사람을 랜덤으로 배정해요`, '끝나면 이 자리에 <b>조정 기간 시작하기</b> 버튼이 나타나요'],
+    report: '랜덤 배정이 예상 시각보다 오래 걸려요',
+  };
+  if (isRandom(r)) return {
+    title: '최종 결과를 공개하는 중',
+    steps: [`최종 공개 시각(${hhmm(since)})이 지났어요`, '서버가 랜덤 매칭 결과를 공개하는 중이에요', '끝나면 앱에서 <b>QA C 계정</b>의 팀을 확인하세요'],
+    report: '최종 공개가 예상 시각보다 오래 걸려요',
+  };
+  return {
+    title: '결과를 공개하는 중',
+    steps: [`발표 시각(${hhmm(since)})이 지났어요`, '서버가 지원자·PM 화면에 결과를 공개하는 중이에요', '끝나면 앱에서 결과를 확인할 수 있어요'],
+    report: '결과 공개가 예상 시각보다 오래 걸려요',
+  };
+}
+
+function waitCard(c, t, r) {
+  const kind = waitKind(r);
+  const until = ms(r.waitUntil);
+  const since = Math.min(waitSince(t, r), until);
+  const now = serverNow();
+  const total = Math.max(until - since, 1000);
+  const left = (until - now) / 1000;
+  const pct = Math.min(100, Math.max(0, (now - since) / total * 100));
+  const overdue = now - since > 2 * Math.max(total, MIN_OVERDUE_BASE_MS);
+  const copy = waitCopy(kind, r, since, until);
+  const sentence = `${chapterLabel(c.name)} ${TRACK_LABEL[t.type] || t.type} ${r.name}(차수 ID ${r.roundId}) ${copy.report}. 예상 시각 ${hhmm(until)}, 지금 ${hhmm(now)}.`;
+  return `<div class="waitcard">
+    <div class="top"><span class="spinner dark"></span><span class="title">${copy.title}</span>
+      <span class="clock">${left > 0 ? mmss(left) : '곧 끝나요'}<small>${left > 0 ? '남은 시간(예상)' : '마무리하는 중'}</small></span></div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <ol class="checklist">
+      <li class="done"><span class="ic">✓</span><span>${copy.steps[0]}</span></li>
+      <li class="now"><span class="ic"></span><span>${copy.steps[1]}</span></li>
+      <li><span class="ic">3</span><span>${copy.steps[2]}</span></li>
+    </ol>
+    <div class="calm"><b>아무것도 누르지 않아도 돼요.</b> 화면이 5초마다 스스로 확인해요.<br>이 창을 닫거나 새로고침해도 서버에서는 계속 진행돼요.</div>
+    ${overdue ? `<div class="overdue"><b>예상보다 오래 걸리고 있어요.</b><ol><li>브라우저를 새로고침해 보세요.</li><li>2분이 더 지나도 그대로면 아래 문장을 복사해 개발 채널에 보내 주세요.</li></ol>
+      <div class="copybox"><code>${esc(sentence)}</code><button onclick="event.stopPropagation(); copyText(this.previousElementSibling.textContent)">복사</button></div></div>` : ''}
+  </div>`;
+}
+
+function actionArea(r) {
+  if (r.published) {
+    return `<div class="lockmsg">✓ ${isRandom(r) ? '랜덤 매칭까지 모두 끝났어요.' : '이 차수는 끝났어요. 다음 차수로 넘어가세요.'}</div>`;
+  }
+  const n = NEXT[r.nextStep];
+  if (!n) return `<div class="lockmsg">${lockMessage(r)}</div>`;
+  const job = state.jobs[r.roundId];
+  const results = (state.results[`${r.roundId}:${r.nextStep}`] || [])
+    .map(x => `<div class="result${x.warn ? ' warn' : ''}">${x.warn ? '⚠' : '✓'} ${esc(x.text)}</div>`).join('');
+  const finished = new Set((state.results[`${r.roundId}:${r.nextStep}`] || []).map(x => x.job));
+  let secondary = '';
+  if (n.secondary) {
+    const j = JOBS[n.secondary];
+    if (job && job.kind === n.secondary) {
+      const sec = Math.floor((Date.now() - job.start) / 1000);
+      secondary = `<button class="secondary" disabled><span class="spinner"></span>${j.busy}… ${sec}초</button>`;
+    } else if (finished.has(n.secondary)) {
+      secondary = `<button class="secondary" ${job ? 'disabled' : ''} onclick="runJob(event, ${r.roundId}, '${n.secondary}')">↻ ${j.label}</button>`;
+    } else {
+      secondary = `<button class="secondary" ${job ? 'disabled' : ''} onclick="runJob(event, ${r.roundId}, '${n.secondary}')">${j.label}</button>`;
+    }
+  }
+  const p = n.primary;
+  const primary = job && job.kind === 'advance'
+    ? `<button class="primary" disabled><span class="spinner"></span>${p.label}…</button>`
+    : `<button class="primary" ${job ? 'disabled' : ''} onclick="advance(event, ${r.roundId}, '${r.nextStep}')">${p.label}${p.wait ? `<span class="chip">⏱ ${p.wait} 기다려요</span>` : ''}</button>`;
+  const busyNote = job && JOBS[job.kind]
+    ? `<div class="hint">⏳ <b>${JOBS[job.kind].expect} 걸려요.</b> 끝날 때까지 창을 닫지 말고 기다려 주세요.</div>` : '';
+  return `<div class="next"><div class="hint">${n.hint}</div>${results}${busyNote}
+    <div class="btnrow">${secondary}${primary}</div></div>`;
+}
+
+function roundCard(c, t, r) {
+  const s = stageInfo(r);
+  const locked = isLocked(r);
+  const waiting = !!r.waitUntil;
+  const labels = isRandom(r) ? RANDOM_STEPS : REGULAR_STEPS;
+  const bars = labels.map((_, i) => {
+    if (locked) return '<span></span>';
+    if (i < s.done) return '<span class="done"></span>';
+    if (i === s.done && waiting) return '<span class="wait"></span>';
+    if (i === s.done && s.cls === 'b-live') return '<span class="on"></span>';
+    return '<span></span>';
+  }).join('');
+  const body = locked ? `<div class="lockmsg">${lockMessage(r)}</div>` : waiting ? waitCard(c, t, r) : actionArea(r);
+  const cls = ['round', locked && 'locked', waiting && 'waiting', r.roundId === state.selected && 'selected'].filter(Boolean).join(' ');
+  return `<div class="${cls}" onclick="selectRound(${r.roundId})">
+    <div class="rhead"><span class="rname">${esc(r.name)}</span><span class="badge ${locked ? 'b-idle' : s.cls}">${locked ? '대기' : s.label}</span><span class="rid">ID ${r.roundId}</span></div>
+    <div class="steps">${bars}</div><div class="steplabels">${labels.map(l => `<span>${l}</span>`).join('')}</div>
+    ${body}</div>`;
+}
+
+function renderTracks() {
+  const el = document.getElementById('tracks');
+  if (!state.board) {
+    el.innerHTML = state.loadError
+      ? `<div class="card track"><b>차수 목록을 불러오지 못했어요.</b><div class="hint" style="margin-top:10px">${esc(state.loadError)}</div></div>`
+      : '<div class="card track"><div class="hint">차수 목록을 불러오는 중이에요.</div></div>';
+    return;
+  }
+  const c = currentChapter();
+  if (!c) {
+    el.innerHTML = `<div class="card track"><b>아직 매칭 차수가 없어요.</b>
+      <div class="hint" style="margin-top:10px">① 오른쪽 위 <b>리허설 초기화</b>를 누르세요.<br>② 끝나면 몇 초 안에 지부마다 개발 매칭 차수가 나타나요.<br>③ 그래도 비어 있으면 개발 채널에 알려 주세요.</div></div>`;
+    return;
+  }
+  el.innerHTML = c.tracks.map(t => {
+    const label = TRACK_LABEL[t.type] || t.type;
+    const finished = trackFinished(t);
+    const key = `${c.chapterId}:${t.type}`;
+    const foldable = finished && t.type === 'PLAN_DESIGN';
+    if (foldable && !state.expanded[key]) {
+      return `<div class="card track folded"><h2>${label} · 모두 끝남</h2><button class="fold" onclick="toggleTrack('${key}')">펼치기</button></div>`;
+    }
+    const fold = foldable ? `<button class="fold" style="float:right" onclick="toggleTrack('${key}')">접기</button>` : '';
+    return `<div class="card track">${fold}<h2>${label}${finished ? ' · 모두 끝남' : ''}</h2>${t.rounds.map(r => roundCard(c, t, r)).join('')}</div>`;
+  }).join('');
+}
+
+function toggleTrack(key) {
+  state.expanded[key] = !state.expanded[key];
+  renderTracks();
+}
+
+function selectRound(id) {
+  if (state.selected === id) return;
+  state.selected = id;
+  state.summary = null;
+  render();
+  loadSummary();
+}
+
+function statusText(row, projects) {
+  const where = row.projectId && projects[row.projectId] ? ` · ${projects[row.projectId]}` : '';
+  switch (row.applicationStatus) {
+    case 'SUBMITTED': return `제출함${where}`;
+    case 'APPROVED': return `합격${where}`;
+    case 'REJECTED': return `불합격${where}`;
+    case 'DRAFT': return `임시저장${where}`;
+    case null: case undefined:
+      if (row.hasTeam) return '팀 있음';
+      return row.label === 'C' ? '지원 안 함 (랜덤 대상)' : '지원 안 함';
+    default: return `${row.applicationStatus}${where}`;
+  }
+}
+
+function renderSummary() {
+  const el = document.getElementById('summary');
+  const f = state.selected && findRound(state.selected);
+  if (!f) { el.innerHTML = '<div class="hint">왼쪽에서 차수를 고르면 요약이 보여요.</div>'; return; }
+  const s = state.summary;
+  if (!s || !s.round || s.round.roundId !== state.selected) {
+    el.innerHTML = `<h2>${esc(chapterLabel(f.c.name))} · ${TRACK_LABEL[f.t.type] || f.t.type} · ${esc(f.r.name)}</h2><div class="meta">요약을 불러오는 중이에요.</div>`;
+    return;
+  }
+  const h = s.round;
+  const parts = s.projects.flatMap(p => p.parts);
+  const sum = k => parts.reduce((a, x) => a + (x[k] || 0), 0);
+  const applied = sum('appliedBot') + sum('appliedQa');
+  const passed = h.autoDecided ? sum('selected') : sum('approved');
+  const quota = sum('quota');
+  const filled = sum('existingMembers') + passed;
+  const fillPct = quota ? Math.round(filled / quota * 100) : 0;
+  const names = {};
+  s.projects.forEach(p => { names[p.projectId] = p.name; });
+  const rows = s.projects.flatMap(p => p.parts.map((x, i) => {
+    const rate = Math.min(1, x.fillRate);
+    const head = i === 0 ? `${esc(p.name)}${p.qaProject ? '<span class="tag">QA</span>' : ''}<br><span style="color:var(--muted)">PM ${esc(p.owner)}</span>` : '';
+    return `<tr><td>${head}</td><td>${partLabel(x.part)}</td>
+      <td class="num">${x.quota}</td><td class="num">${x.appliedBot + x.appliedQa}</td><td class="num">${h.autoDecided ? x.selected : x.approved}</td>
+      <td><div class="fill"><div class="bar2"><i class="${x.fillRate < 1 ? 'low' : ''}" style="width:${rate * 100}%"></i></div>${Math.round(x.fillRate * 100)}%</div></td></tr>`;
+  })).join('');
+  const without = s.projectsWithoutApplicants.map(id => names[id] || `#${id}`);
+  const alerts = [];
+  if (s.underfilledProjects.length) alerts.push(`TO를 못 채운 프로젝트 ${s.underfilledProjects.length}개`);
+  if (without.length) alerts.push(`지원자 0명 프로젝트 ${without.length}개 (${without.map(esc).join(', ')})`);
+  const showAlerts = alerts.length && h.stage !== 'BEFORE_START';
+  const reserved = s.qaReserved.map(x => `<tr><td><b>${esc(x.label)}</b></td><td>${esc(x.member)}</td><td>${partLabel(x.part)}</td><td>${esc(statusText(x, names))}</td></tr>`).join('');
+  const headcounts = s.parts.map(x => `<tr><td>${partLabel(x.part)}</td><td class="num">${x.eligible}</td><td class="num">${x.withTeam}</td><td class="num">${x.applied}</td><td class="num">${x.notApplied}</td></tr>`).join('');
+  el.innerHTML = `
+    <h2>${esc(chapterLabel(h.chapter))} · ${TRACK_LABEL[h.type] || h.type} · ${esc(h.name)}</h2>
+    <div class="meta">지원 ${dayTime(h.startsAt)} → 마감 ${dayTime(h.endsAt)} → 선발 ${dayTime(h.decisionDeadline)} → 발표 ${dayTime(h.resultPublishAt)} · 차수 ID ${h.roundId}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${applied}</div><div class="l">지원서</div></div>
+      <div class="kpi"><div class="v">${passed}</div><div class="l">${h.autoDecided ? '선발' : '합격'}</div></div>
+      <div class="kpi"><div class="v">${sum('undecided')}</div><div class="l">미결정</div></div>
+      <div class="kpi"><div class="v">${fillPct}%</div><div class="l">TO 채움</div></div>
+    </div>
+    ${showAlerts ? `<div class="alert">${alerts.join(' · ')}</div>` : ''}
+    ${reserved ? `<h3>QA 몫 계정 (봇이 건드리지 않음)</h3>
+    <div class="tablewrap"><table><tr><th>몫</th><th>계정</th><th>파트</th><th>이 차수 상태</th></tr>${reserved}</table></div>` : ''}
+    ${headcounts ? `<h3>파트별 인원</h3>
+    <div class="tablewrap"><table><tr><th>파트</th><th class="num">대상</th><th class="num">팀 있음</th><th class="num">지원함</th><th class="num">팀 없고 지원 안 함</th></tr>${headcounts}</table></div>` : ''}
+    <h3>프로젝트별</h3>
+    ${rows ? `<div class="tablewrap"><table><tr><th>프로젝트</th><th>파트</th><th class="num">TO</th><th class="num">지원</th><th class="num">${h.autoDecided ? '선발' : '합격'}</th><th>채움</th></tr>${rows}</table></div>`
+      : '<div class="hint">이 차수 파트에 TO가 있는 프로젝트가 없어요.</div>'}
+    <p style="font-size:12px;color:var(--muted);margin-top:12px">이 숫자는 서버가 DB에서 직접 센 기준값이에요(${hhmm(ms(h.observedAt))} 기준). 앱 화면 숫자와 다르면 버그예요.</p>`;
+}
+
+function renderRefreshed() {
+  const el = document.getElementById('refreshed');
+  if (state.loadError && state.board) {
+    el.className = 'refreshed err';
+    el.textContent = '서버 연결이 끊겼어요. 다시 시도하는 중';
+    return;
+  }
+  el.className = 'refreshed';
+  if (!state.lastLoadedAt) { el.textContent = '불러오는 중'; return; }
+  const every = anythingWaiting() || anyJobRunning() ? '5초' : '30초';
+  el.textContent = `${hhmm(state.lastLoadedAt)} 기준 · ${every}마다 자동으로 새로고침`;
+}
+
+function render() { renderTabs(); renderTracks(); renderSummary(); renderRefreshed(); }
+
+function noticeTransitions(previous, next) {
+  if (!previous) return;
+  const before = {};
+  for (const c of previous.chapters) for (const t of c.tracks) for (const r of t.rounds) before[r.roundId] = r;
+  for (const c of next.chapters) for (const t of c.tracks) for (const r of t.rounds) {
+    const old = before[r.roundId];
+    if (old && old.waitUntil && !r.waitUntil && c.chapterId === state.chapterId) {
+      toast(`✓ ${TRACK_LABEL[t.type] || t.type} ${r.name}: ${stageInfo(r).label}`);
+    }
+  }
+}
+
+async function loadBoard() {
+  try {
+    const board = await api('GET', API);
+    state.clockOffset = ms(board.observedAt) - Date.now();
+    noticeTransitions(state.board, board);
+    state.board = board;
+    state.loadError = null;
+    state.lastLoadedAt = Date.now();
+    for (const c of chapters()) for (const t of c.tracks) for (const r of t.rounds) {
+      if (r.waitUntil && !state.waiting[r.roundId]) state.waiting[r.roundId] = serverNow();
+      if (!r.waitUntil) delete state.waiting[r.roundId];
+    }
+    if (!currentChapter()) state.chapterId = chapters().length ? chapters()[0].chapterId : null;
+    if (!state.selected || !findRound(state.selected)) {
+      state.selected = defaultRound(currentChapter());
+      state.summary = null;
+    }
+  } catch (e) {
+    state.loadError = e.message;
+  }
+}
+
+async function loadSummary() {
+  const id = state.selected;
+  if (!id) return;
+  try {
+    const summary = await api('GET', `${API}/${id}/summary`);
+    if (state.selected === id) { state.summary = summary; renderSummary(); }
+  } catch (e) {
+    if (e.code !== 'SEED-0307') toast(e.message, true);
+  }
+}
+
+let pollTimer;
+async function refresh() {
+  await loadBoard();
+  render();
+  await loadSummary();
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  const fast = anythingWaiting() || anyJobRunning();
+  pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); }, fast ? FAST_POLL_MS : SLOW_POLL_MS);
+}
+
+async function advance(e, id, step) {
+  e.stopPropagation();
+  if (state.jobs[id]) return;
+  state.selected = id;
+  state.jobs[id] = { kind: 'advance', start: Date.now() };
+  render();
+  try {
+    const result = await api('POST', `${API}/${id}/advance`, { step });
+    state.summary = result.summary;
+    toast(result.outcome === 'ALREADY_REACHED' ? '이미 그 단계예요. 화면을 다시 읽었어요.' : `✓ ${NEXT[step].done}`);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    delete state.jobs[id];
+  }
+  await refresh();
+  schedulePoll();
+}
+
+function botResultText(kind, result) {
+  const failed = Object.values(result.failed || {}).reduce((a, b) => a + b, 0);
+  const tail = failed ? ` ${failed}건은 실패했어요. 다시 누르면 실패한 것만 다시 해요.` : '';
+  if (kind === 'bot-apply') {
+    if (result.outcome === 'UNCHANGED') return { text: `새로 지원할 사람이 없어요. 이미 모두 지원했어요.${tail}`, warn: failed > 0 };
+    return { text: `봇 ${result.processed}명이 지원했어요. 이제 앱에서 QA A·B 계정으로 직접 지원해 보세요.${tail}`, warn: failed > 0 };
+  }
+  const parts = (result.summary ? result.summary.projects : []).flatMap(p => p.parts);
+  const count = k => parts.reduce((a, x) => a + x[k], 0);
+  const now = `지금 합격 ${count('approved')}명, 불합격 ${count('rejected')}명, 미결정 ${count('undecided')}명이에요.`;
+  if (result.outcome === 'UNCHANGED') return { text: `새로 정할 지원서가 없어요. ${now}${tail}`, warn: failed > 0 };
+  return { text: `봇 PM이 지원서 ${result.processed}건을 정했어요. ${now} 미결정은 자동 선발 대상이에요.${tail}`, warn: failed > 0 };
+}
+
+async function runJob(e, id, kind) {
+  e.stopPropagation();
+  if (state.jobs[id]) return;
+  const f = findRound(id);
+  const key = `${id}:${f && f.r.nextStep}`;
+  state.selected = id;
+  state.jobs[id] = { kind, start: Date.now() };
+  render();
+  schedulePoll();
+  try {
+    const result = await api('POST', `${API}/${id}/${JOBS[kind].path}`);
+    const message = botResultText(kind, result);
+    state.results[key] = (state.results[key] || []).filter(x => x.job !== kind).concat([{ job: kind, ...message }]);
+    state.summary = result.summary;
+    toast(`${message.warn ? '⚠' : '✓'} ${message.text}`, message.warn);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    delete state.jobs[id];
+  }
+  await refresh();
+  schedulePoll();
+}
+
+function copyText(text) {
+  const done = () => toast('복사했어요. 개발 채널에 붙여 넣어 주세요.');
+  const fallback = () => {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text; document.body.appendChild(area); area.select();
+      document.execCommand('copy'); area.remove(); done();
+    } catch (e) { toast('복사하지 못했어요. 문장을 직접 드래그해서 복사해 주세요.', true); }
+  };
+  try {
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  } catch (e) { fallback(); }
+}
+
+let toastTimer;
+function toast(msg, err) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast' + (err ? ' err' : ''); el.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = 'none', err ? 6000 : 3500);
+}
+
+const RESET_STEPS = ['프로젝트·지원서·차수를 지우는 중', '프로젝트와 매칭 차수를 다시 만드는 중', '새 차수를 불러오는 중'];
+const resetState = { running: false, step: 0, start: 0, timer: null, failed: null, deleted: false };
+
+function openReset() {
+  document.getElementById('resetModal').style.display = 'flex';
+  if (!resetState.running) renderResetConfirm(); else renderResetProgress();
+}
+function closeReset() {
+  if (resetState.running) return;
+  document.getElementById('resetModal').style.display = 'none';
+}
+function renderResetConfirm() {
+  document.getElementById('resetBody').innerHTML = `
+    <h2>리허설을 처음부터 다시 할까요?</h2>
+    <ul>
+      <li>11기 <b>모든 지부</b>의 프로젝트, 지원서, 팀원, 매칭 차수를 지워요.</li>
+      <li>프로젝트와 매칭 차수를 다시 만들어요. <b>1~2분</b> 걸려요.</li>
+      <li>개발 매칭은 1차 시작 전으로, 디자인 매칭은 끝난 상태로 만들어져요.</li>
+      <li>QA 계정과 지부 이동 기록은 그대로 둬요.</li>
+    </ul>
+    <label for="confirmInput" style="font-size:14px">확인하려면 <b>초기화</b>를 입력하세요.</label>
+    <input id="confirmInput" autocomplete="off" oninput="document.getElementById('resetGo').disabled = this.value.trim() !== '초기화'">
+    <div class="btnrow" style="justify-content:flex-end">
+      <button class="secondary" onclick="closeReset()">취소</button>
+      <button class="danger solid" id="resetGo" disabled onclick="runReset()">초기화</button>
+    </div>`;
+}
+function renderResetProgress() {
+  const elapsed = (Date.now() - resetState.start) / 1000;
+  const pct = Math.min(95, elapsed / 90 * 100);
+  document.getElementById('resetBody').innerHTML = `
+    <div class="top" style="display:flex;align-items:center;gap:10px"><span class="spinner dark"></span><h2 style="margin:0;flex:1">초기화하는 중</h2>
+      <span class="clock" style="font-size:20px">${mmss(elapsed)}<small>지난 시간 · 보통 1~2분</small></span></div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <ol class="checklist">${RESET_STEPS.map((s, i) => `<li class="${i < resetState.step ? 'done' : i === resetState.step ? 'now' : ''}"><span class="ic">${i < resetState.step ? '✓' : i === resetState.step ? '' : i + 1}</span><span>${s}</span></li>`).join('')}</ol>
+    <div class="calm"><b>창을 닫지 말고 기다려 주세요.</b> 끝나면 다음에 할 일을 알려 드려요.<br>실수로 닫았다면 2분 뒤 다시 열어 차수가 보이는지 확인하세요. 비어 있으면 초기화를 한 번 더 하세요.</div>`;
+}
+function renderResetFailed(message) {
+  document.getElementById('resetBody').innerHTML = `
+    <h2>초기화가 중간에 멈췄어요</h2>
+    <ol class="checklist">${RESET_STEPS.map((s, i) => `<li class="${i < resetState.step ? 'done' : i === resetState.step ? 'fail' : ''}"><span class="ic">${i < resetState.step ? '✓' : i === resetState.step ? '!' : i + 1}</span><span>${s}</span></li>`).join('')}</ol>
+    <div class="overdue">${esc(message)}</div>
+    <div class="hint" style="margin-top:10px">${resetState.deleted ? '지우기는 끝났어요. <b>다시 시도</b>를 누르면 다시 만드는 단계부터 이어서 해요.' : '<b>다시 시도</b>를 누르면 처음부터 다시 해요.'} 두 번 넘게 실패하면 이 창을 캡처해 개발 채널에 보내 주세요.</div>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:14px">
+      <button class="secondary" onclick="closeReset()">닫기</button>
+      <button class="danger solid" onclick="runReset()">다시 시도</button>
+    </div>`;
+}
+function renderResetDone(result) {
+  const made = result ? result.applied + result.unchanged : null;
+  const failed = result ? result.failed : 0;
+  document.getElementById('resetBody').innerHTML = `
+    <h2>✓ 초기화가 끝났어요</h2>
+    ${made != null ? `<div class="result" style="margin:10px 0">프로젝트 ${made}개를 다시 만들었어요.</div>` : ''}
+    ${failed ? `<div class="result warn" style="margin:10px 0">⚠ 프로젝트 ${failed}개는 만들지 못했어요. 개발 채널에 알려 주세요.</div>` : ''}
+    <div class="hint"><b>이제 할 일</b><br>① 몇 초 안에 이 화면에 지부마다 개발 매칭 차수가 나타나요.<br>② 지부 탭을 고르고 1차 카드의 <b>지원 시작하기</b>부터 차례대로 누르세요.</div>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="primary" onclick="closeReset()">확인</button></div>`;
+}
+
+async function runReset() {
+  resetState.running = true;
+  resetState.start = Date.now();
+  resetState.step = resetState.deleted ? 1 : 0;
+  clearInterval(resetState.timer);
+  resetState.timer = setInterval(renderResetProgress, 1000);
+  renderResetProgress();
+  schedulePoll();
+  let result = null;
+  try {
+    if (!resetState.deleted) {
+      await api('DELETE', 'seed/projects');
+      resetState.deleted = true;
+      state.summary = null;
+      state.results = {};
+    }
+    resetState.step = 1; renderResetProgress();
+    result = await api('POST', 'seed/projects/starting-line');
+    resetState.deleted = false;
+    resetState.step = 2; renderResetProgress();
+    await refresh();
+  } catch (err) {
+    resetState.running = false;
+    clearInterval(resetState.timer);
+    renderResetFailed(err.message);
+    await refresh();
+    schedulePoll();
+    return;
+  }
+  resetState.running = false;
+  clearInterval(resetState.timer);
+  renderResetDone(result);
+  state.selected = defaultRound(currentChapter());
+  render();
+  loadSummary();
+  schedulePoll();
+}
+
+function openGuide() { document.getElementById('guide').classList.add('open'); document.getElementById('guideBg').style.display = 'block'; }
+function closeGuide() {
+  document.getElementById('guide').classList.remove('open'); document.getElementById('guideBg').style.display = 'none';
+  try { localStorage.setItem('qaConsoleGuideSeen', '1'); } catch (e) {}
+}
+
+setInterval(() => {
+  if (anythingWaiting() || Object.keys(state.jobs).length) renderTracks();
+}, 1000);
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - (state.lastLoadedAt || 0) > FAST_POLL_MS) refresh().then(schedulePoll);
+});
+
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.getElementById('env').textContent = 'local';
+render();
+refresh().then(schedulePoll);
+try { if (!localStorage.getItem('qaConsoleGuideSeen')) openGuide(); } catch (e) { openGuide(); }
+</script>
+</body>
+</html>
