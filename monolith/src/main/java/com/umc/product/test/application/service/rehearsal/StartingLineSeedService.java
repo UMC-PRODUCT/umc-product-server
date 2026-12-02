@@ -44,6 +44,7 @@ import com.umc.product.test.application.port.in.command.dto.StartingLineResult.D
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.ProjectOutcome;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.Role;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.RoundLine;
+import com.umc.product.test.application.port.in.command.dto.StartingLineResult.StepFailure;
 import com.umc.product.test.application.port.out.FinishedDesignMatchingWritePort;
 import com.umc.product.test.application.port.out.SeedProjectReadPort;
 import com.umc.product.test.application.port.out.dto.ChapterRoundRow;
@@ -130,7 +131,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
 
     private ChapterLine advance(Run run, ChapterRun chapter) {
         List<ChapterStep> applied = new ArrayList<>();
-        Failure failure = null;
+        StepFailure<ChapterStep> failure = null;
         ChapterFacts facts = readFacts(run, chapter);
         for (int attempt = 0; attempt <= ChapterStep.values().length; attempt++) {
             Optional<ChapterStep> next = ChapterStep.next(facts.state());
@@ -139,7 +140,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
             }
             ChapterStep step = next.get();
             failure = applied.contains(step)
-                ? new Failure(step, null, step + "을 실행했지만 지부가 다음 단계로 넘어가지 않았습니다.")
+                ? new StepFailure<>(step, null, step + "을 실행했지만 지부가 다음 단계로 넘어가지 않았습니다.")
                 : execute(step, run, chapter, facts);
             if (failure != null) {
                 break;
@@ -150,7 +151,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         return chapterLine(run, chapter, facts, applied, failure);
     }
 
-    private Failure execute(ChapterStep step, Run run, ChapterRun chapter, ChapterFacts facts) {
+    private StepFailure<ChapterStep> execute(ChapterStep step, Run run, ChapterRun chapter, ChapterFacts facts) {
         try {
             switch (step) {
                 case PUBLISH_PROJECTS -> {
@@ -165,21 +166,21 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
             return null;
         } catch (RuntimeException e) {
             log.warn("출발선 지부 단계 실패: chapter={}, step={}", chapter.plan().chapter(), step, e);
-            return new Failure(step, SeedFailureCode.of(e), e.getMessage());
+            return new StepFailure<>(step, SeedFailureCode.of(e), e.getMessage());
         }
     }
 
-    private Failure publishProjects(Run run, ChapterRun chapter) {
+    private StepFailure<ChapterStep> publishProjects(Run run, ChapterRun chapter) {
         chapter.plan().owners().forEach(owner -> chapter.outcomes().put(owner, drive(run, chapter.job(owner))));
         List<ProjectOutcome> failed = chapter.outcomes().values().stream()
-            .filter(outcome -> outcome.failedStep() != null).toList();
+            .filter(outcome -> outcome.failure() != null).toList();
         if (failed.isEmpty()) {
             return null;
         }
         ProjectOutcome first = failed.getFirst();
-        return new Failure(ChapterStep.PUBLISH_PROJECTS, first.errorCode(),
+        return new StepFailure<>(ChapterStep.PUBLISH_PROJECTS, first.failure().errorCode(),
             "프로젝트 %d개를 공개하지 못해 매칭 차수를 만들지 않았습니다. 첫 실패: %s %s %s"
-                .formatted(failed.size(), first.owner(), first.failedStep(), first.message()));
+                .formatted(failed.size(), first.owner(), first.failure().step(), first.failure().message()));
     }
 
     private void registerDeveloperRounds(Run run, ChapterRun chapter) {
@@ -234,7 +235,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     }
 
     private ChapterLine chapterLine(Run run, ChapterRun chapter, ChapterFacts facts, List<ChapterStep> applied,
-                                    Failure failure) {
+                                    StepFailure<ChapterStep> failure) {
         StartingLinePlan plan = chapter.plan();
         Map<ChallengerPart, Integer> totals = new EnumMap<>(ChallengerPart.class);
         RehearsalCast.MATCHING_PARTS.forEach(part -> totals.put(part, 0));
@@ -243,15 +244,14 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         return new ChapterLine(plan.chapter(), plan.withoutProject().stream().map(RosterKey::email).toList(),
             plan.qaOwners().size(), plan.seededOwners().size(), totals, designerLine(run, plan, facts),
             facts.roundLines(MatchingType.PLAN_DESIGN), facts.roundLines(MatchingType.PLAN_DEVELOPER), applied,
-            failure == null ? null : failure.step(), failure == null ? null : failure.errorCode(),
-            failure == null ? null : failure.message());
+            failure);
     }
 
     private ProjectOutcome unchanged(Run run, OwnerJob job) {
         OwnedProject current = run.owned().get(run.ownerId(job));
         return new ProjectOutcome(job.chapter(), job.owner().email(), job.role(),
             current == null ? null : current.projectId(), current == null ? null : current.status(), List.of(),
-            null, null, null);
+            null);
     }
 
     private ProjectOutcome drive(Run run, OwnerJob job) {
@@ -271,11 +271,11 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
                 log.warn("출발선 단계 실패: owner={}, step={}", email, step, e);
                 return new ProjectOutcome(job.chapter(), email, job.role(),
                     current == null ? null : current.projectId(), current == null ? null : current.status(), applied,
-                    step, SeedFailureCode.of(e), e.getMessage());
+                    new StepFailure<>(step, SeedFailureCode.of(e), e.getMessage()));
             }
         }
         return new ProjectOutcome(job.chapter(), email, job.role(), current.projectId(), current.status(), applied,
-            null, null, null);
+            null);
     }
 
     private OwnedProject execute(StartingLineStep step, OwnedProject current, Run run, OwnerJob job) {
@@ -364,8 +364,5 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
                     round.decisionDeadline(), round.resultPublishAt(), round.resultPublishedAt() != null))
                 .toList();
         }
-    }
-
-    private record Failure(ChapterStep step, String errorCode, String message) {
     }
 }

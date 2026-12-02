@@ -26,9 +26,7 @@ public record StartingLineResult(List<ChapterLine> chapters, List<ProjectOutcome
         List<RoundLine> designRounds,
         List<RoundLine> developerRounds,
         List<ChapterStep> applied,
-        ChapterStep failedStep,
-        String errorCode,
-        String message
+        StepFailure<ChapterStep> failure
     ) {
         public ChapterLine {
             withoutProject = List.copyOf(withoutProject);
@@ -64,13 +62,14 @@ public record StartingLineResult(List<ChapterLine> chapters, List<ProjectOutcome
         Long projectId,
         ProjectStatus status,
         List<StartingLineStep> applied,
-        StartingLineStep failedStep,
-        String errorCode,
-        String message
+        StepFailure<StartingLineStep> failure
     ) {
         public ProjectOutcome {
             applied = List.copyOf(applied);
         }
+    }
+
+    public record StepFailure<S extends Enum<S>>(S step, String errorCode, String message) {
     }
 
     public enum Role {

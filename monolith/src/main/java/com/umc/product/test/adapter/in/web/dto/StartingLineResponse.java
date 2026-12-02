@@ -15,10 +15,10 @@ public record StartingLineResponse(
     List<ProjectOutcome> projects
 ) {
     public static StartingLineResponse from(StartingLineResult result) {
-        int failed = (int) result.projects().stream().filter(project -> project.failedStep() != null).count();
+        int failed = (int) result.projects().stream().filter(project -> project.failure() != null).count();
         int applied = (int) result.projects().stream()
-            .filter(project -> project.failedStep() == null && !project.applied().isEmpty()).count();
-        int failedChapters = (int) result.chapters().stream().filter(chapter -> chapter.failedStep() != null).count();
+            .filter(project -> project.failure() == null && !project.applied().isEmpty()).count();
+        int failedChapters = (int) result.chapters().stream().filter(chapter -> chapter.failure() != null).count();
         return new StartingLineResponse(applied, result.projects().size() - applied - failed, failed, failedChapters,
             result.chapters(), result.projects());
     }
