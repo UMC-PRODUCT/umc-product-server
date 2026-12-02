@@ -157,7 +157,7 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
         List<String> shapes = new ArrayList<>();
         for (JsonNode chapter : chapters) {
             shapes.add(String.join("|", chapter.path("chapter").asText(), chapter.path("quotaTotals").toString(),
-                chapter.path("reservedForQa").toString(), chapter.path("designers").toString(),
+                chapter.path("reservedForDirectRegistration").toString(), chapter.path("designers").toString(),
                 chapter.path("designRounds").findValuesAsText("phase").toString(),
                 chapter.path("developerRounds").findValuesAsText("startsAt").toString(),
                 chapter.path("applied").toString()));

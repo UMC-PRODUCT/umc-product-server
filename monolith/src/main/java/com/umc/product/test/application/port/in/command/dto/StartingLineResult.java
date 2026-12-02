@@ -22,7 +22,7 @@ public record StartingLineResult(List<ChapterLine> chapters, List<ProjectOutcome
         int qaProjects,
         int seededProjects,
         Map<ChallengerPart, Integer> quotaTotals,
-        Map<ChallengerPart, Integer> reservedForQa,
+        Map<ChallengerPart, Integer> reservedForDirectRegistration,
         DesignerLine designers,
         List<RoundLine> designRounds,
         List<RoundLine> developerRounds,
@@ -34,7 +34,7 @@ public record StartingLineResult(List<ChapterLine> chapters, List<ProjectOutcome
         public ChapterLine {
             withoutProject = List.copyOf(withoutProject);
             quotaTotals = Map.copyOf(quotaTotals);
-            reservedForQa = Map.copyOf(reservedForQa);
+            reservedForDirectRegistration = Map.copyOf(reservedForDirectRegistration);
             designRounds = List.copyOf(designRounds);
             developerRounds = List.copyOf(developerRounds);
             applied = List.copyOf(applied);

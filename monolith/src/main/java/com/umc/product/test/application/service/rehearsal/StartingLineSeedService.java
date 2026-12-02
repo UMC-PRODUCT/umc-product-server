@@ -44,8 +44,8 @@ import com.umc.product.test.application.port.in.command.dto.StartingLineResult.D
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.ProjectOutcome;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.Role;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.RoundLine;
+import com.umc.product.test.application.port.out.FinishedDesignMatchingWritePort;
 import com.umc.product.test.application.port.out.SeedProjectReadPort;
-import com.umc.product.test.application.port.out.StartingLineMatchingPort;
 import com.umc.product.test.application.port.out.dto.ChapterRoundRow;
 import com.umc.product.test.application.service.DummyApplicationFormFactory;
 import com.umc.product.test.application.service.SeedFailureCode;
@@ -80,7 +80,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private final RehearsalContextLoader contextLoader;
     private final GetMemberUseCase getMemberUseCase;
     private final SeedProjectReadPort seedProjectReadPort;
-    private final StartingLineMatchingPort matchingPort;
+    private final FinishedDesignMatchingWritePort finishedDesignWritePort;
     private final CreateDraftProjectUseCase createDraftProjectUseCase;
     private final UpdateProjectUseCase updateProjectUseCase;
     private final UpsertProjectApplicationFormUseCase upsertProjectApplicationFormUseCase;
@@ -157,9 +157,9 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
                 case PUBLISH_PROJECTS -> {
                     return publishProjects(run, chapter);
                 }
-                case INSERT_DESIGN_ROUNDS -> matchingPort.insertFinishedRounds(chapter.chapterId(),
+                case INSERT_DESIGN_ROUNDS -> finishedDesignWritePort.insertFinishedDesignRounds(chapter.chapterId(),
                     MatchingSchedule.finishedDesign(clock.instant()));
-                case PLACE_DESIGNERS -> matchingPort.insertDesigners(run.context().gisuId(),
+                case PLACE_DESIGNERS -> finishedDesignWritePort.placeMissingDesigners(run.context().gisuId(),
                     facts.roundId(MatchingType.PLAN_DESIGN, MatchingPhase.FIRST), facts.missingDesigners());
                 case REGISTER_DEVELOPER_ROUNDS -> registerDeveloperRounds(run, chapter);
             }
@@ -196,7 +196,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
 
     private ChapterFacts readFacts(Run run, ChapterRun chapter) {
         StartingLinePlan plan = chapter.plan();
-        List<ChapterRoundRow> rounds = matchingPort.listRounds(chapter.chapterId());
+        List<ChapterRoundRow> rounds = seedProjectReadPort.listChapterRounds(chapter.chapterId());
         boolean published = plan.owners().stream()
             .allMatch(owner -> chapter.outcomes().get(owner).status() == ProjectStatus.IN_PROGRESS);
         Map<RosterKey, Long> projectIds = new LinkedHashMap<>();
@@ -205,8 +205,8 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
                 projectIds.put(owner, outcome.projectId());
             }
         });
-        Set<Long> withDesigner = matchingPort.listProjectsWithDesigner(projectIds.values());
-        Set<Long> withTeam = matchingPort.listMembersWithTeam(run.context().gisuId(),
+        Set<Long> withDesigner = seedProjectReadPort.listProjectsWithDesigner(projectIds.values());
+        Set<Long> withTeam = seedProjectReadPort.listMembersWithTeam(run.context().gisuId(),
             plan.designers().stream().map(run::memberId).toList());
         List<DesignerPlacement> planned = plan.designerSeats().stream()
             .filter(seat -> projectIds.containsKey(seat.owner()))

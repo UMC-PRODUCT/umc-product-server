@@ -12,13 +12,13 @@ public enum ChapterStep {
         if (!state.projectsPublished()) {
             return Optional.of(PUBLISH_PROJECTS);
         }
-        if (!state.designRounds()) {
+        if (!state.hasDesignRounds()) {
             return Optional.of(INSERT_DESIGN_ROUNDS);
         }
         if (state.missingDesigners() > 0) {
             return Optional.of(PLACE_DESIGNERS);
         }
-        if (!state.developerRounds()) {
+        if (!state.hasDeveloperRounds()) {
             return Optional.of(REGISTER_DEVELOPER_ROUNDS);
         }
         return Optional.empty();
@@ -26,9 +26,9 @@ public enum ChapterStep {
 
     public record ChapterState(
         boolean projectsPublished,
-        boolean designRounds,
+        boolean hasDesignRounds,
         int missingDesigners,
-        boolean developerRounds
+        boolean hasDeveloperRounds
     ) {
     }
 }

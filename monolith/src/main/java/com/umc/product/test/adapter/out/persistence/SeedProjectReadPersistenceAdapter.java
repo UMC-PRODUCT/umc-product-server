@@ -1,5 +1,6 @@
 package com.umc.product.test.adapter.out.persistence;
 
+import static com.umc.product.test.adapter.out.persistence.MatchingRoundRows.toInstant;
 import static com.umc.product.test.adapter.out.persistence.MatchingRoundRows.toInt;
 import static com.umc.product.test.adapter.out.persistence.MatchingRoundRows.toLong;
 
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -25,6 +27,7 @@ import com.umc.product.project.domain.enums.MatchingType;
 import com.umc.product.project.domain.enums.ProjectApplicationStatus;
 import com.umc.product.project.domain.enums.ProjectStatus;
 import com.umc.product.test.application.port.out.SeedProjectReadPort;
+import com.umc.product.test.application.port.out.dto.ChapterRoundRow;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot.ApplicationRow;
 import com.umc.product.test.domain.rehearsal.RoundSnapshot.Candidate;
@@ -94,6 +97,47 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
             MatchingType.valueOf((String) row[4]), MatchingRoundRows.roundTimes(row, 5));
         return Optional.of(new RoundSnapshot(round, observedAt, candidates(round, gisuId), projects(round, gisuId),
             applications(round, gisuId), rejectedLastRound(round)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChapterRoundRow> listChapterRounds(Long chapterId) {
+        return rows("""
+            SELECT r.id, r.type, r.phase, r.starts_at, r.ends_at, r.decision_deadline,
+                   r.result_publish_at, r.result_published_at
+            FROM project_matching_round r
+            WHERE r.chapter_id = :chapterId
+            ORDER BY r.type, r.starts_at
+            """, Map.of("chapterId", chapterId))
+            .stream()
+            .map(row -> new ChapterRoundRow(toLong(row[0]), MatchingType.valueOf((String) row[1]),
+                MatchingPhase.valueOf((String) row[2]), toInstant(row[3]), toInstant(row[4]), toInstant(row[5]),
+                toInstant(row[6]), toInstant(row[7])))
+            .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> listProjectsWithDesigner(Collection<Long> projectIds) {
+        if (projectIds.isEmpty()) {
+            return Set.of();
+        }
+        return ids("""
+            SELECT DISTINCT pm.project_id FROM project_member pm
+            WHERE pm.project_id IN (:ids) AND pm.part = 'DESIGN' AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION')
+            """, Map.of("ids", projectIds));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> listMembersWithTeam(Long gisuId, Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Set.of();
+        }
+        return ids("""
+            SELECT DISTINCT pm.member_id FROM project_member pm JOIN project p ON p.id = pm.project_id
+            WHERE p.gisu_id = :gisuId AND pm.member_id IN (:ids) AND pm.status IN ('ACTIVE', 'PENDING_PUBLICATION')
+            """, Map.of("gisuId", gisuId, "ids", memberIds));
     }
 
     private List<Candidate> candidates(Round round, Long gisuId) {
@@ -198,6 +242,14 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
 
     private static List<String> partNames(Round round) {
         return round.parts().stream().map(ChallengerPart::name).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<Long> ids(String sql, Map<String, Object> parameters) {
+        var query = entityManager.createNativeQuery(sql);
+        parameters.forEach(query::setParameter);
+        return ((List<Object>) query.getResultList()).stream().map(MatchingRoundRows::toLong)
+            .collect(Collectors.toSet());
     }
 
     @SuppressWarnings("unchecked")

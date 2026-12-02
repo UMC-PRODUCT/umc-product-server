@@ -8,12 +8,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 
+import com.umc.product.test.adapter.out.persistence.FinishedDesignMatchingPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MatchingRoundListPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MatchingRoundTimeRewritePersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MemberSystemRoleSeedPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.QaSeedMarkerPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.SeedProjectReadPersistenceAdapter;
-import com.umc.product.test.adapter.out.persistence.StartingLineMatchingPersistenceAdapter;
 import com.umc.product.test.adapter.out.resource.ClasspathQaRosterAdapter;
 import com.umc.product.test.application.service.ChallengerSeedService;
 import com.umc.product.test.application.service.CurriculumSeedService;
@@ -59,7 +59,7 @@ class SeedControllerBeanRegistrationTest {
         StartingLineSeedController.class,
         MatchingBotController.class,
         SeedProjectReadPersistenceAdapter.class,
-        StartingLineMatchingPersistenceAdapter.class,
+        FinishedDesignMatchingPersistenceAdapter.class,
         ProjectSeedDataCleanupService.class,
         CurriculumSeedService.class,
         NoticeSeedService.class,
