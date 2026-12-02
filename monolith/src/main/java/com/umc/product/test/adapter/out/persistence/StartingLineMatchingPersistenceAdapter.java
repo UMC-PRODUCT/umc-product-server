@@ -32,7 +32,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class StartingLineMatchingPersistenceAdapter implements StartingLineMatchingPort {
 
-    /** 운영 스케줄러가 선발 마감 뒤 이만큼 기다렸다가 자동 선발을 돌린다(deadline-buffer-minutes 기본값). */
     private static final Duration AUTO_DECISION_DELAY = Duration.ofMinutes(1);
 
     private final EntityManager entityManager;

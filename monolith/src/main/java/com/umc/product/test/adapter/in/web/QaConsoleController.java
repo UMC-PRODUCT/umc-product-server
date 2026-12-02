@@ -13,9 +13,7 @@ import com.umc.product.global.security.annotation.Public;
 
 import io.swagger.v3.oas.annotations.Hidden;
 
-/**
- * 비개발자가 Swagger 없이 매칭 리허설을 진행하는 화면. static/ 아래 두면 prod에서도 제공되므로 이 컨트롤러로만 낸다.
- */
+/** static/ 아래 두면 prod에서도 제공되므로 이 컨트롤러로만 낸다. */
 @Controller
 @Profile("!prod")
 @ConditionalOnProperty(prefix = "app.seed", name = "enabled", havingValue = "true")

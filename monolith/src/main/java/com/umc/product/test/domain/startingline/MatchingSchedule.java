@@ -9,10 +9,6 @@ import java.util.List;
 import com.umc.product.project.domain.enums.MatchingPhase;
 import com.umc.product.project.domain.enums.MatchingType;
 
-/**
- * 출발선이 쓰는 매칭 4차수 일정. 기준일 자정(KST)에서 1차는 0일, 2차는 2일, 3차는 4일, 랜덤은 6일에 시작한다. 1~3차는
- * 다음 날 12시에 지원을 닫고 20시에 선발을 마감하고 22시에 발표한다. 랜덤은 시작한 날 20시에 마감하고 22시에 발표한다.
- */
 public final class MatchingSchedule {
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final int DEVELOPER_START_AFTER_DAYS = 7;
@@ -24,12 +20,10 @@ public final class MatchingSchedule {
     private MatchingSchedule() {
     }
 
-    /** 운영처럼 이미 끝난 기획-디자인 매칭. 시딩한 날 기준 3주 전에 시작한다. */
     public static List<ScheduledRound> finishedDesign(Instant now) {
         return rounds(MatchingType.PLAN_DESIGN, today(now).minusDays(DESIGN_START_BEFORE_DAYS));
     }
 
-    /** 곧 시작할 기획-개발자 매칭. 시딩한 날 기준 1주 뒤에 시작한다. */
     public static List<ScheduledRound> upcomingDeveloper(Instant now) {
         return rounds(MatchingType.PLAN_DEVELOPER, today(now).plusDays(DEVELOPER_START_AFTER_DAYS));
     }

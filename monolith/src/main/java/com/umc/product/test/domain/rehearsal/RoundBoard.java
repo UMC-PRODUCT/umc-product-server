@@ -13,13 +13,9 @@ import com.umc.product.project.domain.enums.MatchingPhase;
 import com.umc.product.project.domain.enums.MatchingType;
 import com.umc.product.test.domain.rehearsal.AdvanceDecision.Rewrite;
 
-/**
- * 기수 하나의 매칭 차수를 지부·유형별로 묶은 진행판. 지부는 ID 순, 유형은 개발 매칭이 먼저, 차수는 단계 순이다.
- */
 public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
 
     static final List<MatchingType> TRACK_ORDER = List.of(MatchingType.PLAN_DEVELOPER, MatchingType.PLAN_DESIGN);
-    /** 운영 스케줄러가 발표 시각 뒤 결과 공개를 실행하기까지 두는 간격. */
     static final Duration PUBLICATION_BUFFER = Duration.ofSeconds(3);
 
     public RoundBoard {
@@ -41,10 +37,6 @@ public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
         }
     }
 
-    /**
-     * @param nextStep  지금 차수 넘기기 API가 받는 단계. 기다리는 중이거나 앞 차수가 남았거나 끝났으면 null
-     * @param waitUntil 서버가 자동 선발·랜덤 배정·결과 공개를 실행할 예정 시각. 서버가 할 일이 없으면 null
-     */
     public record Round(
         Long roundId,
         String name,
@@ -116,7 +108,6 @@ public record RoundBoard(Instant observedAt, List<Chapter> chapters) {
         return now.isAfter(round.decisionDeadline()) ? round.decisionDeadline().plus(deadlineBuffer) : null;
     }
 
-    /** 운영 스케줄러와 같이, 발표 시각이 없는 기존 3차는 자동 선발과 동시에 공개된 것으로 본다. */
     private static Optional<Instant> thirdPublishedAt(MatchingSequence sequence) {
         return sequence.rounds().stream()
             .filter(round -> round.phase() == MatchingPhase.THIRD && round.autoDecided())

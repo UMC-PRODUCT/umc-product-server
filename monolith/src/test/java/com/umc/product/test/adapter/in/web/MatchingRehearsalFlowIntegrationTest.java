@@ -153,7 +153,6 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
         }
     }
 
-    /** 차수 ID처럼 다시 만들 때마다 바뀌는 값을 뺀 지부 모양. */
     private static List<String> shape(JsonNode chapters) {
         List<String> shapes = new ArrayList<>();
         for (JsonNode chapter : chapters) {
