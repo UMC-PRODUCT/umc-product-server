@@ -107,7 +107,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         for (StartingLinePlan plan : plans) {
             ChapterRun chapter = new ChapterRun(plan, context.chapterIds().get(plan.chapter()),
                 QuotaApportionment.apportion(cast.matchingHeadcount(plan.chapter()), plan.owners()));
-            plan.owners().forEach(owner -> chapter.outcomes().put(owner, unchanged(run, chapter.job(owner))));
+            plan.owners().forEach(owner -> chapter.outcomes().put(owner, drive(run, chapter.job(owner))));
             chapters.add(advance(run, chapter));
             projects.addAll(chapter.outcomes().values());
         }
@@ -130,33 +130,40 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     }
 
     private ChapterLine advance(Run run, ChapterRun chapter) {
+        ChapterFacts facts = readFacts(run, chapter);
+        Optional<ChapterStep> next = ChapterStep.next(facts.state());
+        List<ProjectOutcome> unpublished = chapter.outcomes().values().stream()
+            .filter(outcome -> outcome.status() != ProjectStatus.IN_PROGRESS).toList();
+        if (next.isPresent() && !unpublished.isEmpty()) {
+            return chapterLine(run, chapter, facts, List.of(), blockedByProjects(next.get(), unpublished));
+        }
         List<ChapterStep> applied = new ArrayList<>();
         StepFailure<ChapterStep> failure = null;
-        ChapterFacts facts = readFacts(run, chapter);
-        for (int attempt = 0; attempt <= ChapterStep.values().length; attempt++) {
-            Optional<ChapterStep> next = ChapterStep.next(facts.state());
-            if (next.isEmpty()) {
-                break;
-            }
+        while (next.isPresent() && failure == null) {
             ChapterStep step = next.get();
             failure = applied.contains(step)
                 ? new StepFailure<>(step, null, step + "을 실행했지만 지부가 다음 단계로 넘어가지 않았습니다.")
                 : execute(step, run, chapter, facts);
-            if (failure != null) {
-                break;
+            if (failure == null) {
+                applied.add(step);
+                facts = readFacts(run, chapter);
+                next = ChapterStep.next(facts.state());
             }
-            applied.add(step);
-            facts = readFacts(run, chapter);
         }
         return chapterLine(run, chapter, facts, applied, failure);
+    }
+
+    private static StepFailure<ChapterStep> blockedByProjects(ChapterStep step, List<ProjectOutcome> unpublished) {
+        ProjectOutcome first = unpublished.getFirst();
+        StepFailure<StartingLineStep> cause = first.failure();
+        return new StepFailure<>(step, cause == null ? null : cause.errorCode(),
+            "프로젝트 %d개를 공개하지 못해 매칭 차수를 만들지 않았습니다. 첫 실패: %s %s"
+                .formatted(unpublished.size(), first.owner(), cause == null ? first.status() : cause.message()));
     }
 
     private StepFailure<ChapterStep> execute(ChapterStep step, Run run, ChapterRun chapter, ChapterFacts facts) {
         try {
             switch (step) {
-                case PUBLISH_PROJECTS -> {
-                    return publishProjects(run, chapter);
-                }
                 case INSERT_DESIGN_ROUNDS -> finishedDesignWritePort.insertFinishedDesignRounds(chapter.chapterId(),
                     MatchingSchedule.finishedDesign(clock.instant()));
                 case PLACE_DESIGNERS -> finishedDesignWritePort.placeMissingDesigners(run.context().gisuId(),
@@ -168,19 +175,6 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
             log.warn("출발선 지부 단계 실패: chapter={}, step={}", chapter.plan().chapter(), step, e);
             return new StepFailure<>(step, SeedFailureCode.of(e), e.getMessage());
         }
-    }
-
-    private StepFailure<ChapterStep> publishProjects(Run run, ChapterRun chapter) {
-        chapter.plan().owners().forEach(owner -> chapter.outcomes().put(owner, drive(run, chapter.job(owner))));
-        List<ProjectOutcome> failed = chapter.outcomes().values().stream()
-            .filter(outcome -> outcome.failure() != null).toList();
-        if (failed.isEmpty()) {
-            return null;
-        }
-        ProjectOutcome first = failed.getFirst();
-        return new StepFailure<>(ChapterStep.PUBLISH_PROJECTS, first.failure().errorCode(),
-            "프로젝트 %d개를 공개하지 못해 매칭 차수를 만들지 않았습니다. 첫 실패: %s %s %s"
-                .formatted(failed.size(), first.owner(), first.failure().step(), first.failure().message()));
     }
 
     private void registerDeveloperRounds(Run run, ChapterRun chapter) {
@@ -197,8 +191,6 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private ChapterFacts readFacts(Run run, ChapterRun chapter) {
         StartingLinePlan plan = chapter.plan();
         List<ChapterRoundRow> rounds = seedProjectReadPort.listChapterRounds(chapter.chapterId());
-        boolean published = plan.owners().stream()
-            .allMatch(owner -> chapter.outcomes().get(owner).status() == ProjectStatus.IN_PROGRESS);
         Map<RosterKey, Long> projectIds = new LinkedHashMap<>();
         chapter.outcomes().forEach((owner, outcome) -> {
             if (outcome.projectId() != null) {
@@ -213,7 +205,7 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
             .map(seat -> new DesignerPlacement(projectIds.get(seat.owner()), run.memberId(seat.designer())))
             .toList();
         List<DesignerPlacement> missing = DesignerPlacement.missing(planned, withDesigner, withTeam);
-        ChapterState state = new ChapterState(published, has(rounds, MatchingType.PLAN_DESIGN), missing.size(),
+        ChapterState state = new ChapterState(has(rounds, MatchingType.PLAN_DESIGN), missing.size(),
             has(rounds, MatchingType.PLAN_DEVELOPER));
         return new ChapterFacts(state, rounds, missing, projectIds, withDesigner, withTeam);
     }
@@ -245,13 +237,6 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
             plan.qaOwners().size(), plan.seededOwners().size(), totals, designerLine(run, plan, facts),
             facts.roundLines(MatchingType.PLAN_DESIGN), facts.roundLines(MatchingType.PLAN_DEVELOPER), applied,
             failure);
-    }
-
-    private ProjectOutcome unchanged(Run run, OwnerJob job) {
-        OwnedProject current = run.owned().get(run.ownerId(job));
-        return new ProjectOutcome(job.chapter(), job.owner().email(), job.role(),
-            current == null ? null : current.projectId(), current == null ? null : current.status(), List.of(),
-            null);
     }
 
     private ProjectOutcome drive(Run run, OwnerJob job) {

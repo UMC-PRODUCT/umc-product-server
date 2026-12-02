@@ -3,15 +3,11 @@ package com.umc.product.test.domain.startingline;
 import java.util.Optional;
 
 public enum ChapterStep {
-    PUBLISH_PROJECTS,
     INSERT_DESIGN_ROUNDS,
     PLACE_DESIGNERS,
     REGISTER_DEVELOPER_ROUNDS;
 
     public static Optional<ChapterStep> next(ChapterState state) {
-        if (!state.projectsPublished()) {
-            return Optional.of(PUBLISH_PROJECTS);
-        }
         if (!state.hasDesignRounds()) {
             return Optional.of(INSERT_DESIGN_ROUNDS);
         }
@@ -25,7 +21,6 @@ public enum ChapterStep {
     }
 
     public record ChapterState(
-        boolean projectsPublished,
         boolean hasDesignRounds,
         int missingDesigners,
         boolean hasDeveloperRounds

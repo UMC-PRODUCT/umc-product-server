@@ -1,7 +1,7 @@
 # Test Seed 테스트 케이스
 
 - 테스트 파일: 33개
-- 테스트 케이스: 116개
+- 테스트 케이스: 115개
 - 분류 기준: `Controller`, `UseCase`, `Repository`, `E2E`, `Scheduler`, `Domain`, `External Adapter`, `Support`
 
 | 카테고리 | 케이스 수 |
@@ -10,7 +10,7 @@
 | UseCase / Application Service | 38 |
 | Repository / Outbound Persistence | 1 |
 | E2E / Integration | 9 |
-| Domain | 64 |
+| Domain | 63 |
 
 ## Controller / Inbound Adapter
 
@@ -153,7 +153,7 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [44](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalIntegrationTest.java#L44) | 빈 DB에서 QA 계정과 디자인 매칭이 끝난 출발선을 만들고 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 하며, 각 단계를 다시 부르면 아무것도 바꾸지 않는다 | Testcontainers DB, QA 시딩 → 출발선 → 출발선이 등록한 쿼카 1차 개발 차수 시각을 SQL로 옮기며 봇 지원·결정 | 성공: 59개 프로젝트 모두 공개(캥거루 11·쿼카 17·수달 11·아홀로틀 11·티라노 9)이고 디자인 1명·개발 파트 하나 TO, 서로 다른 기획서 링크 59개, 발표까지 끝난 디자인 차수 20개와 시작 전 개발자 차수 20개(1~3차 알람 15개), 디자이너 59명이 디자인 차수 선발 팀원, 캥거루 지부 단계 4개·TO 11/54/19·남는 디자이너 1명, 재호출은 59개 unchanged·지부 단계 없음, 지원 기간 밖 봇 호출은 409, null 제외 목록은 400, 봇 결정은 QA 프로젝트 2개를 건너뜀 |
+| [44](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalIntegrationTest.java#L44) | 빈 DB에서 QA 계정과 디자인 매칭이 끝난 출발선을 만들고 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 하며, 각 단계를 다시 부르면 아무것도 바꾸지 않는다 | Testcontainers DB, QA 시딩 → 출발선 → 출발선이 등록한 쿼카 1차 개발 차수 시각을 SQL로 옮기며 봇 지원·결정 | 성공: 59개 프로젝트 모두 공개(캥거루 11·쿼카 17·수달 11·아홀로틀 11·티라노 9)이고 디자인 1명·개발 파트 하나 TO, 서로 다른 기획서 링크 59개, 발표까지 끝난 디자인 차수 20개와 시작 전 개발자 차수 20개(1~3차 알람 15개), 디자이너 59명이 디자인 차수 선발 팀원, 캥거루 지부 단계 3개·TO 11/54/19·남는 디자이너 1명, 재호출은 59개 unchanged·지부 단계 없음, 지원 기간 밖 봇 호출은 409, null 제외 목록은 400, 봇 결정은 QA 프로젝트 2개를 건너뜀 |
 
 ### MatchingRehearsalFlowIntegrationTest
 - 위치: `monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRehearsalFlowIntegrationTest.java`
@@ -288,9 +288,8 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [13](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L13) | 프로젝트가 모두 공개되기 전에는 차수가 없어도 프로젝트 공개부터 한다 | projectsPublished false, 차수 있음·없음 | 성공: PUBLISH_PROJECTS |
-| [22](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L22) | 공개 뒤에는 디자인 차수, 디자이너, 개발자 차수 순서로 빠진 것부터 채운다 | 공개 뒤 디자인 차수 없음, 빠진 디자이너 있음, 개발자 차수 없음 | 성공: INSERT_DESIGN_ROUNDS, PLACE_DESIGNERS(개발자 차수가 있어도), REGISTER_DEVELOPER_ROUNDS 순 |
-| [35](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L35) | 모두 갖춘 지부는 할 일이 없다 | 공개·디자인 차수·디자이너·개발자 차수 모두 있음 | 성공: 다음 단계 없음 |
+| [13](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L13) | 디자인 차수, 디자이너, 개발자 차수 순서로 빠진 것부터 채운다 | 디자인 차수 없음, 빠진 디자이너 있음, 개발자 차수 없음 | 성공: INSERT_DESIGN_ROUNDS, PLACE_DESIGNERS(개발자 차수가 있어도), REGISTER_DEVELOPER_ROUNDS 순 |
+| [26](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/ChapterStepTest.java#L26) | 모두 갖춘 지부는 할 일이 없다 | 디자인 차수·디자이너·개발자 차수 모두 있음 | 성공: 다음 단계 없음 |
 
 ### DesignerPlacementTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/DesignerPlacementTest.java`
