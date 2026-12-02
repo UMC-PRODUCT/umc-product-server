@@ -1,7 +1,7 @@
 # Test Seed 테스트 케이스
 
 - 테스트 파일: 33개
-- 테스트 케이스: 115개
+- 테스트 케이스: 117개
 - 분류 기준: `Controller`, `UseCase`, `Repository`, `E2E`, `Scheduler`, `Domain`, `External Adapter`, `Support`
 
 | 카테고리 | 케이스 수 |
@@ -10,7 +10,7 @@
 | UseCase / Application Service | 38 |
 | Repository / Outbound Persistence | 1 |
 | E2E / Integration | 9 |
-| Domain | 63 |
+| Domain | 65 |
 
 ## Controller / Inbound Adapter
 
@@ -304,9 +304,11 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [24](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L24) | 개발자 차수는 시딩한 날 KST 자정 7일 뒤에 1차를 열고 2·4·6일 뒤에 다음 차수를 연다 | 2026-12-02 23:30 KST | 성공: 1차 12-09 00시 시작·12-10 12시 마감·20시 선발 마감·22시 발표, 2·3차 12-11·12-13 시작, 랜덤 12-15 00시 시작·20시 마감·22시 발표, 이름 기획-개발자 1차 매칭·랜덤 매칭 |
-| [41](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L41) | 디자인 차수는 같은 모양으로 3주 전에 열려 시딩 시각 전에 발표까지 끝나 있다 | 2026-12-02 23:30 KST | 성공: 모두 PLAN_DESIGN, 1차 11-11 00시 시작, 모든 발표 시각이 시딩 시각 전 |
-| [51](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L51) | 두 일정 모두 운영 차수 규칙(시작 < 종료 < 마감, 발표는 마감 5분 뒤 이후, 랜덤은 종료 = 마감, 차수 순서)을 지킨다 | 디자인·개발자 일정 | 성공: ProjectMatchingRound.validateSchedule과 validatePhaseSequence가 예외 없음 |
+| [28](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L28) | 개발자 차수는 시딩한 날 KST 자정 7일 뒤에 1차를 열고 2·4·6일 뒤에 다음 차수를 연다 | 2026-12-02 23:30 KST | 성공: 1차 12-09 00시 시작·12-10 12시 마감·20시 선발 마감·22시 발표, 2·3차 12-11·12-13 시작, 랜덤 12-15 00시 시작·20시 마감·22시 발표, 이름 기획-개발자 1차 매칭·랜덤 매칭 |
+| [45](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L45) | 디자인 차수는 같은 모양으로 3주 전에 열려 시딩 시각 전에 발표까지 끝나 있다 | 2026-12-02 23:30 KST | 성공: 모두 PLAN_DESIGN, 1차 11-11 00시 시작, 모든 발표 시각이 시딩 시각 전 |
+| [55](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L55) | 끝난 디자인 차수는 선발 마감 + 버퍼에 자동 선발하고 발표 시각에 발표한 기록을 갖는다 | 2026-12-02 23:30 KST, 버퍼 1분 | 성공: 4차수 모두 자동 선발 = 선발 마감 + 1분, 발표 기록 = 발표 시각 |
+| [67](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L67) | 디자이너 선발 기록은 차수의 선발 마감에 결정하고 발표 시각에 상태가 바뀐 것으로 둔다 | 발표까지 끝난 디자인 1차 시각 | 성공: 차수 ID, 결정 시각 = 선발 마감, 상태 변경 시각 = 발표 기록 |
+| [77](../../../monolith/src/test/java/com/umc/product/test/domain/startingline/MatchingScheduleTest.java#L77) | 두 일정 모두 운영 차수 규칙(시작 < 종료 < 마감, 발표는 마감 5분 뒤 이후, 랜덤은 종료 = 마감, 차수 순서)을 지킨다 | 디자인·개발자 일정 | 성공: ProjectMatchingRound.validateSchedule과 validatePhaseSequence가 예외 없음 |
 
 ### QuotaApportionmentTest
 - 위치: `monolith/src/test/java/com/umc/product/test/domain/startingline/QuotaApportionmentTest.java`

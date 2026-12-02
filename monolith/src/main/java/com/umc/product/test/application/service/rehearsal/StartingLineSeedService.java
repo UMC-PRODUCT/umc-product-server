@@ -1,6 +1,7 @@
 package com.umc.product.test.application.service.rehearsal;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -13,6 +14,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,7 @@ import com.umc.product.test.application.service.SeedFailureCode;
 import com.umc.product.test.domain.exception.SeedErrorCode;
 import com.umc.product.test.domain.exception.SeedRehearsalException;
 import com.umc.product.test.domain.rehearsal.RoundBoard;
+import com.umc.product.test.domain.rehearsal.RoundTimes;
 import com.umc.product.test.domain.roster.RehearsalCast;
 import com.umc.product.test.domain.roster.RosterKey;
 import com.umc.product.test.domain.startingline.ChapterStep;
@@ -66,7 +69,6 @@ import com.umc.product.test.domain.startingline.QuotaApportionment;
 import com.umc.product.test.domain.startingline.StartingLinePlan;
 import com.umc.product.test.domain.startingline.StartingLineStep;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -74,7 +76,6 @@ import lombok.extern.slf4j.Slf4j;
 @Profile("!prod")
 @ConditionalOnProperty(prefix = "app.seed", name = "enabled", havingValue = "true")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@RequiredArgsConstructor
 public class StartingLineSeedService implements SeedStartingLineUseCase {
 
     private static final int MAX_PROJECT_STEPS = StartingLineStep.values().length;
@@ -94,6 +95,41 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private final UpdateProjectMatchingRoundUseCase updateProjectMatchingRoundUseCase;
     private final DummyApplicationFormFactory dummyApplicationFormFactory;
     private final Clock clock;
+    private final Duration deadlineBuffer;
+
+    public StartingLineSeedService(
+        RehearsalContextLoader contextLoader,
+        GetMemberUseCase getMemberUseCase,
+        SeedProjectReadPort seedProjectReadPort,
+        ListMatchingRoundsPort listMatchingRoundsPort,
+        FinishedDesignMatchingWritePort finishedDesignWritePort,
+        CreateDraftProjectUseCase createDraftProjectUseCase,
+        UpdateProjectUseCase updateProjectUseCase,
+        UpsertProjectApplicationFormUseCase upsertProjectApplicationFormUseCase,
+        SubmitProjectUseCase submitProjectUseCase,
+        UpdatePartQuotasUseCase updatePartQuotasUseCase,
+        PublishProjectUseCase publishProjectUseCase,
+        UpdateProjectMatchingRoundUseCase updateProjectMatchingRoundUseCase,
+        DummyApplicationFormFactory dummyApplicationFormFactory,
+        Clock clock,
+        @Value("${app.project.matching-round.deadline-buffer-minutes:1}") long deadlineBufferMinutes
+    ) {
+        this.contextLoader = contextLoader;
+        this.getMemberUseCase = getMemberUseCase;
+        this.seedProjectReadPort = seedProjectReadPort;
+        this.listMatchingRoundsPort = listMatchingRoundsPort;
+        this.finishedDesignWritePort = finishedDesignWritePort;
+        this.createDraftProjectUseCase = createDraftProjectUseCase;
+        this.updateProjectUseCase = updateProjectUseCase;
+        this.upsertProjectApplicationFormUseCase = upsertProjectApplicationFormUseCase;
+        this.submitProjectUseCase = submitProjectUseCase;
+        this.updatePartQuotasUseCase = updatePartQuotasUseCase;
+        this.publishProjectUseCase = publishProjectUseCase;
+        this.updateProjectMatchingRoundUseCase = updateProjectMatchingRoundUseCase;
+        this.dummyApplicationFormFactory = dummyApplicationFormFactory;
+        this.clock = clock;
+        this.deadlineBuffer = Duration.ofMinutes(deadlineBufferMinutes);
+    }
 
     @Override
     public StartingLineResult seed() {
@@ -168,9 +204,10 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         try {
             switch (step) {
                 case INSERT_DESIGN_ROUNDS -> finishedDesignWritePort.insertFinishedDesignRounds(chapter.chapterId(),
-                    MatchingSchedule.finishedDesign(clock.instant()));
+                    MatchingSchedule.finishedDesign(clock.instant(), deadlineBuffer));
                 case PLACE_DESIGNERS -> finishedDesignWritePort.placeMissingDesigners(run.context().gisuId(),
-                    facts.roundId(MatchingType.PLAN_DESIGN, MatchingPhase.FIRST), facts.missingDesigners());
+                    MatchingSchedule.designerSelection(facts.round(MatchingType.PLAN_DESIGN, MatchingPhase.FIRST)),
+                    facts.missingDesigners());
                 case REGISTER_DEVELOPER_ROUNDS -> registerDeveloperRounds(run, chapter);
             }
             return null;
@@ -343,9 +380,9 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private record ChapterFacts(ChapterState state, List<RoundBoard.Row> rounds,
                                 List<DesignerPlacement> missingDesigners, Map<RosterKey, Long> projectIds,
                                 Set<Long> withDesigner, Set<Long> withTeam) {
-        Long roundId(MatchingType type, MatchingPhase phase) {
+        RoundTimes round(MatchingType type, MatchingPhase phase) {
             return rounds.stream().filter(round -> round.type() == type && round.times().phase() == phase)
-                .map(round -> round.times().roundId()).findFirst()
+                .map(RoundBoard.Row::times).findFirst()
                 .orElseThrow(() -> new IllegalStateException(type + " " + phase + " 차수가 없습니다."));
         }
 

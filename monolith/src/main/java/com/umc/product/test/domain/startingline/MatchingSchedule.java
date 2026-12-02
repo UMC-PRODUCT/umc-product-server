@@ -1,5 +1,6 @@
 package com.umc.product.test.domain.startingline;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -8,6 +9,7 @@ import java.util.List;
 
 import com.umc.product.project.domain.enums.MatchingPhase;
 import com.umc.product.project.domain.enums.MatchingType;
+import com.umc.product.test.domain.rehearsal.RoundTimes;
 
 public final class MatchingSchedule {
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -20,8 +22,16 @@ public final class MatchingSchedule {
     private MatchingSchedule() {
     }
 
-    public static List<ScheduledRound> finishedDesign(Instant now) {
-        return rounds(MatchingType.PLAN_DESIGN, today(now).minusDays(DESIGN_START_BEFORE_DAYS));
+    /** 운영 스케줄러가 자동 선발(선발 마감 + 버퍼)과 발표(발표 시각)를 마친 기록과 같게 둔다. */
+    public static List<FinishedRound> finishedDesign(Instant now, Duration deadlineBuffer) {
+        return rounds(MatchingType.PLAN_DESIGN, today(now).minusDays(DESIGN_START_BEFORE_DAYS)).stream()
+            .map(round -> new FinishedRound(round, round.decisionDeadline().plus(deadlineBuffer),
+                round.resultPublishAt()))
+            .toList();
+    }
+
+    public static DesignerSelection designerSelection(RoundTimes round) {
+        return new DesignerSelection(round.roundId(), round.decisionDeadline(), round.resultPublishedAt());
     }
 
     public static List<ScheduledRound> upcomingDeveloper(Instant now) {
@@ -66,5 +76,11 @@ public final class MatchingSchedule {
             };
             return type.getDisplayName().replace(" 매칭", " " + phaseName + " 매칭");
         }
+    }
+
+    public record FinishedRound(ScheduledRound round, Instant autoDecisionExecutedAt, Instant resultPublishedAt) {
+    }
+
+    public record DesignerSelection(Long roundId, Instant decidedAt, Instant statusUpdatedAt) {
     }
 }
