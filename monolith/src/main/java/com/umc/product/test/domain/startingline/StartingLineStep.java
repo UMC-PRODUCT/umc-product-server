@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.umc.product.project.domain.enums.ProjectStatus;
 
+/** PO 한 명의 프로젝트를 초안에서 공개까지 끌고 가는 단계. */
 public enum StartingLineStep {
     CREATE_DRAFT,
     UPDATE_INFO,
@@ -13,10 +14,9 @@ public enum StartingLineStep {
     PUBLISH;
 
     /**
-     * 지금 상태에서 목표까지 다음에 실행할 단계. 목표에 닿았거나 넘었으면 비어 있다.
+     * 지금 상태에서 공개까지 다음에 실행할 단계. 공개됐거나 출발선이 다루지 않는 상태면 비어 있다.
      *
      * @param current 이 기수에 PO 프로젝트가 없으면 null
-     * @param quota   null이면 QA 프로젝트(제출까지만), 아니면 이 TO를 넣고 공개한다
      */
     public static Optional<StartingLineStep> next(OwnedProject current, ProjectQuota quota) {
         if (current == null) {
@@ -28,7 +28,7 @@ public enum StartingLineStep {
             }
             return Optional.of(current.hasForm() ? SUBMIT : UPSERT_FORM);
         }
-        if (current.status() != ProjectStatus.PENDING_REVIEW || quota == null) {
+        if (current.status() != ProjectStatus.PENDING_REVIEW) {
             return Optional.empty();
         }
         return Optional.of(current.quotas().equals(quota.entries()) ? PUBLISH : SET_QUOTAS);

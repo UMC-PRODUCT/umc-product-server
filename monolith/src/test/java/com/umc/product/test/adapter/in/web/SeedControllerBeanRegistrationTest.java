@@ -13,6 +13,7 @@ import com.umc.product.test.adapter.out.persistence.MatchingRoundTimeRewritePers
 import com.umc.product.test.adapter.out.persistence.MemberSystemRoleSeedPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.QaSeedMarkerPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.SeedProjectReadPersistenceAdapter;
+import com.umc.product.test.adapter.out.persistence.StartingLineMatchingPersistenceAdapter;
 import com.umc.product.test.adapter.out.resource.ClasspathQaRosterAdapter;
 import com.umc.product.test.application.service.ChallengerSeedService;
 import com.umc.product.test.application.service.CurriculumSeedService;
@@ -58,6 +59,7 @@ class SeedControllerBeanRegistrationTest {
         StartingLineSeedController.class,
         MatchingBotController.class,
         SeedProjectReadPersistenceAdapter.class,
+        StartingLineMatchingPersistenceAdapter.class,
         ProjectSeedDataCleanupService.class,
         CurriculumSeedService.class,
         NoticeSeedService.class,

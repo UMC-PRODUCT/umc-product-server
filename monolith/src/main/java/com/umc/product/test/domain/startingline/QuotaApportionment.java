@@ -1,6 +1,5 @@
 package com.umc.product.test.domain.startingline;
 
-import static com.umc.product.common.domain.enums.ChallengerPart.DESIGN;
 import static com.umc.product.common.domain.enums.ChallengerPart.MOBILE_PRODUCT_ENGINEER;
 import static com.umc.product.common.domain.enums.ChallengerPart.WEB_PRODUCT_ENGINEER;
 
@@ -15,8 +14,8 @@ import com.umc.product.test.domain.rehearsal.SeedHash;
 import com.umc.product.test.domain.roster.RosterKey;
 
 /**
- * 파트마다 합계는 시딩 프로젝트 수가 n일 때 {@code floor(인원 × n / (n + reserveSlots))}다. 나머지 몫은 QA가
- * QA 프로젝트와 직접 등록 프로젝트에 TO를 넣을 자리다.
+ * 개발 파트마다 합계는 프로젝트 수가 n일 때 {@code floor(인원 × n / (n + reserveSlots))}다. 나머지 몫은 프로젝트 없는
+ * PLAN이 직접 등록할 프로젝트의 자리다. 디자인 TO는 {@link ProjectQuota}가 프로젝트마다 고정한다.
  */
 public final class QuotaApportionment {
 
@@ -24,8 +23,8 @@ public final class QuotaApportionment {
     }
 
     /**
-     * @param owners       시딩 프로젝트 PO, 명단 순서
-     * @param reserveSlots QA가 나중에 TO를 넣을 프로젝트 수
+     * @param owners       출발선 프로젝트 PO, 명단 순서
+     * @param reserveSlots 나중에 직접 등록할 프로젝트 수
      * @return PO별 TO, owners 순서
      */
     public static Map<RosterKey, ProjectQuota> apportion(
@@ -36,7 +35,6 @@ public final class QuotaApportionment {
         if (projects == 0) {
             return result;
         }
-        int design = budget(headcount, DESIGN, projects, reserveSlots);
         int web = budget(headcount, WEB_PRODUCT_ENGINEER, projects, reserveSlots);
         int mobile = budget(headcount, MOBILE_PRODUCT_ENGINEER, projects, reserveSlots);
         int mobileProjects = mobileProjectCount(projects, web, mobile);
@@ -51,14 +49,13 @@ public final class QuotaApportionment {
             .toList();
         List<RosterKey> mobileOwners = hashed.subList(0, mobileProjects);
         List<RosterKey> webOwners = hashed.subList(mobileProjects, projects);
-        Map<RosterKey, Integer> designShares = split(design, hashed);
         Map<RosterKey, Integer> webShares = split(web, webOwners);
         Map<RosterKey, Integer> mobileShares = split(mobile, mobileOwners);
 
         for (RosterKey owner : owners) {
             ProjectQuota quota = mobileShares.containsKey(owner)
-                ? new ProjectQuota(designShares.get(owner), MOBILE_PRODUCT_ENGINEER, mobileShares.get(owner))
-                : new ProjectQuota(designShares.get(owner), WEB_PRODUCT_ENGINEER, webShares.get(owner));
+                ? new ProjectQuota(MOBILE_PRODUCT_ENGINEER, mobileShares.get(owner))
+                : new ProjectQuota(WEB_PRODUCT_ENGINEER, webShares.get(owner));
             result.put(owner, quota);
         }
         return result;
