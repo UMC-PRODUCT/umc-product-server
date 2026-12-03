@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
@@ -26,6 +27,7 @@ import com.umc.product.recruiting.application.port.in.command.ManageRecruitingSc
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingSchoolV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.RecruitingSchoolV2QueryUseCase;
 import com.umc.product.recruiting.application.port.in.query.RecruitingSchoolV2QueryUseCase.SchoolSort;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSchoolV2Info;
 import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -66,7 +68,7 @@ public class RecruitingSchoolV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-214",
         summary = "기수별 학교 정보 수정",
-        description = "해당 기수에 참여한 학교의 기본 정보와 로고를 수정합니다."
+        description = "중앙 운영진과 대상 학교를 관리하는 지부·학교 운영진이 기수별 학교 정보와 로고를 수정합니다."
     )
     public SchoolDetailInfo update(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
@@ -101,12 +103,14 @@ public class RecruitingSchoolV2Controller {
     public SchoolPageResponse list(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+                @RequestParam(required = false) @Positive Long chapterId,
         @RequestParam(required = false) String keyword,
         @RequestParam(defaultValue = "NAME_ASC") SchoolSort sort,
         @RequestParam(defaultValue = "0") @PositiveOrZero int page,
         @RequestParam(defaultValue = "20") @Positive @Max(100) int size
     ) {
-        return SchoolPageResponse.from(schools.search(member.getMemberId(), gisuId, keyword, sort, page, size));
+        return SchoolPageResponse.from(
+            schools.search(member.getMemberId(), gisuId, chapterId, keyword, sort, page, size));
     }
 
     @GetMapping("/schools/{schoolId}")
@@ -115,26 +119,27 @@ public class RecruitingSchoolV2Controller {
         summary = "기수별 학교 상세 조회",
         description = "학교 기본 정보와 대상 기수의 지부 배정을 조회합니다."
     )
-    public SchoolDetailInfo detail(
+    public SchoolResponse detail(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
         @PathVariable @Positive Long schoolId
     ) {
-        return schools.getById(member.getMemberId(), gisuId, schoolId);
+        return SchoolResponse.from(schools.getById(member.getMemberId(), gisuId, schoolId));
     }
 
     @PostMapping("/school-logo-uploads")
     @Operation(
         operationId = "RECRUITING-ADMIN-216",
         summary = "학교 로고 업로드 준비",
-        description = "학교 로고를 전송할 임시 URL과 파일 ID를 받습니다."
+        description = "기존 학교 편집 시 schoolId를 보내고, 신규 학교 등록 시에는 생략합니다."
     )
     public FileUploadInfo prepareLogo(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long schoolId,
         @RequestBody @Valid PrepareSchoolLogoV2Request request
     ) {
-        return logos.prepare(member.getMemberId(), gisuId, request.fileName(), request.contentType(),
+        return logos.prepare(member.getMemberId(), gisuId, schoolId, request.fileName(), request.contentType(),
             request.fileSize());
     }
 
@@ -142,26 +147,34 @@ public class RecruitingSchoolV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-217",
         summary = "학교 로고 업로드 완료",
-        description = "학교 로고의 업로드 성공 여부를 확인합니다."
+        description = "기존 학교 편집 시 업로드를 준비할 때와 같은 schoolId를 보냅니다."
     )
     public SchoolLogoConfirmationResponse confirmLogo(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
-        @PathVariable String fileId
+        @PathVariable String fileId,
+        @RequestParam(required = false) @Positive Long schoolId
     ) {
-        logos.confirm(member.getMemberId(), gisuId, fileId);
+        logos.confirm(member.getMemberId(), gisuId, schoolId, fileId);
         return new SchoolLogoConfirmationResponse(fileId);
     }
 
     public record SchoolLogoConfirmationResponse(String fileId) {
     }
 
-    public record SchoolPageResponse(List<SchoolDetailInfo> schools, int page, int size, long totalElements,
+    public record SchoolResponse(@JsonUnwrapped SchoolDetailInfo school, long memberCount, boolean canEdit) {
+
+        public static SchoolResponse from(RecruitingSchoolV2Info info) {
+            return new SchoolResponse(info.school(), info.memberCount(), info.canEdit());
+        }
+    }
+
+    public record SchoolPageResponse(List<SchoolResponse> schools, int page, int size, long totalElements,
                                      int totalPages) {
 
-        public static SchoolPageResponse from(Page<SchoolDetailInfo> page) {
-            return new SchoolPageResponse(page.getContent(), page.getNumber(), page.getSize(), page.getTotalElements(),
-                page.getTotalPages());
+        public static SchoolPageResponse from(Page<RecruitingSchoolV2Info> page) {
+            return new SchoolPageResponse(page.map(SchoolResponse::from).getContent(), page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages());
         }
     }
 }

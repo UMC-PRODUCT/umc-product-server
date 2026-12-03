@@ -2,15 +2,16 @@ package com.umc.product.recruiting.application.port.in.query;
 
 import org.springframework.data.domain.Page;
 
-import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSchoolV2Info;
 
 public interface RecruitingSchoolV2QueryUseCase {
 
-    Page<SchoolDetailInfo> search(Long memberId, Long gisuId, String keyword, SchoolSort sort, int page, int size);
+    Page<RecruitingSchoolV2Info> search(Long memberId, Long gisuId, Long chapterId, String keyword,
+                                        SchoolSort sort, int page, int size);
 
-    SchoolDetailInfo getById(Long memberId, Long gisuId, Long schoolId);
+    RecruitingSchoolV2Info getById(Long memberId, Long gisuId, Long schoolId);
 
     enum SchoolSort {
-        NAME_ASC, NAME_DESC
+        NAME_ASC, NAME_DESC, CHAPTER_ASC, CHAPTER_DESC, MEMBER_COUNT_ASC, MEMBER_COUNT_DESC
     }
 }

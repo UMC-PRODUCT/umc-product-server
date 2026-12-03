@@ -210,6 +210,14 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
 
+### V2 기수별 학교 설정
+
+대상 기수 운영진은 참여 학교 목록과 상세를 읽을 수 있다. 중앙 운영진은 학교 등록과 편집이 가능하고, 참여 해제는 중앙 총괄·부총괄과 슈퍼 관리자가 할 수 있다. 지부장은 대상 기수에서 자신이 맡은 지부의 학교를, 학교 운영진은 같은 기수의 본인 학교를 편집할 수 있다. 목록과 상세의 `canEdit`은 편집 가능 여부를 나타낸다.
+
+목록은 학교명·약칭 검색, `chapterId` 필터와 이름·지부·인원 정렬을 지원한다. `memberCount`는 대상 기수에서 활동 중이거나 수료한 학교 회원 수다. 학교 정보 수정은 대상 기수 참여에 적용된다. 신규 학교 등록에는 확인된 로고가 필요하며, 기존 학교 연결에는 `schoolId`만 전달한다.
+
+기존 학교의 로고 업로드 준비와 확인에는 `schoolId` 쿼리 값을 함께 전달한다. 신규 학교용 로고를 업로드할 때는 생략한다. 로고 준비 요청은 PNG·SVG와 최대 5 MiB를 지원한다. SVG는 응답의 업로드 헤더에 포함된 `Content-Disposition` 값을 그대로 전달한다. 학교 수정 요청의 `logoFileId`로 교체하고 `removeLogo: true`로 제거한다.
+
 ### V2 후속 작업
 
 | 담당 | 범위 |

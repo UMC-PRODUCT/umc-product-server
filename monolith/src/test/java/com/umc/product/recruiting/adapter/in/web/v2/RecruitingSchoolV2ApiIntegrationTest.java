@@ -1,13 +1,21 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,11 +25,22 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
+import com.umc.product.organization.application.port.out.SchoolParticipationPort;
+import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
+import com.umc.product.storage.application.port.out.SaveFileMetadataPort;
+import com.umc.product.storage.application.port.out.dto.StorageObjectInfo;
+import com.umc.product.storage.domain.FileMetadata;
+import com.umc.product.storage.domain.enums.FileCategory;
+import com.umc.product.storage.domain.enums.StorageProvider;
 import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.ChallengerFixture;
+import com.umc.product.support.fixture.ChallengerRoleFixture;
 import com.umc.product.support.fixture.GisuFixture;
 import com.umc.product.support.fixture.MemberFixture;
+import com.umc.product.support.fixture.SchoolFixture;
 
 class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
 
@@ -39,7 +58,24 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private RefreshMaintenanceStateUseCase maintenance;
 
+    @Autowired
+    private SchoolFixture schoolFixture;
+
+    @Autowired
+    private ChallengerFixture challengers;
+
+    @Autowired
+    private ChallengerRoleFixture roles;
+
+    @Autowired
+    private SchoolParticipationPort participation;
+
+    @Autowired
+    private SaveFileMetadataPort files;
+
     private Long gisuId;
+
+    private Long adminId;
 
     private String path;
 
@@ -48,7 +84,7 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
         maintenance.refresh();
         gisuId = gisus.비활성_기수(1635L).getId();
         path = "/api/v2/recruiting/admin/gisus/" + gisuId;
-        Long adminId = members.일반("recruiting-settings-admin").getId();
+        adminId = members.일반("recruiting-settings-admin").getId();
         members.시스템_역할_부여(adminId, MemberSystemRoleType.SUPER_ADMIN);
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
@@ -58,10 +94,11 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("미배정 학교를 등록하고 해당 기수의 참여만 해제한다")
     void registersAndRemovesParticipation() throws Exception {
+        String logoId = saveUploadedLogo(adminId);
         var registered = mockMvc.perform(post(path + "/schools").headers(headers())
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                    {"schoolName":"테스트학교","shortName":"테스트"}
-                    """))
+                    {"schoolName":"테스트학교","shortName":"테스트","logoFileId":"%s"}
+                    """.formatted(logoId)))
             .andExpect(status().isCreated())
             .andReturn();
         long id = mapper.readTree(registered.getResponse().getContentAsString())
@@ -74,6 +111,92 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isNoContent());
         mockMvc.perform(get(path + "/schools/" + id).headers(headers()))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("학교 운영진은 자기 학교의 로고를 편집하고 다른 학교·기수의 설정은 편집하지 못한다")
+    void schoolStaffCanEditOnlyOwnSchoolInGisu() throws Exception {
+        Long schoolId = schoolFixture.학교("본인 학교").getId();
+        Long otherSchoolId = schoolFixture.학교("다른 학교").getId();
+        Long otherGisuId = gisus.비활성_기수(1636L).getId();
+        participation.register(gisuId, schoolId);
+        participation.register(gisuId, otherSchoolId);
+        participation.register(otherGisuId, schoolId);
+
+        Long staffId = members.일반("school-staff").getId();
+        var challenger = challengers.챌린저(staffId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId);
+        roles.학교_기타_운영진(challenger.getId(), null, schoolId, gisuId);
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(staffId);
+
+        String logoId = saveUploadedLogo(staffId);
+        String logoConfirmation = path + "/school-logo-uploads/" + logoId + "/confirmation";
+        mockMvc.perform(put(logoConfirmation).headers(headers()).param("schoolId", schoolId.toString()))
+            .andExpect(status().isOk());
+        mockMvc.perform(put(logoConfirmation).headers(headers()).param("schoolId", otherSchoolId.toString()))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post(path + "/school-logo-uploads").headers(headers())
+                .param("schoolId", schoolId.toString()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"fileName":"logo.svg","contentType":"text/html","fileSize":100}
+                    """))
+            .andExpect(status().isBadRequest());
+        String svgKey = "public/school-logo/new-logo.svg";
+        given(storagePort.generateStorageKey(eq(FileCategory.SCHOOL_LOGO), anyString(), eq("svg")))
+            .willReturn(svgKey);
+        given(storagePort.generateUploadUrl(eq(svgKey), eq("image/svg+xml"), eq(100L), anyLong()))
+            .willReturn(new FileUploadInfo(null, "https://example.com/upload", "PUT",
+                Map.of("Content-Disposition", "attachment"), LocalDateTime.now().plusMinutes(15)));
+        given(storagePort.findObjectInfoByStorageKey(svgKey))
+            .willReturn(Optional.of(StorageObjectInfo.of(svgKey, 100L, "image/svg+xml")));
+        var prepared = mockMvc.perform(post(path + "/school-logo-uploads").headers(headers())
+                .param("schoolId", schoolId.toString()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"fileName":"logo.svg","contentType":"image/svg+xml","fileSize":100}
+                    """))
+            .andExpect(status().isOk()).andReturn();
+        String svgFileId = mapper.readTree(prepared.getResponse().getContentAsString())
+            .path("result").path("fileId").asText();
+        mockMvc.perform(put(path + "/school-logo-uploads/" + svgFileId + "/confirmation").headers(headers())
+                .param("schoolId", schoolId.toString()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get(path + "/schools/" + otherSchoolId).headers(headers()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.canEdit").value(false));
+
+        String target = path + "/schools/" + schoolId;
+        String patch = """
+            {"shortName":"수정됨","logoFileId":"%s","links":[{"title":"홈페이지","type":"INSTAGRAM","url":"https://example.com"}]}
+            """.formatted(logoId);
+        mockMvc.perform(patch(target).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(patch))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.logoImageUrl").value("https://example.com/logo.png"))
+            .andExpect(jsonPath("$.result.links[0].title").value("홈페이지"));
+        mockMvc.perform(get(target).headers(headers()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.canEdit").value(true));
+        mockMvc.perform(delete(target).headers(headers())).andExpect(status().isForbidden());
+
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
+        String otherGisuSchool = "/api/v2/recruiting/admin/gisus/" + otherGisuId + "/schools/" + schoolId;
+        mockMvc.perform(get(otherGisuSchool).headers(headers()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.logoImageUrl").doesNotExist());
+
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(staffId);
+        mockMvc.perform(patch(target).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"removeLogo\":true,\"links\":[]}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.logoImageUrl").doesNotExist())
+            .andExpect(jsonPath("$.result.links").isEmpty());
+    }
+
+    private String saveUploadedLogo(Long memberId) {
+        String id = "school-logo-" + memberId;
+        String key = "public/school-logo/" + id + ".png";
+        var metadata = FileMetadata.builder().fileId(id).originalFileName("logo.png")
+            .category(FileCategory.SCHOOL_LOGO).storageProvider(StorageProvider.AWS_S3)
+            .storageKey(key).contentType("image/png").fileSize(100L).uploadedMemberId(memberId).build();
+        metadata.markAsUploaded();
+        files.save(metadata);
+        given(storagePort.generateAccessUrl(eq(key), anyLong())).willReturn("https://example.com/logo.png");
+        return id;
     }
 
     private HttpHeaders headers() {
