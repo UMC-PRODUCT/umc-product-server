@@ -111,7 +111,8 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
         } else {
             weekId = existing.weekId();
             if (!Objects.equals(existing.weekNo(), draft.weekNo()) || existing.extra() != draft.extra()
-                || !Objects.equals(existing.title(), draft.title()) || !Objects.equals(existing.startAt(), draft.startAt())
+                || !Objects.equals(existing.title(), draft.title())
+                || !Objects.equals(existing.startAt(), draft.startAt())
                 || !Objects.equals(existing.endAt(), draft.endAt())) {
                 weeks.edit(EditWeeklyCurriculumCommand.builder().weeklyCurriculumId(weekId)
                     .weekNo(draft.weekNo()).isExtra(draft.extra()).title(draft.title())
@@ -123,7 +124,9 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
             WorkbookInfo::workbookId);
         validateIds(workbookById, draft.workbooks(), WorkbookCommand::workbookId);
         for (WorkbookInfo workbook : workbookById.values()) {
-            if (draft.workbooks().stream().noneMatch(item -> Objects.equals(item.workbookId(), workbook.workbookId()))) {
+            boolean retained = draft.workbooks().stream()
+                .anyMatch(item -> Objects.equals(item.workbookId(), workbook.workbookId()));
+            if (!retained) {
                 deleteWorkbook(workbook);
             }
         }
@@ -131,7 +134,8 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
             if (workbook.workbookId() == null) {
                 workbooks.create(CreateOriginalWorkbookCommand.builder().weeklyCurriculumId(weekId)
                     .title(workbook.title()).description(workbook.description()).url(workbook.url())
-                    .content(workbook.content()).type(workbook.type()).initialStatus(OriginalWorkbookStatus.DRAFT).build());
+                    .content(workbook.content()).type(workbook.type())
+                    .initialStatus(OriginalWorkbookStatus.DRAFT).build());
             } else {
                 if (workbookById.get(workbook.workbookId()).type() != workbook.type()) {
                     throw invalid();
