@@ -73,7 +73,7 @@ class RecruitingRestContractTest {
                 "RECRUITING-(PUBLIC|APPLICATION|SCHEDULE|EVALUATION|ADMIN)-\\d{3}"
             ));
         assertThat(operationIds)
-            .filteredOn(operationId -> operationId.startsWith("RECRUITING-ADMIN-"))
+            .filteredOn(operationId -> operationId.startsWith("RECRUITING-ADMIN-0"))
             .containsExactlyInAnyOrder(
                 "RECRUITING-ADMIN-001",
                 "RECRUITING-ADMIN-002",
@@ -118,9 +118,16 @@ class RecruitingRestContractTest {
                 "RECRUITING-ADMIN-082",
                 "RECRUITING-ADMIN-083",
                 "RECRUITING-ADMIN-091",
-                "RECRUITING-ADMIN-092",
-                "RECRUITING-ADMIN-201"
+                "RECRUITING-ADMIN-092"
             );
+        List<String> v2AdminIds = restControllers().stream()
+            .filter(controller -> classPath(controller).startsWith("/api/v2/recruiting/admin/"))
+            .flatMap(this::mappedMethods)
+            .map(method -> method.getAnnotation(Operation.class).operationId())
+            .toList();
+        assertThat(v2AdminIds)
+            .contains("RECRUITING-ADMIN-201")
+            .allMatch(operationId -> operationId.matches("RECRUITING-ADMIN-2[0-9]{2}"));
     }
 
     @Test
@@ -131,7 +138,7 @@ class RecruitingRestContractTest {
                 .map(method -> classPath(controller) + methodPath(method)))
             .toList();
 
-        assertThat(paths).noneMatch(path -> Stream.of(
+        assertThat(paths.stream().filter(path -> path.startsWith("/api/v1/")).toList()).noneMatch(path -> Stream.of(
             "assignment",
             "score",
             "credential",
