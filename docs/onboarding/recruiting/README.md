@@ -210,6 +210,10 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
 
+### V2 관리자 기수 생성
+
+`RECRUITING-ADMIN-203` (`POST /api/v2/recruiting/admin/gisus`)은 기존 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`이 호출할 수 있다. 신규 기수에는 역할이 아직 없으므로 회원이 기존 기수에 가진 중앙 총괄·부총괄 역할로 생성 권한을 판단한다.
+
 ### V2 후속 작업
 
 | 담당 | 범위 |

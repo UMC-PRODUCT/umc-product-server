@@ -185,6 +185,58 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isNoContent());
     }
 
+    @Test
+    @DisplayName("기존 기수 중앙 총괄은 신규 기수를 생성할 수 있다")
+    void centralPresidentCanCreateGisu() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("gisu-create-president").getId();
+        Long challengerId = registerChallenger(memberId, gisu);
+        challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
+
+        // when & then
+        createAsMember(memberId)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.result.generation").value(1634));
+    }
+
+    @Test
+    @DisplayName("기존 기수 중앙 부총괄은 신규 기수를 생성할 수 있다")
+    void centralVicePresidentCanCreateGisu() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("gisu-create-vice-president").getId();
+        Long challengerId = registerChallenger(memberId, gisu);
+        challengerRoleFixture.중앙운영사무국_부총괄(challengerId, gisu.getId());
+
+        // when & then
+        createAsMember(memberId)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.result.generation").value(1634));
+    }
+
+    @Test
+    @DisplayName("중앙 운영국원은 신규 기수를 생성할 수 없다")
+    void centralStaffCannotCreateGisu() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("gisu-create-staff").getId();
+        Long challengerId = registerChallenger(memberId, gisu);
+        challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
+
+        // when & then
+        createAsMember(memberId)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+    }
+
+    private ResultActions createAsMember(Long memberId) throws Exception {
+        authenticate(memberId);
+        return mockMvc.perform(post("/api/v2/recruiting/admin/gisus")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+                """));
+    }
+
     private Long registerChallenger(Long memberId, Gisu targetGisu) {
         return challengerFixture.챌린저(memberId, ChallengerPart.WEB_PRODUCT_ENGINEER, targetGisu.getId()).getId();
     }

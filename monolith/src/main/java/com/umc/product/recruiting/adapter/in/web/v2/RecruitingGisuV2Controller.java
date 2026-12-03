@@ -49,7 +49,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-203",
         summary = "리크루팅 관리자 기수 생성",
-        description = "슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
+        description = "중앙 총괄·부총괄과 슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
     )
     public RecruitingGisuV2Response createGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,

@@ -30,7 +30,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
 
     @Override
     public GisuInfo create(Long memberId, CreateGisuCommand command) {
-        if (!authority.isSuperAdmin(memberId)) {
+        if (!authority.isCentralCoreInAnyGisu(memberId)) {
             throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
         }
         return getGisu.getById(manageGisu.create(command));
