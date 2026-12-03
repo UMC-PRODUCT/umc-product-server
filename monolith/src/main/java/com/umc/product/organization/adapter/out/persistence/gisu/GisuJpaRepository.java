@@ -6,15 +6,15 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
 
 import com.umc.product.organization.domain.Gisu;
 
 import jakarta.persistence.LockModeType;
 
-public interface GisuJpaRepository extends Repository<Gisu, Long> {
+public interface GisuJpaRepository extends JpaRepository<Gisu, Long> {
 
     @Query("SELECT g FROM Gisu g WHERE g.isActive = true")
     Optional<Gisu> findByIsActiveTrue();
@@ -36,8 +36,6 @@ public interface GisuJpaRepository extends Repository<Gisu, Long> {
     List<Gisu> findByIdIn(Collection<Long> ids);
 
     List<Gisu> findByGenerationIn(Collection<Long> generations);
-
-    Gisu save(Gisu gisu);
 
     boolean existsByGeneration(Long generation);
 

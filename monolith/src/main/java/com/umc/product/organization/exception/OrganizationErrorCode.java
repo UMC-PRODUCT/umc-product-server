@@ -55,6 +55,7 @@ public enum OrganizationErrorCode implements BaseCode {
     LEADER_CANNOT_BE_MEMBER(HttpStatus.BAD_REQUEST, "ORGANIZATION-0025", "스터디 그룹 리더는 멤버로 중복 등록할 수 없어요. 구성원을 확인해주세요."),
     STUDY_GROUP_MEMBER_DUPLICATED(HttpStatus.BAD_REQUEST, "ORGANIZATION-0026", "스터디 그룹 멤버가 중복됐어요. 멤버 목록을 확인해주세요."),
     NO_SUCH_CHAPTER_SCHOOL(HttpStatus.NOT_FOUND, "ORGANIZATION-0027", "학교와 지부 연결 정보를 찾을 수 없어요. 배정 정보를 확인해주세요."),
+    ACTIVE_GISU_UPDATE_FORBIDDEN(HttpStatus.CONFLICT, "ORGANIZATION-0101", "운영 중인 기수의 정보는 수정할 수 없어요."),
     GISU_ALREADY_EXISTS(HttpStatus.CONFLICT, "ORGANIZATION-0028", "이미 존재하는 기수예요. 기존 기수를 확인해주세요."),
     SCHOOL_ALREADY_ASSIGNED_TO_CHAPTER(HttpStatus.CONFLICT, "ORGANIZATION-0029",
         "해당 기수에서 이미 다른 지부에 배정된 학교가 있어요. 학교 배정 정보를 확인해주세요."),

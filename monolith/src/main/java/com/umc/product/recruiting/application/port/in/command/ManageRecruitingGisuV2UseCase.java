@@ -1,0 +1,14 @@
+package com.umc.product.recruiting.application.port.in.command;
+
+import com.umc.product.organization.application.port.in.command.dto.CreateGisuCommand;
+import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
+import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
+
+public interface ManageRecruitingGisuV2UseCase {
+
+    GisuInfo create(Long memberId, CreateGisuCommand command);
+
+    GisuInfo update(Long memberId, Long gisuId, ReviseGisuCommand command);
+
+    void delete(Long memberId, Long gisuId);
+}

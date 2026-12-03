@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.application.port.in.command.dto.CreateGisuCommand;
+import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
 import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadChapterPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
@@ -36,6 +37,21 @@ public class GisuService implements ManageGisuUseCase {
         return saveGisuPort.save(gisu).getId();
     }
 
+
+    @Override
+    public void update(Long gisuId, ReviseGisuCommand command) {
+        Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        if (gisu.isActive()) {
+            throw new OrganizationDomainException(OrganizationErrorCode.ACTIVE_GISU_UPDATE_FORBIDDEN);
+        }
+        Long generation = Optional.ofNullable(command.generation()).orElse(gisu.getGeneration());
+        if (!generation.equals(gisu.getGeneration()) && loadGisuPort.existsByGeneration(generation)) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_ALREADY_EXISTS);
+        }
+        gisu.revise(generation, Optional.ofNullable(command.startAt()).orElse(gisu.getStartAt()),
+            Optional.ofNullable(command.endAt()).orElse(gisu.getEndAt()));
+        saveGisuPort.save(gisu);
+    }
 
     @Override
     public void deleteGisu(Long gisuId) {

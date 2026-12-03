@@ -1,7 +1,10 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,8 +15,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
@@ -40,6 +45,9 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     private ChallengerRoleFixture challengerRoleFixture;
     @Autowired
     private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+
+    @Autowired
+    private ObjectMapper mapper;
 
     private Gisu gisu;
 
@@ -147,6 +155,33 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.length()").value(1))
             .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
+    }
+
+    @Test
+    @DisplayName("슈퍼 관리자가 신규 기수를 생성하고 수정한 뒤 삭제할 수 있다")
+    void superAdminManagesNewGisu() throws Exception {
+        // given
+        authenticate(registerSuperAdmin());
+        String authorization = "Bearer " + TOKEN;
+        String listPath = "/api/v2/recruiting/admin/gisus";
+        String createBody = """
+            {"generation":1624,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+            """;
+
+        // when
+        var result = mockMvc.perform(post(listPath).header(HttpHeaders.AUTHORIZATION, authorization)
+                .contentType(MediaType.APPLICATION_JSON).content(createBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long created = mapper.readTree(result.getResponse().getContentAsString()).path("result").path("gisuId").asLong();
+
+        // then
+        mockMvc.perform(patch(PATH, created).header(HttpHeaders.AUTHORIZATION, authorization)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.generation").value(1625));
+        mockMvc.perform(delete(PATH, created).header(HttpHeaders.AUTHORIZATION, authorization))
+            .andExpect(status().isNoContent());
     }
 
     private Long registerChallenger(Long memberId, Gisu targetGisu) {
