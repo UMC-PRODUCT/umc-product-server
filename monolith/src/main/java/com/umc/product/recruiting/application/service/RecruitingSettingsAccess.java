@@ -69,10 +69,5 @@ public class RecruitingSettingsAccess {
         public boolean isStaff() {
             return centralMember || !chapterIds.isEmpty() || !schoolIds.isEmpty();
         }
-
-        public boolean canEditSchool(Long schoolId, Long chapterId) {
-            return centralMember || schoolIds.contains(schoolId)
-                || (chapterId != null && chapterIds.contains(chapterId));
-        }
     }
 }
