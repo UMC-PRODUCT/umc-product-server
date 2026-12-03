@@ -75,6 +75,19 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
              "deletedChapterIds":[]}
             """.formatted(revision, schoolId);
 
+        String duplicate = """
+            {"revision":"%s","chapters":[
+              {"temporaryKey":"new-1","name":"테스트지부","schoolIds":[%d]},
+              {"temporaryKey":"new-2","name":"테스트지부2","schoolIds":[%d]}
+            ],"deletedChapterIds":[]}
+            """.formatted(revision, schoolId, schoolId);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(duplicate))
+            .andExpect(status().isConflict());
+        mockMvc.perform(get(endpoint).headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.chapters").isEmpty())
+            .andExpect(jsonPath("$.result.unassignedSchools[0].schoolId").value(schoolId));
+
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.chapters[0].schools[0].schoolId").value(schoolId));
