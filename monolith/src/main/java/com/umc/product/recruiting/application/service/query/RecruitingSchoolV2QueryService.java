@@ -27,7 +27,8 @@ public class RecruitingSchoolV2QueryService implements RecruitingSchoolV2QueryUs
     private final GetSchoolParticipationUseCase schools;
 
     @Override
-    public Page<SchoolDetailInfo> search(Long memberId, Long gisuId, String keyword, SchoolSort sort, int page, int size) {
+    public Page<SchoolDetailInfo> search(Long memberId, Long gisuId, String keyword, SchoolSort sort,
+                                         int page, int size) {
         requireRead(memberId, gisuId);
         String term = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
         Comparator<SchoolDetailInfo> names = Comparator.comparing(SchoolDetailInfo::schoolName);

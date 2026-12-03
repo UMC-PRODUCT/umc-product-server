@@ -64,7 +64,8 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
                     """))
             .andExpect(status().isCreated())
             .andReturn();
-        long id = mapper.readTree(registered.getResponse().getContentAsString()).path("result").path("schoolId").asLong();
+        long id = mapper.readTree(registered.getResponse().getContentAsString())
+            .path("result").path("schoolId").asLong();
 
         mockMvc.perform(get(path + "/schools").headers(headers()).param("keyword", "테스트"))
             .andExpect(status().isOk())

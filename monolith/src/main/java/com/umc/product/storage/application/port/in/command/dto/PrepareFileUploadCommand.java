@@ -14,7 +14,8 @@ public record PrepareFileUploadCommand(
         FileCategory category,
         Long uploadedBy
 ) {
-    public static PrepareFileUploadCommand schoolLogo(String fileName, String contentType, Long fileSize, Long memberId) {
+    public static PrepareFileUploadCommand schoolLogo(String fileName, String contentType, Long fileSize,
+                                                       Long memberId) {
         return new PrepareFileUploadCommand(fileName, contentType, fileSize, FileCategory.SCHOOL_LOGO, memberId);
     }
 

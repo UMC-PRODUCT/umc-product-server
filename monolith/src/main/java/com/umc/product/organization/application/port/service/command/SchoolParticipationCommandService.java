@@ -34,7 +34,9 @@ public class SchoolParticipationCommandService implements ManageSchoolParticipat
         if (existingSchoolId != null) {
             schoolId = schools.findById(existingSchoolId).getId();
         } else {
-            if (schools.findAllNames().stream().anyMatch(school -> school.schoolName().equalsIgnoreCase(command.schoolName()))) {
+            boolean nameExists = schools.findAllNames().stream()
+                .anyMatch(school -> school.schoolName().equalsIgnoreCase(command.schoolName()));
+            if (nameExists) {
                 throw new OrganizationDomainException(OrganizationErrorCode.SCHOOL_PARTICIPATION_CONFLICT,
                     "같은 이름의 학교가 있어요. 기존 학교를 선택해주세요.");
             }

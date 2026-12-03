@@ -134,7 +134,8 @@ public class RecruitingSchoolV2Controller {
         @PathVariable @Positive Long gisuId,
         @RequestBody @Valid PrepareSchoolLogoV2Request request
     ) {
-        return logos.prepare(member.getMemberId(), gisuId, request.fileName(), request.contentType(), request.fileSize());
+        return logos.prepare(member.getMemberId(), gisuId, request.fileName(), request.contentType(),
+            request.fileSize());
     }
 
     @PutMapping("/school-logo-uploads/{fileId}/confirmation")
