@@ -50,7 +50,8 @@ public class RecruitingSettingsAccess {
             return new Scope(core, true, Set.of(), Set.of());
         }
         var scopedRoles = roles.listByMemberIdAndGisuId(memberId, gisuId);
-        Set<Long> chapters = scopedRoles.stream().filter(role -> role.roleType() == ChallengerRoleType.CHAPTER_PRESIDENT)
+        Set<Long> chapters = scopedRoles.stream()
+            .filter(role -> role.roleType() == ChallengerRoleType.CHAPTER_PRESIDENT)
             .map(ChallengerRoleInfo::organizationId).filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
         Set<Long> schools = scopedRoles.stream().filter(role -> role.roleType().isAtLeastSchoolAdmin())
             .map(ChallengerRoleInfo::organizationId).filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
