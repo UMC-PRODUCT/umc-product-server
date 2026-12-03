@@ -106,7 +106,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-201",
         summary = "리크루팅 관리자 기수 상세 조회",
-        description = "대상 기수의 중앙운영사무국 구성원과 SUPER_ADMIN이 기수 정보와 편집·삭제 권한을 조회합니다."
+        description = "대상 기수 운영진과 슈퍼 관리자가 기수 정보와 편집·삭제 권한을 조회합니다."
     )
     public RecruitingGisuDetailV2Response getGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,

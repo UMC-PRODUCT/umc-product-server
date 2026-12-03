@@ -1,7 +1,5 @@
 package com.umc.product.authorization.application.port.in.query;
 
-import java.util.Set;
-
 import com.umc.product.common.domain.enums.ChallengerRoleType;
 
 /**
@@ -31,8 +29,6 @@ public interface CheckChallengerAuthorityUseCase {
     boolean isSchoolAdminInAnyGisu(Long memberId, Long schoolId);
 
     boolean isChapterPresidentInAnyGisu(Long memberId, Long chapterId);
-
-    Set<Long> listCentralMemberGisuIds(Long memberId);
 
     boolean isCentralCoreInGisu(Long memberId, Long gisuId);
 

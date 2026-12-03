@@ -4,8 +4,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
-import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
-import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.application.port.in.command.dto.CreateGisuCommand;
 import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
@@ -15,6 +13,8 @@ import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
+import com.umc.product.recruiting.application.port.out.RecruitingSettingsInitializerPort;
+import com.umc.product.recruiting.application.service.RecruitingSettingsAccess;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,13 +27,17 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     private final ManageGisuUseCase manageGisu;
     private final GetGisuUseCase getGisu;
     private final LoadRecruitingSeasonPort seasons;
+    private final RecruitingSettingsInitializerPort initializers;
+    private final RecruitingSettingsAccess settingsAccess;
 
     @Override
     public GisuInfo create(Long memberId, CreateGisuCommand command) {
-        if (!authority.isCentralCoreInAnyGisu(memberId)) {
-            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
+        RecruitingSettingsAccess.require(authority.isCentralCoreInAnyGisu(memberId));
+        Long gisuId = manageGisu.create(command);
+        if (!authority.isSuperAdmin(memberId)) {
+            initializers.save(gisuId, memberId);
         }
-        return getGisu.getById(manageGisu.create(command));
+        return getGisu.getById(gisuId);
     }
 
     @Override
@@ -54,8 +58,6 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     }
 
     private void requireManager(Long memberId, Long gisuId) {
-        if (!authority.isCentralCoreInGisu(memberId, gisuId)) {
-            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
-        }
+        RecruitingSettingsAccess.require(settingsAccess.inGisu(memberId, gisuId).centralCore());
     }
 }

@@ -186,6 +186,23 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("학교 운영진은 자기 기수에 들어갈 수 있고 기수 수정은 할 수 없다")
+    void schoolStaffCanReadOwnGisu() throws Exception {
+        Long memberId = memberFixture.일반("gisu-school-staff").getId();
+        challengerRoleFixture.학교_회장(registerChallenger(memberId, gisu), 1L, gisu.getId());
+
+        getAsMember(memberId, gisu.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canEdit").value(false));
+        mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("기존 기수 중앙 총괄은 신규 기수를 생성할 수 있다")
     void centralPresidentCanCreateGisu() throws Exception {
         // given
@@ -194,9 +211,18 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
         // when & then
-        createAsMember(memberId)
+        var created = createAsMember(memberId)
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.result.generation").value(1634));
+            .andExpect(jsonPath("$.result.generation").value(1634))
+            .andReturn();
+        Long createdId = mapper.readTree(created.getResponse().getContentAsString())
+            .path("result").path("gisuId").asLong();
+        getAsMember(memberId, createdId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canEdit").value(true));
+        Long otherCoreId = memberFixture.일반("gisu-other-core").getId();
+        challengerRoleFixture.중앙운영사무국_부총괄(registerChallenger(otherCoreId, gisu), gisu.getId());
+        getAsMember(otherCoreId, createdId).andExpect(status().isForbidden());
     }
 
     @Test
