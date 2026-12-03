@@ -22,6 +22,14 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
     }
 
     @Override
+    public boolean participatesInAnotherGisu(Long gisuId, Long schoolId) {
+        return jdbc.sql("""
+            SELECT EXISTS (SELECT 1 FROM gisu_school_participation
+                WHERE school_id = :schoolId AND gisu_id <> :gisuId)
+            """).param("gisuId", gisuId).param("schoolId", schoolId).query(Boolean.class).single();
+    }
+
+    @Override
     public boolean register(Long gisuId, Long schoolId) {
         return jdbc.sql("""
             INSERT INTO gisu_school_participation (gisu_id, school_id)

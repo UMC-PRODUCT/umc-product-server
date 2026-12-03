@@ -73,6 +73,10 @@ public class School extends BaseEntity {
         }
     }
 
+    public void removeLogo() {
+        this.logoImageId = null;
+    }
+
     public void updateName(String name) {
         if (StringUtils.hasText(name)) {
             this.name = name;

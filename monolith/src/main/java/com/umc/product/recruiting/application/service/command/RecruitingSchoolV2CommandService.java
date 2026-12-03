@@ -1,0 +1,76 @@
+package com.umc.product.recruiting.application.service.command;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
+import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
+import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
+import com.umc.product.organization.application.port.in.command.ManageSchoolParticipationUseCase;
+import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand;
+import com.umc.product.organization.application.port.in.command.dto.UpdateSchoolCommand;
+import com.umc.product.organization.application.port.in.query.GetSchoolParticipationUseCase;
+import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
+import com.umc.product.organization.exception.OrganizationDomainException;
+import com.umc.product.organization.exception.OrganizationErrorCode;
+import com.umc.product.recruiting.application.port.in.command.ManageRecruitingSchoolV2UseCase;
+import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
+import com.umc.product.storage.application.port.in.query.GetFileUseCase;
+import com.umc.product.storage.domain.enums.FileCategory;
+import com.umc.product.storage.domain.exception.StorageErrorCode;
+import com.umc.product.storage.domain.exception.StorageException;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class RecruitingSchoolV2CommandService implements ManageRecruitingSchoolV2UseCase {
+
+    private final CheckChallengerAuthorityUseCase authority;
+    private final ManageSchoolParticipationUseCase schools;
+    private final GetSchoolParticipationUseCase getSchool;
+    private final GetFileUseCase files;
+    private final LoadRecruitingSeasonPort seasons;
+
+    @Override
+    public SchoolDetailInfo register(Long memberId, Long gisuId, Long schoolId, CreateSchoolCommand command) {
+        requireWrite(memberId, gisuId);
+        validateLogo(memberId, command.logoImageId());
+        return getSchool.getByGisuAndSchool(gisuId, schools.register(gisuId, schoolId, command));
+    }
+
+    @Override
+    public SchoolDetailInfo update(Long memberId, Long gisuId, Long schoolId, UpdateSchoolCommand command,
+                                   boolean removeLogo) {
+        requireWrite(memberId, gisuId);
+        validateLogo(memberId, command.logoImageId());
+        schools.update(gisuId, schoolId, command, removeLogo);
+        return getSchool.getByGisuAndSchool(gisuId, schoolId);
+    }
+
+    @Override
+    public void remove(Long memberId, Long gisuId, Long schoolId) {
+        requireWrite(memberId, gisuId);
+        if (seasons.existsByGisuIdAndSchoolId(gisuId, schoolId)) {
+            throw new OrganizationDomainException(OrganizationErrorCode.SCHOOL_PARTICIPATION_CONFLICT,
+                "연결된 모집 시즌이 있어 학교의 기수 참여를 해제할 수 없어요.");
+        }
+        schools.remove(gisuId, schoolId);
+    }
+
+    private void requireWrite(Long memberId, Long gisuId) {
+        if (!authority.isCentralCoreInGisu(memberId, gisuId)) {
+            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
+        }
+    }
+
+    private void validateLogo(Long memberId, String fileId) {
+        if (fileId != null && files.batchGetUsableByIds(List.of(fileId), memberId).getFirst().category()
+            != FileCategory.SCHOOL_LOGO) {
+            throw new StorageException(StorageErrorCode.FILE_USE_FORBIDDEN);
+        }
+    }
+}
