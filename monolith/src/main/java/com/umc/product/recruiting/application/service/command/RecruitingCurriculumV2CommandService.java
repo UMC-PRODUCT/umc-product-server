@@ -12,6 +12,7 @@ import com.umc.product.curriculum.application.port.in.command.dto.curriculum.Rep
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.PartInfo;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.recruiting.application.port.in.command.ReplaceRecruitingCurriculumV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,12 +22,14 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingCurriculumV2CommandService implements ReplaceRecruitingCurriculumV2UseCase {
 
     private final CheckChallengerAuthorityUseCase authority;
+    private final GetRecruitingGisuDetailV2UseCase gisuDetail;
     private final GetGisuUseCase gisus;
     private final ReplaceCurriculumSettingsUseCase curriculums;
 
     @Override
     public PartInfo replace(Long memberId, Long gisuId, ChallengerPart part, ReplaceCurriculumSettingsCommand command) {
-        if (!authority.isCentralMemberInGisu(memberId, gisuId)) {
+        if (!authority.isCentralMemberInGisu(memberId, gisuId)
+            && !gisuDetail.getById(gisuId, memberId).canManage()) {
             throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
         }
         gisus.getById(gisuId);

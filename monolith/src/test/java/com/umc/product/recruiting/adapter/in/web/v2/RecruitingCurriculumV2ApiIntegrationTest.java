@@ -16,9 +16,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.ChallengerFixture;
+import com.umc.product.support.fixture.ChallengerRoleFixture;
 import com.umc.product.support.fixture.GisuFixture;
 import com.umc.product.support.fixture.MemberFixture;
 
@@ -38,7 +43,15 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private RefreshMaintenanceStateUseCase maintenance;
 
+    @Autowired
+    private ChallengerFixture challengers;
+
+    @Autowired
+    private ChallengerRoleFixture roles;
+
     private Long gisuId;
+
+    private Long adminId;
 
     private String path;
 
@@ -47,7 +60,7 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         maintenance.refresh();
         gisuId = gisus.비활성_기수(1635L).getId();
         path = "/api/v2/recruiting/admin/gisus/" + gisuId;
-        Long adminId = members.일반("recruiting-settings-admin").getId();
+        adminId = members.일반("recruiting-settings-admin").getId();
         members.시스템_역할_부여(adminId, MemberSystemRoleType.SUPER_ADMIN);
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
@@ -87,6 +100,70 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(remove))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.curriculums").isEmpty());
+    }
+
+    @Test
+    @DisplayName("학교 운영진이 저장 순서와 미션이 포함된 주차를 열람하고 편집은 거부된다")
+    void readsOrderedCardsAndMissionsAsSchoolStaff() throws Exception {
+        String endpoint = path + "/curriculums/parts/WEB_PRODUCT_ENGINEER";
+        var empty = mockMvc.perform(get(endpoint).headers(headers()))
+            .andExpect(status().isOk()).andReturn();
+        String revision = mapper.readTree(empty.getResponse().getContentAsString()).path("result")
+            .path("revision").asText();
+        String draft = """
+            {"revision":"%s","curriculums":[{"title":"웹 과정","weeks":[
+              {"weekNo":2,"extra":false,"title":"두 번째 주차","startAt":"2099-01-08T00:00:00Z",
+               "endAt":"2099-01-15T00:00:00Z","workbooks":[
+                {"title":"제출 워크북","missions":[{"title":"링크 제출","missionType":"LINK","necessary":true}]},
+                {"title":"기본 워크북","missions":[{"title":"개념 확인"}]}]},
+              {"weekNo":1,"extra":false,"title":"첫 번째 주차","startAt":"2099-01-01T00:00:00Z",
+               "endAt":"2099-01-08T00:00:00Z","workbooks":[]}
+            ]}]}
+            """.formatted(revision);
+        var saved = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(draft))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].weekNo").value(2))
+            .andReturn();
+        var snapshot = mapper.readTree(saved.getResponse().getContentAsString()).path("result");
+        var curriculum = snapshot.path("curriculums").get(0);
+        var week = curriculum.path("weeks").get(0);
+        var workbooks = week.path("workbooks");
+        var reorderedWorkbooks = mapper.createArrayNode().add(workbooks.get(1)).add(workbooks.get(0));
+        ((ObjectNode) week).set("workbooks", reorderedWorkbooks);
+        var reordered = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(snapshot.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].workbooks[0].title").value("기본 워크북"))
+            .andReturn();
+
+        Long staffId = members.일반("curriculum-school-staff").getId();
+        var challenger = challengers.챌린저(staffId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId);
+        roles.학교_회장(challenger.getId(), 1L, gisuId);
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(staffId);
+
+        mockMvc.perform(get(path + "/curriculums").headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result[0].weeks[0].weekNo").value(2))
+            .andExpect(jsonPath("$.result[0].weeks[0].workbookCount").value(2))
+            .andExpect(jsonPath("$.result[0].weeks[0].missionCount").value(2));
+        mockMvc.perform(get(path + "/curriculums/" + curriculum.path("curriculumId").asLong()).headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.weeks[0].workbooks[0].missions[0].title").value("개념 확인"))
+            .andExpect(jsonPath("$.result.weeks[0].workbooks[1].missions[0].title").value("링크 제출"));
+        mockMvc.perform(get(endpoint).headers(headers())).andExpect(status().isForbidden());
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(draft))
+            .andExpect(status().isForbidden());
+
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
+        var afterReorder = mapper.readTree(reordered.getResponse().getContentAsString()).path("result");
+        var savedWorkbooks = (ArrayNode) afterReorder.path("curriculums").get(0).path("weeks").get(0).path("workbooks");
+        savedWorkbooks.remove(0);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(afterReorder.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].workbooks.length()").value(1))
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].workbooks[0].missions[0].title").value("링크 제출"));
     }
 
     private HttpHeaders headers() {

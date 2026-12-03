@@ -1,5 +1,6 @@
 package com.umc.product.curriculum.application.service.command;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.curriculum.application.port.in.command.ManageCurriculumUseCase;
+import com.umc.product.curriculum.application.port.in.command.ManageOriginalWorkbookMissionUseCase;
 import com.umc.product.curriculum.application.port.in.command.ManageOriginalWorkbookUseCase;
 import com.umc.product.curriculum.application.port.in.command.ManageWeeklyCurriculumUseCase;
 import com.umc.product.curriculum.application.port.in.command.ReplaceCurriculumSettingsUseCase;
@@ -21,18 +23,27 @@ import com.umc.product.curriculum.application.port.in.command.dto.curriculum.Edi
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.EditWeeklyCurriculumCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.ReplaceCurriculumSettingsCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.ReplaceCurriculumSettingsCommand.CurriculumCommand;
+import com.umc.product.curriculum.application.port.in.command.dto.curriculum.ReplaceCurriculumSettingsCommand.MissionCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.ReplaceCurriculumSettingsCommand.WeekCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.ReplaceCurriculumSettingsCommand.WorkbookCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.CreateOriginalWorkbookCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.EditOriginalWorkbookCommand;
+import com.umc.product.curriculum.application.port.in.command.dto.workbook.EditOriginalWorkbookMissionCommand;
+import com.umc.product.curriculum.application.port.in.command.dto.workbook.mission.CreateOriginalWorkbookMissionCommand;
 import com.umc.product.curriculum.application.port.in.query.GetCurriculumSettingsUseCase;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.DetailInfo;
+import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.MissionInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.PartInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WeekInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WorkbookInfo;
 import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
-import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookMissionPort;
+import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
+import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
+import com.umc.product.curriculum.domain.OriginalWorkbook;
+import com.umc.product.curriculum.domain.WeeklyCurriculum;
+import com.umc.product.curriculum.domain.enums.MissionType;
 import com.umc.product.curriculum.domain.enums.OriginalWorkbookStatus;
+import com.umc.product.curriculum.domain.enums.OriginalWorkbookType;
 import com.umc.product.curriculum.domain.exception.CurriculumDomainException;
 import com.umc.product.curriculum.domain.exception.CurriculumErrorCode;
 
@@ -47,8 +58,10 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
     private final GetCurriculumSettingsUseCase read;
     private final ManageCurriculumUseCase curriculums;
     private final ManageWeeklyCurriculumUseCase weeks;
+    private final LoadWeeklyCurriculumPort loadWeeks;
     private final ManageOriginalWorkbookUseCase workbooks;
-    private final LoadOriginalWorkbookMissionPort missions;
+    private final LoadOriginalWorkbookPort loadWorkbooks;
+    private final ManageOriginalWorkbookMissionUseCase missions;
 
     @Override
     public PartInfo replace(Long gisuId, ChallengerPart part, ReplaceCurriculumSettingsCommand command) {
@@ -97,12 +110,19 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
                 deleteWeek(week);
             }
         }
+        List<Long> savedIds = new ArrayList<>();
         for (WeekCommand week : draft.weeks()) {
-            saveWeek(id, week.weekId() == null ? null : weekById.get(week.weekId()), week);
+            savedIds.add(saveWeek(id, weekById.get(week.weekId()), week));
+        }
+        if (!savedIds.isEmpty()) {
+            var saved = byId(loadWeeks.findByCurriculumId(id, null), WeeklyCurriculum::getId);
+            for (int order = 0; order < savedIds.size(); order++) {
+                saved.get(savedIds.get(order)).reorderInSettings(order);
+            }
         }
     }
 
-    private void saveWeek(Long curriculumId, WeekInfo existing, WeekCommand draft) {
+    private Long saveWeek(Long curriculumId, WeekInfo existing, WeekCommand draft) {
         Long weekId;
         if (existing == null) {
             weekId = weeks.create(CreateWeeklyCurriculumCommand.builder().curriculumId(curriculumId)
@@ -130,19 +150,57 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
                 deleteWorkbook(workbook);
             }
         }
+        List<Long> savedIds = new ArrayList<>();
         for (WorkbookCommand workbook : draft.workbooks()) {
-            if (workbook.workbookId() == null) {
-                workbooks.create(CreateOriginalWorkbookCommand.builder().weeklyCurriculumId(weekId)
-                    .title(workbook.title()).description(workbook.description()).url(workbook.url())
-                    .content(workbook.content()).type(workbook.type())
-                    .initialStatus(OriginalWorkbookStatus.DRAFT).build());
+            WorkbookInfo previous = workbookById.get(workbook.workbookId());
+            Long workbookId = saveWorkbook(weekId, previous, workbook);
+            if (workbook.missions() != null) {
+                saveMissions(workbookId, previous == null ? List.of() : previous.missions(), workbook.missions());
+            }
+            savedIds.add(workbookId);
+        }
+        if (!savedIds.isEmpty()) {
+            var saved = byId(loadWorkbooks.batchGetByIds(savedIds), OriginalWorkbook::getId);
+            for (int order = 0; order < savedIds.size(); order++) {
+                saved.get(savedIds.get(order)).reorderInSettings(order);
+            }
+        }
+        return weekId;
+    }
+
+    private Long saveWorkbook(Long weekId, WorkbookInfo previous, WorkbookCommand draft) {
+        if (previous == null) {
+            return workbooks.create(CreateOriginalWorkbookCommand.builder().weeklyCurriculumId(weekId)
+                .title(draft.title()).description(draft.description()).url(draft.url())
+                .content(draft.content()).type(Objects.requireNonNullElse(draft.type(), OriginalWorkbookType.MAIN))
+                .initialStatus(OriginalWorkbookStatus.DRAFT).build());
+        }
+        if (draft.type() != null && previous.type() != draft.type()) {
+            throw invalid();
+        }
+        workbooks.edit(EditOriginalWorkbookCommand.builder().originalWorkbookId(previous.workbookId())
+            .title(draft.title()).description(draft.description()).url(draft.url()).content(draft.content()).build());
+        return previous.workbookId();
+    }
+
+    private void saveMissions(Long workbookId, List<MissionInfo> previous, List<MissionCommand> drafts) {
+        var missionById = byId(previous, MissionInfo::missionId);
+        validateIds(missionById, drafts, MissionCommand::missionId);
+        for (MissionInfo mission : previous) {
+            if (drafts.stream().noneMatch(draft -> Objects.equals(draft.missionId(), mission.missionId()))) {
+                missions.delete(mission.missionId());
+            }
+        }
+        for (MissionCommand draft : drafts) {
+            if (draft.missionId() == null) {
+                missions.create(CreateOriginalWorkbookMissionCommand.builder().originalWorkbookId(workbookId)
+                    .title(draft.title()).description(draft.description())
+                    .missionType(Objects.requireNonNullElse(draft.missionType(), MissionType.PLAIN))
+                    .isNecessary(Boolean.TRUE.equals(draft.necessary())).build());
             } else {
-                if (workbookById.get(workbook.workbookId()).type() != workbook.type()) {
-                    throw invalid();
-                }
-                workbooks.edit(EditOriginalWorkbookCommand.builder().originalWorkbookId(workbook.workbookId())
-                    .title(workbook.title()).description(workbook.description()).url(workbook.url())
-                    .content(workbook.content()).build());
+                missions.edit(EditOriginalWorkbookMissionCommand.builder().originalWorkbookMissionId(draft.missionId())
+                    .title(draft.title()).description(draft.description()).missionType(draft.missionType())
+                    .isNecessary(draft.necessary()).build());
             }
         }
     }
@@ -158,9 +216,11 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
     }
 
     private void deleteWorkbook(WorkbookInfo workbook) {
-        if (workbook.status() == OriginalWorkbookStatus.RELEASED
-            || !missions.findByOriginalWorkbookIdIn(List.of(workbook.workbookId())).isEmpty()) {
+        if (workbook.status() == OriginalWorkbookStatus.RELEASED) {
             throw new CurriculumDomainException(CurriculumErrorCode.WORKBOOK_DELETE_RESTRICTED);
+        }
+        for (MissionInfo mission : workbook.missions()) {
+            missions.delete(mission.missionId());
         }
         workbooks.delete(workbook.workbookId());
     }

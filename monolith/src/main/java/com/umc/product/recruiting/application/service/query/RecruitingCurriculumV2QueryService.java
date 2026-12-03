@@ -9,12 +9,14 @@ import com.umc.product.authorization.application.port.in.query.CheckChallengerAu
 import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.common.domain.enums.ChallengerPart;
+import com.umc.product.common.domain.enums.ChallengerRoleType;
 import com.umc.product.curriculum.application.port.in.query.GetCurriculumSettingsUseCase;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.DetailInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.PartInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.SummaryInfo;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingCurriculumV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingCurriculumV2QueryService implements GetRecruitingCurriculumV2UseCase {
 
     private final CheckChallengerAuthorityUseCase authority;
+    private final GetRecruitingGisuDetailV2UseCase gisuDetail;
     private final GetGisuUseCase gisus;
     private final GetCurriculumSettingsUseCase curriculum;
 
@@ -41,12 +44,20 @@ public class RecruitingCurriculumV2QueryService implements GetRecruitingCurricul
 
     @Override
     public PartInfo getPart(Long memberId, Long gisuId, ChallengerPart part) {
-        requireRead(memberId, gisuId);
+        if (!authority.isCentralMemberInGisu(memberId, gisuId)
+            && !gisuDetail.getById(gisuId, memberId).canManage()) {
+            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
+        }
+        gisus.getById(gisuId);
         return curriculum.getPart(gisuId, part);
     }
 
     private void requireRead(Long memberId, Long gisuId) {
-        if (!authority.isCentralMemberInGisu(memberId, gisuId)) {
+        if (!authority.isCentralMemberInGisu(memberId, gisuId)
+            && !authority.hasAnyRoleTypeInGisu(memberId, gisuId, ChallengerRoleType.CHAPTER_PRESIDENT,
+                ChallengerRoleType.SCHOOL_PRESIDENT, ChallengerRoleType.SCHOOL_VICE_PRESIDENT,
+                ChallengerRoleType.SCHOOL_PART_LEADER, ChallengerRoleType.SCHOOL_ETC_ADMIN)
+            && !gisuDetail.getById(gisuId, memberId).canManage()) {
             throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
         }
         gisus.getById(gisuId);

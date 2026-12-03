@@ -41,6 +41,12 @@ public class WeeklyCurriculumPersistenceAdapter implements LoadWeeklyCurriculumP
     }
 
     @Override
+    public List<WeeklyCurriculum> listByCurriculumIds(List<Long> curriculumIds) {
+        return curriculumIds.isEmpty() ? List.of()
+            : weeklyCurriculumJpaRepository.findByCurriculumIdInOrderByWeekNoAscIsExtraAsc(curriculumIds);
+    }
+
+    @Override
     public boolean existsByCurriculumId(Long curriculumId) {
         return weeklyCurriculumJpaRepository.existsByCurriculumId(curriculumId);
     }

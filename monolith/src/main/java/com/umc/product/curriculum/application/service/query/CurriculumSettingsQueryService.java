@@ -1,6 +1,7 @@
 package com.umc.product.curriculum.application.service.query;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -13,14 +14,19 @@ import org.springframework.util.DigestUtils;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.curriculum.application.port.in.query.GetCurriculumSettingsUseCase;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.DetailInfo;
+import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.MissionInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.PartInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.SummaryInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WeekInfo;
+import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WeekSummaryInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WorkbookInfo;
 import com.umc.product.curriculum.application.port.out.LoadCurriculumPort;
+import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookMissionPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
+import com.umc.product.curriculum.domain.Curriculum;
 import com.umc.product.curriculum.domain.OriginalWorkbook;
+import com.umc.product.curriculum.domain.OriginalWorkbookMission;
 import com.umc.product.curriculum.domain.WeeklyCurriculum;
 import com.umc.product.curriculum.domain.exception.CurriculumDomainException;
 import com.umc.product.curriculum.domain.exception.CurriculumErrorCode;
@@ -32,15 +38,48 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class CurriculumSettingsQueryService implements GetCurriculumSettingsUseCase {
 
+    private static final Comparator<WeeklyCurriculum> WEEK_ORDER = Comparator.comparing(
+        WeeklyCurriculum::getSettingsOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(WeeklyCurriculum::getWeekNo).thenComparing(WeeklyCurriculum::isExtra);
+
     private final LoadCurriculumPort curriculums;
     private final LoadWeeklyCurriculumPort weeks;
     private final LoadOriginalWorkbookPort workbooks;
+    private final LoadOriginalWorkbookMissionPort missions;
 
     @Override
     public List<SummaryInfo> list(Long gisuId) {
-        return curriculums.listByGisuId(gisuId).stream()
-            .map(curriculum -> new SummaryInfo(curriculum.getId(), curriculum.getPart(), curriculum.getTitle()))
-            .toList();
+        var list = curriculums.listByGisuId(gisuId);
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        var weekList = weeks.listByCurriculumIds(list.stream().map(Curriculum::getId).toList());
+        var workbookList = listWorkbooks(weekList);
+        Map<Long, List<OriginalWorkbook>> workbooksByWeek = workbookList.stream()
+            .collect(Collectors.groupingBy(workbook -> workbook.getWeeklyCurriculum().getId()));
+        Map<Long, Long> missionCounts = listMissions(workbookList).stream()
+            .collect(Collectors.groupingBy(mission -> mission.getOriginalWorkbook().getId(), Collectors.counting()));
+        var summariesByCurriculum = weekList.stream().sorted(WEEK_ORDER)
+            .collect(Collectors.groupingBy(week -> week.getCurriculum().getId(),
+                Collectors.mapping(week -> toWeekSummary(week, workbooksByWeek, missionCounts), Collectors.toList())));
+        return list.stream().map(curriculum ->
+            toSummary(curriculum, summariesByCurriculum.getOrDefault(curriculum.getId(), List.of()))).toList();
+    }
+
+    private WeekSummaryInfo toWeekSummary(WeeklyCurriculum week, Map<Long, List<OriginalWorkbook>> workbooksByWeek,
+                                          Map<Long, Long> missionCounts) {
+        var workbookList = workbooksByWeek.getOrDefault(week.getId(), List.of());
+        long missionCount = workbookList.stream()
+            .mapToLong(workbook -> missionCounts.getOrDefault(workbook.getId(), 0L))
+            .sum();
+        return new WeekSummaryInfo(week.getId(), week.getWeekNo(), week.isExtra(), week.getTitle(),
+            workbookList.size(), missionCount);
+    }
+
+    private SummaryInfo toSummary(Curriculum curriculum, List<WeekSummaryInfo> weekSummaries) {
+        return new SummaryInfo(curriculum.getId(), curriculum.getPart(), curriculum.getTitle(),
+            weekSummaries.stream().mapToLong(WeekSummaryInfo::workbookCount).sum(),
+            weekSummaries.stream().mapToLong(WeekSummaryInfo::missionCount).sum(), weekSummaries);
     }
 
     @Override
@@ -63,18 +102,36 @@ public class CurriculumSettingsQueryService implements GetCurriculumSettingsUseC
 
     private DetailInfo detail(Long id, ChallengerPart part, String title) {
         List<WeeklyCurriculum> weekList = weeks.findByCurriculumId(id, null);
-        Map<Long, List<WorkbookInfo>> workbookMap =
-            workbooks.listByWeeklyCurriculumIds(weekList.stream().map(WeeklyCurriculum::getId).toList()).stream()
-                .collect(Collectors.groupingBy(workbook -> workbook.getWeeklyCurriculum().getId(),
-                    Collectors.mapping(this::toInfo, Collectors.toList())));
-        return new DetailInfo(id, part, title, weekList.stream()
+        var workbookList = listWorkbooks(weekList);
+        Map<Long, List<MissionInfo>> missionMap = listMissions(workbookList).stream()
+            .sorted(Comparator.comparing(OriginalWorkbookMission::getId))
+            .collect(Collectors.groupingBy(mission -> mission.getOriginalWorkbook().getId(),
+                Collectors.mapping(mission -> new MissionInfo(mission.getId(), mission.getTitle(),
+                    mission.getDescription(), mission.getMissionType(), mission.isNecessary()), Collectors.toList())));
+        Map<Long, List<WorkbookInfo>> workbookMap = workbookList.stream()
+            .sorted(Comparator.comparing(OriginalWorkbook::getSettingsOrder,
+                Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(OriginalWorkbook::getId))
+            .collect(Collectors.groupingBy(workbook -> workbook.getWeeklyCurriculum().getId(),
+                Collectors.mapping(workbook -> toInfo(workbook, missionMap.getOrDefault(workbook.getId(), List.of())),
+                    Collectors.toList())));
+        return new DetailInfo(id, part, title, weekList.stream().sorted(WEEK_ORDER)
             .map(week -> new WeekInfo(week.getId(), week.getWeekNo(), week.isExtra(), week.getTitle(),
                 week.getStartsAt(), week.getEndsAt(), workbookMap.getOrDefault(week.getId(), List.of())))
             .toList());
     }
 
-    private WorkbookInfo toInfo(OriginalWorkbook workbook) {
+    private List<OriginalWorkbook> listWorkbooks(List<WeeklyCurriculum> weekList) {
+        return weekList.isEmpty() ? List.of()
+            : workbooks.listByWeeklyCurriculumIds(weekList.stream().map(WeeklyCurriculum::getId).toList());
+    }
+
+    private List<OriginalWorkbookMission> listMissions(List<OriginalWorkbook> workbookList) {
+        return workbookList.isEmpty() ? List.of()
+            : missions.findByOriginalWorkbookIdIn(workbookList.stream().map(OriginalWorkbook::getId).toList());
+    }
+
+    private WorkbookInfo toInfo(OriginalWorkbook workbook, List<MissionInfo> missions) {
         return new WorkbookInfo(workbook.getId(), workbook.getTitle(), workbook.getDescription(), workbook.getUrl(),
-            workbook.getContent(), workbook.getType(), workbook.getOriginalWorkbookStatus());
+            workbook.getContent(), workbook.getType(), workbook.getOriginalWorkbookStatus(), missions);
     }
 }

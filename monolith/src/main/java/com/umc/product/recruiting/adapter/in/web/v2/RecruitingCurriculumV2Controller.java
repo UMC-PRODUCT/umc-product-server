@@ -40,7 +40,7 @@ public class RecruitingCurriculumV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-234",
         summary = "파트별 커리큘럼 일괄 저장",
-        description = "현재 버전을 확인하고 파트의 커리큘럼 변경을 저장합니다."
+        description = "중앙 운영진이 현재 버전을 확인하고 커리큘럼, 주차와 워크북 순서, 미션 변경을 저장합니다."
     )
     public PartInfo replacePart(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                                 @PathVariable @Positive Long gisuId,
@@ -53,7 +53,7 @@ public class RecruitingCurriculumV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-231",
         summary = "기수별 커리큘럼 목록 조회",
-        description = "대상 기수에 등록된 파트별 커리큘럼을 조회합니다."
+        description = "대상 기수의 운영진이 파트별 커리큘럼과 주차별 워크북·미션 수를 조회합니다."
     )
     public List<SummaryInfo> list(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                                 @PathVariable @Positive Long gisuId) {
@@ -64,7 +64,7 @@ public class RecruitingCurriculumV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-232",
         summary = "커리큘럼 상세 조회",
-        description = "선택한 커리큘럼과 연결된 주차별 워크북을 조회합니다."
+        description = "대상 기수의 운영진이 커리큘럼의 주차별 워크북과 미션을 조회합니다."
     )
     public DetailInfo getById(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                               @PathVariable @Positive Long gisuId,

@@ -10,6 +10,8 @@ public interface WeeklyCurriculumJpaRepository extends JpaRepository<WeeklyCurri
 
     boolean existsByCurriculumId(Long curriculumId);
 
+    List<WeeklyCurriculum> findByCurriculumIdInOrderByWeekNoAscIsExtraAsc(List<Long> curriculumIds);
+
     List<WeeklyCurriculum> findByCurriculumIdOrderByWeekNoAscIsExtraAsc(Long curriculumId);
 
     List<WeeklyCurriculum> findByCurriculumIdAndWeekNoOrderByIsExtraAsc(Long curriculumId, Long weekNo);

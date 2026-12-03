@@ -3,6 +3,7 @@ package com.umc.product.curriculum.application.port.in.command.dto.curriculum;
 import java.time.Instant;
 import java.util.List;
 
+import com.umc.product.curriculum.domain.enums.MissionType;
 import com.umc.product.curriculum.domain.enums.OriginalWorkbookType;
 
 import jakarta.validation.Valid;
@@ -26,6 +27,11 @@ public record ReplaceCurriculumSettingsCommand(
     }
 
     public record WorkbookCommand(@Positive Long workbookId, @NotBlank String title, String description, String url,
-                                  String content, @NotNull OriginalWorkbookType type) {
+                                  String content, OriginalWorkbookType type,
+                                  List<@NotNull @Valid MissionCommand> missions) {
+    }
+
+    public record MissionCommand(@Positive Long missionId, @NotBlank String title, String description,
+                                  MissionType missionType, Boolean necessary) {
     }
 }
