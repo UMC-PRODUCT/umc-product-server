@@ -1,5 +1,7 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import java.util.List;
+
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -9,7 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailV2Response;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuV2Response;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.ListRecruitingGisuV2UseCase;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,6 +29,18 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingGisuV2Controller {
 
     private final GetRecruitingGisuDetailV2UseCase getRecruitingGisuDetailV2UseCase;
+
+    private final ListRecruitingGisuV2UseCase listRecruitingGisuV2UseCase;
+
+    @GetMapping
+    @Operation(operationId = "RECRUITING-ADMIN-202", summary = "리크루팅 관리자 기수 목록 조회")
+    public List<RecruitingGisuV2Response> listGisus(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal
+    ) {
+        return listRecruitingGisuV2UseCase.list(memberPrincipal.getMemberId()).stream()
+            .map(RecruitingGisuV2Response::from)
+            .toList();
+    }
 
     @GetMapping("/{gisuId}")
     @Operation(

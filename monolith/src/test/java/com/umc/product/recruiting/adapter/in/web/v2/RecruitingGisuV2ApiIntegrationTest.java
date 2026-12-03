@@ -133,6 +133,22 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("기수 목록에서 중앙 구성원에게 허용된 기수만 반환한다")
+    void listsOnlyVisibleGisus() throws Exception {
+        // given
+        gisuFixture.비활성_기수(1623L);
+        Long memberId = memberFixture.일반("gisu-list-staff").getId();
+        challengerRoleFixture.중앙운영사무국_일반_운영진(registerChallenger(memberId, gisu), gisu.getId());
+
+        // when & then
+        authenticate(memberId);
+        mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.length()").value(1))
+            .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
+    }
+
     private Long registerChallenger(Long memberId, Gisu targetGisu) {
         return challengerFixture.챌린저(memberId, ChallengerPart.WEB_PRODUCT_ENGINEER, targetGisu.getId()).getId();
     }
@@ -144,9 +160,13 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     private ResultActions getAsMember(Long memberId, Long gisuId) throws Exception {
+        authenticate(memberId);
+        return mockMvc.perform(get(PATH, gisuId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
+    }
+
+    private void authenticate(Long memberId) {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
-        return mockMvc.perform(get(PATH, gisuId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
     }
 }

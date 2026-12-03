@@ -334,6 +334,17 @@ public class ChallengerRoleQueryService implements
     }
 
     @Override
+    public Set<Long> listCentralMemberGisuIds(Long memberId) {
+        if (!memberExists(memberId)) {
+            return Set.of();
+        }
+        return loadChallengerRolePort.findByMemberId(memberId).stream()
+            .filter(role -> role.getChallengerRoleType().isAtLeastCentralMember())
+            .map(ChallengerRole::getGisuId)
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    @Override
     public boolean isCentralMemberInGisu(Long memberId, Long gisuId) {
         if (gisuId == null) {
             throw new AuthorizationDomainException(AuthorizationErrorCode.INVALID_INPUT_VALUE,
