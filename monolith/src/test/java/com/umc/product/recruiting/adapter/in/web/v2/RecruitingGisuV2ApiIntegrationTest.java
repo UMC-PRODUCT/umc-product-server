@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
+import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.domain.Gisu;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
@@ -48,6 +49,9 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private ObjectMapper mapper;
+
+    @Autowired
+    private ManageGisuUseCase manageGisu;
 
     private Gisu gisu;
 
@@ -223,6 +227,10 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         Long otherCoreId = memberFixture.일반("gisu-other-core").getId();
         challengerRoleFixture.중앙운영사무국_부총괄(registerChallenger(otherCoreId, gisu), gisu.getId());
         getAsMember(otherCoreId, createdId).andExpect(status().isForbidden());
+
+        manageGisu.updateActiveGisu(createdId);
+        manageGisu.updateActiveGisu(gisu.getId());
+        getAsMember(memberId, createdId).andExpect(status().isForbidden());
     }
 
     @Test
