@@ -11,5 +11,7 @@ public interface ManageGisuUseCase {
 
     void deleteGisu(Long gisuId);
 
+    void deleteGisuForSettings(Long gisuId);
+
     void updateActiveGisu(Long gisuId);
 }

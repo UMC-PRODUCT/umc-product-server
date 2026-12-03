@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
@@ -45,4 +46,8 @@ public interface GisuJpaRepository extends Repository<Gisu, Long> {
     int lockGenerationChanges();
 
     void delete(Gisu gisu);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Gisu g WHERE g.id = :id")
+    void deleteForSettings(Long id);
 }

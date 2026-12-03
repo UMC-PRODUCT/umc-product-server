@@ -50,7 +50,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS,
                 "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요.");
         }
-        manageGisu.deleteGisu(gisuId);
+        manageGisu.deleteGisuForSettings(gisuId);
     }
 
     private void requireManager(Long memberId, Long gisuId) {

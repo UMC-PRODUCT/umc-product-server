@@ -57,10 +57,21 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public void deleteGisu(Long gisuId) {
         Gisu gisu = loadGisuPort.getById(gisuId);
+        validateNoChapters(gisuId);
+        saveGisuPort.delete(gisu);
+    }
+
+    @Override
+    public void deleteGisuForSettings(Long gisuId) {
+        Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        validateNoChapters(gisuId);
+        saveGisuPort.deleteForSettings(gisu);
+    }
+
+    private void validateNoChapters(Long gisuId) {
         if (loadChapterPort.existsByGisuId(gisuId)) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS);
         }
-        saveGisuPort.delete(gisu);
     }
 
     @Override
