@@ -28,6 +28,7 @@ public class GisuService implements ManageGisuUseCase {
 
     @Override
     public Long create(CreateGisuCommand command) {
+        loadGisuPort.lockGenerationChanges();
         validateGenerationNotDuplicated(command);
 
         Gisu gisu = Gisu.create(
@@ -40,6 +41,7 @@ public class GisuService implements ManageGisuUseCase {
 
     @Override
     public void update(Long gisuId, ReviseGisuCommand command) {
+        loadGisuPort.lockGenerationChanges();
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
         if (gisu.isActive()) {
             throw new OrganizationDomainException(OrganizationErrorCode.ACTIVE_GISU_UPDATE_FORBIDDEN);
@@ -50,7 +52,6 @@ public class GisuService implements ManageGisuUseCase {
         }
         gisu.revise(generation, Optional.ofNullable(command.startAt()).orElse(gisu.getStartAt()),
             Optional.ofNullable(command.endAt()).orElse(gisu.getEndAt()));
-        saveGisuPort.save(gisu);
     }
 
     @Override

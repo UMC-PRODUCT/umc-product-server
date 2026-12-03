@@ -6,12 +6,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
-import com.umc.product.global.persistence.ConstraintViolationInspector;
 import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.organization.domain.Gisu;
@@ -76,14 +74,12 @@ public class GisuPersistenceAdapter implements SaveGisuPort, LoadGisuPort {
 
     @Override
     public Gisu save(Gisu gisu) {
-        try {
-            return gisuJpaRepository.saveAndFlush(gisu);
-        } catch (DataIntegrityViolationException e) {
-            if (ConstraintViolationInspector.matches(e, "uk_gisu_generation")) {
-                throw new OrganizationDomainException(OrganizationErrorCode.GISU_ALREADY_EXISTS, e);
-            }
-            throw e;
-        }
+        return gisuJpaRepository.save(gisu);
+    }
+
+    @Override
+    public void lockGenerationChanges() {
+        gisuJpaRepository.lockGenerationChanges();
     }
 
     @Override
