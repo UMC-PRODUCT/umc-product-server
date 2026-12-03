@@ -65,14 +65,28 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         String revision = mapper.readTree(empty.getResponse().getContentAsString()).path("result")
             .path("revision").asText();
         String body = """
-            {"revision":"%s","curriculums":[{"title":"테스트 과정","weeks":[]}]}
+            {"revision":"%s","curriculums":[{"title":"테스트 과정","weeks":[
+              {"weekNo":1,"extra":false,"title":"1주차","startAt":"2099-01-01T00:00:00Z",
+               "endAt":"2099-01-08T00:00:00Z","workbooks":[{"title":"테스트 워크북","type":"MAIN"}]}
+            ]}]}
             """.formatted(revision);
 
-        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+        var saved = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(body))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.result.curriculums[0].title").value("테스트 과정"));
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].workbooks[0].title").value("테스트 워크북"))
+            .andReturn();
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isConflict());
+
+        String savedRevision = mapper.readTree(saved.getResponse().getContentAsString()).path("result")
+            .path("revision").asText();
+        String remove = """
+            {"revision":"%s","curriculums":[]}
+            """.formatted(savedRevision);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(remove))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums").isEmpty());
     }
 
     private HttpHeaders headers() {
