@@ -173,7 +173,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
                 .contentType(MediaType.APPLICATION_JSON).content(createBody))
             .andExpect(status().isCreated())
             .andReturn();
-        long created = mapper.readTree(result.getResponse().getContentAsString()).path("result").path("gisuId").asLong();
+        long created = mapper.readTree(result.getResponse().getContentAsString())
+            .path("result").path("gisuId").asLong();
 
         // then
         mockMvc.perform(patch(PATH, created).header(HttpHeaders.AUTHORIZATION, authorization)
