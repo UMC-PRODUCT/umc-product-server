@@ -1,6 +1,7 @@
 package com.umc.product.member.application.service;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.member.application.port.in.query.ListMemberSystemRoleUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberSystemRoleInfo;
 import com.umc.product.member.application.port.out.LoadMemberSystemRolePort;
+import com.umc.product.member.domain.MemberSystemRole;
+import com.umc.product.member.domain.MemberSystemRoleType;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,6 +28,18 @@ public class MemberSystemRoleQueryService implements ListMemberSystemRoleUseCase
         }
         return loadMemberSystemRolePort.listByMemberId(memberId).stream()
             .map(MemberSystemRoleInfo::from)
+            .toList();
+    }
+
+    @Override
+    public Set<Long> listSuperAdminMemberIds() {
+        return loadMemberSystemRolePort.listSuperAdminMemberIds();
+    }
+
+    @Override
+    public List<Long> listUmcProductMemberIds() {
+        return loadMemberSystemRolePort.listByRoleType(MemberSystemRoleType.UMC_PRODUCT).stream()
+            .map(MemberSystemRole::getMemberId)
             .toList();
     }
 }

@@ -31,6 +31,7 @@ import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 import com.umc.product.member.application.port.out.LoadMemberPort;
 import com.umc.product.member.application.service.MemberQueryService;
 import com.umc.product.member.domain.Member;
+import com.umc.product.notice.application.port.out.LoadNoticeReadPort;
 import com.umc.product.notice.domain.NoticeTargetInfo;
 import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
@@ -45,7 +46,27 @@ class NoticeAudienceResolverTest {
     @Mock ListChallengerRoleUseCase listChallengerRoleUseCase;
     @Mock GetMemberUseCase getMemberUseCase;
     @Mock GetChapterUseCase getChapterUseCase;
+    @Mock LoadNoticeReadPort loadNoticeReadPort;
     @InjectMocks NoticeAudienceResolver sut;
+
+    @Test
+    void 선택_재알림은_선택한_회원의_표시_ID와_기수별_읽음_이력만_조회한다() {
+        NoticeTargetInfo target = new NoticeTargetInfo(null, null, null, List.of(), NoticeTab.CHALLENGER);
+        Set<Long> selected = Set.of(11L, 20L, 31L);
+        given(getChallengerUseCase.getEligibleHistoriesByChallengerIds(null, selected)).willReturn(Map.of(
+            1L, List.of(new ChallengerBasicInfo(11L, 1L, 11L, null, false, null),
+                new ChallengerBasicInfo(10L, 1L, 10L, null, false, null)),
+            2L, List.of(new ChallengerBasicInfo(21L, 2L, 11L, null, false, null),
+                new ChallengerBasicInfo(20L, 2L, 10L, null, false, null)),
+            3L, List.of(new ChallengerBasicInfo(31L, 3L, 11L, null, false, null))));
+        given(getMemberUseCase.findAllNamesByIds(Set.of(1L, 3L))).willReturn(Map.of(1L, "확인", 3L, "미확인"));
+        given(loadNoticeReadPort.listReadChallengerIds(42L, Set.of(11L, 10L, 31L))).willReturn(Set.of(10L));
+
+        assertThat(sut.resolveSelectedUnread(42L, target, selected)).containsExactly(3L);
+        verify(getChallengerUseCase, never()).getAllLatestGisuPerMemberWithoutChallengerPoints();
+        verify(loadNoticeReadPort, never()).findNoticeReadByNoticeId(42L);
+        verifyNoInteractions(listChallengerRoleUseCase, getChapterUseCase);
+    }
 
     @Test
     void 전체_기수_학교_공지의_회원은_중복없이_선정한다() {
@@ -92,7 +113,7 @@ class NoticeAudienceResolverTest {
         MemberQueryService memberQuery = new MemberQueryService(members, schools, files,
             mock(GetChallengerRoleUseCase.class));
         NoticeAudienceResolver resolver = new NoticeAudienceResolver(getChallengerUseCase,
-            listChallengerRoleUseCase, memberQuery, getChapterUseCase);
+            listChallengerRoleUseCase, memberQuery, getChapterUseCase, loadNoticeReadPort);
 
         // when
         List<Long> result = resolver.resolve(new NoticeTargetInfo(null, null, null, List.of(), NoticeTab.CHALLENGER));
@@ -108,8 +129,10 @@ class NoticeAudienceResolverTest {
         given(getChallengerUseCase.listBasicByGisuId(10L)).willReturn(List.of(
             basicChallenger(1L, ChallengerPart.WEB_PRODUCT_ENGINEER),
             basicChallenger(2L, ChallengerPart.MOBILE_PRODUCT_ENGINEER),
-            basicChallenger(3L, ChallengerPart.WEB_PRODUCT_ENGINEER)));
-        given(getMemberUseCase.findAllNamesByIds(Set.of(1L, 2L, 3L))).willReturn(Map.of(1L, "웹", 2L, "모바일"));
+            basicChallenger(3L, ChallengerPart.WEB_PRODUCT_ENGINEER),
+            basicChallenger(4L, null)));
+        given(getMemberUseCase.findAllNamesByIds(Set.of(1L, 2L, 3L, 4L)))
+            .willReturn(Map.of(1L, "웹", 2L, "모바일", 4L, "수강 없는 회원"));
 
         // when
         List<Long> result = sut.resolve(new NoticeTargetInfo(10L, null, null,
@@ -118,7 +141,7 @@ class NoticeAudienceResolverTest {
         // then
         assertThat(result).containsExactly(1L);
         verify(getChallengerUseCase, never()).getAllByGisuId(10L);
-        verify(getMemberUseCase, never()).findAllByIds(Set.of(1L, 2L, 3L));
+        verify(getMemberUseCase, never()).findAllByIds(Set.of(1L, 2L, 3L, 4L));
         verifyNoInteractions(getChapterUseCase, listChallengerRoleUseCase);
     }
 

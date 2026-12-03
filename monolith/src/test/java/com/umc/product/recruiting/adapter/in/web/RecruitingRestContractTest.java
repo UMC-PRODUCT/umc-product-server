@@ -30,6 +30,7 @@ import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingIntervie
 import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingInterviewScheduleResponse;
 import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingInterviewSessionResponse;
 import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingSeasonConfigurationResponse;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailV2Response;
 
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.annotations.Operation;
@@ -117,7 +118,8 @@ class RecruitingRestContractTest {
                 "RECRUITING-ADMIN-082",
                 "RECRUITING-ADMIN-083",
                 "RECRUITING-ADMIN-091",
-                "RECRUITING-ADMIN-092"
+                "RECRUITING-ADMIN-092",
+                "RECRUITING-ADMIN-201"
             );
     }
 
@@ -141,6 +143,13 @@ class RecruitingRestContractTest {
         assertThat(classPath(RecruitingEvaluationController.class)).isEqualTo(
             "/api/v1/recruiting/rounds/{roundId}/applications/{applicationId}/evaluations/{stage}"
         );
+    }
+
+    @Test
+    @DisplayName("관리자 기수 상세 응답의 OpenAPI 스키마 이름에 V2가 표시된다")
+    void recruitingGisuDetailSchemaIncludesVersion() {
+        assertThat(ModelConverters.getInstance().read(RecruitingGisuDetailV2Response.class))
+            .containsKey("RecruitingGisuDetailV2Response");
     }
 
     @Test
