@@ -210,6 +210,10 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
 
+### V2 기수별 지부 배정
+
+대상 기수의 중앙 운영진과 지부장은 배정판을 조회하고 중앙 운영진은 배정을 일괄 저장할 수 있다. 배정판에는 학교 설정 화면에서 수정한 대상 기수의 학교 이름이 표시된다. 저장은 `revision`을 확인하고 대상 기수의 지부·학교 배정을 한 트랜잭션에서 적용한다.
+
 ### V2 후속 작업
 
 | 담당 | 범위 |

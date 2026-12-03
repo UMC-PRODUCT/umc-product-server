@@ -34,7 +34,7 @@ public class RecruitingChapterAssignmentsV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-221",
         summary = "기수별 지부와 학교 배정 조회",
-        description = "지부별 학교와 미배정 학교 및 편집 버전을 조회합니다."
+        description = "중앙 운영진과 지부장이 지부별 학교, 미배정 학교, 편집 버전을 조회합니다."
     )
     public ChapterAssignmentsInfo get(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                                       @PathVariable @Positive Long gisuId) {
@@ -45,7 +45,7 @@ public class RecruitingChapterAssignmentsV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-222",
         summary = "기수별 지부와 학교 배정 일괄 저장",
-        description = "편집 버전을 확인하고 지부 변경과 학교 이동을 한 번에 반영합니다."
+        description = "중앙 운영진이 편집 버전을 확인하고 지부 변경과 학교 이동을 한 번에 반영합니다."
     )
     public ChapterAssignmentsInfo replace(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                                           @PathVariable @Positive Long gisuId,

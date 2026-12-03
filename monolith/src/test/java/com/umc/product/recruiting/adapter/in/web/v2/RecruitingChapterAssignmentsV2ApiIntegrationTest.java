@@ -16,12 +16,17 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.application.port.in.command.ManageSchoolUseCase;
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand;
 import com.umc.product.organization.application.port.out.SchoolParticipationPort;
+import com.umc.product.organization.domain.Gisu;
 import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.ChallengerFixture;
+import com.umc.product.support.fixture.ChallengerRoleFixture;
+import com.umc.product.support.fixture.ChapterFixture;
 import com.umc.product.support.fixture.GisuFixture;
 import com.umc.product.support.fixture.MemberFixture;
 
@@ -47,6 +52,17 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
     @Autowired
     private SchoolParticipationPort participation;
 
+    @Autowired
+    private ChapterFixture chapters;
+
+    @Autowired
+    private ChallengerFixture challengers;
+
+    @Autowired
+    private ChallengerRoleFixture roles;
+
+    private Gisu gisu;
+
     private Long gisuId;
 
     private String path;
@@ -54,7 +70,8 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
     @BeforeEach
     void prepare() {
         maintenance.refresh();
-        gisuId = gisus.비활성_기수(1635L).getId();
+        gisu = gisus.비활성_기수(1635L);
+        gisuId = gisu.getId();
         path = "/api/v2/recruiting/admin/gisus/" + gisuId;
         Long adminId = members.일반("recruiting-settings-admin").getId();
         members.시스템_역할_부여(adminId, MemberSystemRoleType.SUPER_ADMIN);
@@ -93,6 +110,37 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
             .andExpect(jsonPath("$.result.chapters[0].schools[0].schoolId").value(schoolId));
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("지부장은 자기 기수 배정판만 열람하고 중앙 운영국원은 배정을 저장할 수 있다")
+    void chapterPresidentReadsAndCentralStaffWrites() throws Exception {
+        var chapter = chapters.지부(gisu, "읽기 권한 테스트 지부");
+        Long presidentId = members.일반("chapter-president").getId();
+        Long presidentChallenger = challengers.챌린저(presidentId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId)
+            .getId();
+        roles.지부장(presidentChallenger, chapter.getId(), gisuId);
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(presidentId);
+
+        String endpoint = path + "/chapter-assignments";
+        String revision = resultRevision(endpoint);
+        String body = """
+            {"revision":"%s","chapters":[{"chapterId":%d,"name":"이름 변경","schoolIds":[]}],
+             "deletedChapterIds":[]}
+            """.formatted(revision, chapter.getId());
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+        Long otherGisuId = gisus.비활성_기수(1636L).getId();
+        mockMvc.perform(get("/api/v2/recruiting/admin/gisus/" + otherGisuId + "/chapter-assignments")
+                .headers(headers()))
+            .andExpect(status().isForbidden());
+
+        Long centralId = members.일반("chapter-central-operator").getId();
+        Long centralChallenger = challengers.챌린저(centralId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId).getId();
+        roles.중앙운영사무국_일반_운영진(centralChallenger, gisuId);
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(centralId);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.chapters[0].chapterName").value("이름 변경"));
     }
 
     private String resultRevision(String endpoint) throws Exception {
