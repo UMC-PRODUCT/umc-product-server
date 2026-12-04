@@ -57,6 +57,7 @@ public enum OrganizationErrorCode implements BaseCode {
     NO_SUCH_CHAPTER_SCHOOL(HttpStatus.NOT_FOUND, "ORGANIZATION-0027", "학교와 지부 연결 정보를 찾을 수 없어요. 배정 정보를 확인해주세요."),
     GISU_ALREADY_EXISTS(HttpStatus.CONFLICT, "ORGANIZATION-0028", "이미 존재하는 기수예요. 기존 기수를 확인해주세요."),
     SCHOOL_PARTICIPATION_CONFLICT(HttpStatus.CONFLICT, "ORGANIZATION-0102", "이미 등록됐거나 배정된 학교의 기수 참여를 변경할 수 없어요."),
+    SCHOOL_SHARED_SETTINGS_CONFLICT(HttpStatus.CONFLICT, "ORGANIZATION-0105", "다른 기수와 공유 중인 학교 정보는 이 화면에서 수정할 수 없어요."),
     SCHOOL_ALREADY_ASSIGNED_TO_CHAPTER(HttpStatus.CONFLICT, "ORGANIZATION-0029",
         "해당 기수에서 이미 다른 지부에 배정된 학교가 있어요. 학교 배정 정보를 확인해주세요."),
     CHAPTER_NAME_DUPLICATED(HttpStatus.CONFLICT, "ORGANIZATION-0030", "해당 기수에 같은 이름의 지부가 이미 있어요. 다른 이름을 입력해주세요."),

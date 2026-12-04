@@ -187,6 +187,24 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.result.links").isEmpty());
     }
 
+    @Test
+    @DisplayName("기존 기수 삭제 API는 해당 기수의 학교 참여만 함께 정리한다")
+    void deletesOnlyParticipationForDeletedGisu() throws Exception {
+        Long schoolId = schoolFixture.학교("두 기수 참여 학교").getId();
+        Long otherGisuId = gisus.비활성_기수(1636L).getId();
+        participation.register(gisuId, schoolId);
+        participation.register(otherGisuId, schoolId);
+
+        mockMvc.perform(delete("/api/v1/gisu/" + gisuId).headers(headers()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get(path + "/schools").headers(headers())).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v2/recruiting/admin/gisus/" + otherGisuId + "/schools/" + schoolId)
+                .headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.schoolId").value(schoolId));
+    }
+
     private String saveUploadedLogo(Long memberId) {
         String id = "school-logo-" + memberId;
         String key = "public/school-logo/" + id + ".png";
