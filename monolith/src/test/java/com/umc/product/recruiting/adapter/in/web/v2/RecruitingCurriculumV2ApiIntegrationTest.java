@@ -166,6 +166,44 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.result.curriculums[0].weeks[0].workbooks[0].missions[0].title").value("링크 제출"));
     }
 
+    @Test
+    @DisplayName("두 기존 주차 번호를 교환하고 최종 번호가 중복된 요청은 거부한다")
+    void swapsWeekNumbersInOneSave() throws Exception {
+        String endpoint = path + "/curriculums/parts/WEB_PRODUCT_ENGINEER";
+        var empty = mockMvc.perform(get(endpoint).headers(headers())).andExpect(status().isOk()).andReturn();
+        String revision = mapper.readTree(empty.getResponse().getContentAsString()).path("result")
+            .path("revision").asText();
+        String draft = """
+            {"revision":"%s","curriculums":[{"title":"웹 과정","weeks":[
+              {"weekNo":1,"extra":false,"title":"첫 주차","startAt":"2099-01-01T00:00:00Z",
+               "endAt":"2099-01-08T00:00:00Z","workbooks":[]},
+              {"weekNo":2,"extra":false,"title":"둘째 주차","startAt":"2099-01-08T00:00:00Z",
+               "endAt":"2099-01-15T00:00:00Z","workbooks":[]}
+            ]}]}
+            """.formatted(revision);
+        var saved = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(draft)).andExpect(status().isOk()).andReturn();
+        var snapshot = mapper.readTree(saved.getResponse().getContentAsString()).path("result");
+        var weekList = (ArrayNode) snapshot.path("curriculums").get(0).path("weeks");
+        var first = (ObjectNode) weekList.get(0);
+        var second = (ObjectNode) weekList.get(1);
+        long firstId = first.path("weekId").asLong();
+        long secondId = second.path("weekId").asLong();
+        first.put("weekNo", 2);
+
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(snapshot.toString())).andExpect(status().isConflict());
+
+        second.put("weekNo", 1);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(snapshot.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].weekId").value(firstId))
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[0].weekNo").value(2))
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[1].weekId").value(secondId))
+            .andExpect(jsonPath("$.result.curriculums[0].weeks[1].weekNo").value(1));
+    }
+
     private HttpHeaders headers() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(TOKEN);

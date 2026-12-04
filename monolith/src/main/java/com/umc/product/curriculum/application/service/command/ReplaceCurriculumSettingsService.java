@@ -39,6 +39,7 @@ import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettin
 import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
+import com.umc.product.curriculum.application.port.out.SaveWeeklyCurriculumPort;
 import com.umc.product.curriculum.domain.OriginalWorkbook;
 import com.umc.product.curriculum.domain.WeeklyCurriculum;
 import com.umc.product.curriculum.domain.enums.MissionType;
@@ -59,6 +60,7 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
     private final ManageCurriculumUseCase curriculums;
     private final ManageWeeklyCurriculumUseCase weeks;
     private final LoadWeeklyCurriculumPort loadWeeks;
+    private final SaveWeeklyCurriculumPort saveWeeks;
     private final ManageOriginalWorkbookUseCase workbooks;
     private final LoadOriginalWorkbookPort loadWorkbooks;
     private final ManageOriginalWorkbookMissionUseCase missions;
@@ -93,6 +95,7 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
         if (!Objects.equals(draft.curriculumId(), existing == null ? null : existing.curriculumId())) {
             throw invalid();
         }
+        validateWeekSlots(draft.weeks());
         Long id;
         if (existing == null) {
             id = curriculums.create(CreateCurriculumCommand.builder().gisuId(gisuId).part(part)
@@ -110,6 +113,7 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
                 deleteWeek(week);
             }
         }
+        stageWeekNumberChanges(id, weekById, draft.weeks());
         List<Long> savedIds = new ArrayList<>();
         for (WeekCommand week : draft.weeks()) {
             savedIds.add(saveWeek(id, weekById.get(week.weekId()), week));
@@ -120,6 +124,43 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
                 saved.get(savedIds.get(order)).reorderInSettings(order);
             }
         }
+    }
+
+    private void validateWeekSlots(List<WeekCommand> drafts) {
+        var slots = new HashSet<WeekSlot>();
+        for (WeekCommand draft : drafts) {
+            if (!slots.add(new WeekSlot(draft.weekNo(), draft.extra()))) {
+                throw new CurriculumDomainException(CurriculumErrorCode.WEEKLY_CURRICULUM_ALREADY_EXISTS);
+            }
+        }
+    }
+
+    private void stageWeekNumberChanges(Long curriculumId, Map<Long, WeekInfo> existing, List<WeekCommand> drafts) {
+        var moves = drafts.stream().filter(draft -> {
+            var previous = existing.get(draft.weekId());
+            return previous != null && (!Objects.equals(previous.weekNo(), draft.weekNo())
+                || previous.extra() != draft.extra());
+        }).toList();
+        if (moves.isEmpty()) {
+            return;
+        }
+
+        // 기존 번호와 요청 번호를 피한 뒤 DB에 반영해 교환 중 유니크 제약에 걸리지 않게 합니다.
+        var reserved = new HashSet<Long>();
+        existing.values().forEach(week -> reserved.add(week.weekNo()));
+        drafts.forEach(week -> reserved.add(week.weekNo()));
+        var weeksById = byId(loadWeeks.findByCurriculumId(curriculumId, null), WeeklyCurriculum::getId);
+        long temporary = 0;
+        for (WeekCommand move : moves) {
+            while (!reserved.add(temporary)) {
+                temporary++;
+            }
+            weeksById.get(move.weekId()).updateWeekNo(temporary);
+        }
+        saveWeeks.flush();
+    }
+
+    private record WeekSlot(Long weekNo, boolean extra) {
     }
 
     private Long saveWeek(Long curriculumId, WeekInfo existing, WeekCommand draft) {

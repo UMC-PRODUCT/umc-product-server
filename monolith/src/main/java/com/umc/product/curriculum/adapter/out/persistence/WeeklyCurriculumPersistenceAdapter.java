@@ -77,6 +77,11 @@ public class WeeklyCurriculumPersistenceAdapter implements LoadWeeklyCurriculumP
     }
 
     @Override
+    public void flush() {
+        weeklyCurriculumJpaRepository.flush();
+    }
+
+    @Override
     public void delete(WeeklyCurriculum weeklyCurriculum) {
         weeklyCurriculumJpaRepository.delete(weeklyCurriculum);
     }
