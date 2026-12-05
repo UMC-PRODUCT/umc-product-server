@@ -4,5 +4,5 @@ import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuDe
 
 public interface GetRecruitingGisuDetailV2UseCase {
 
-    RecruitingGisuDetailV2Info getById(Long gisuId, Long requesterMemberId);
+    RecruitingGisuDetailV2Info getById(Long gisuId, Long requesterMemberId, Long challengerRoleId);
 }
