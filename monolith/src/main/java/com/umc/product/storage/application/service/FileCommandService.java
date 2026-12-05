@@ -278,6 +278,7 @@ public class FileCommandService implements ManageFileUseCase, StoreGeneratedFile
         if (!command.category().isAllowedSize(command.fileSize())) {
             throw new StorageException(StorageErrorCode.FILE_SIZE_EXCEEDED);
         }
+        validateSchoolLogoContentType(command.category(), extension, command.contentType());
     }
 
     private void validateGeneratedFile(StoreGeneratedFileCommand command) {
@@ -287,6 +288,23 @@ public class FileCommandService implements ManageFileUseCase, StoreGeneratedFile
         }
         if (!command.category().isAllowedSize(command.fileSize())) {
             throw new StorageException(StorageErrorCode.FILE_SIZE_EXCEEDED);
+        }
+        validateSchoolLogoContentType(command.category(), extension, command.contentType());
+    }
+
+    private void validateSchoolLogoContentType(FileCategory category, String extension, String contentType) {
+        if (category != FileCategory.SCHOOL_LOGO) {
+            return;
+        }
+        String expected = switch (extension) {
+            case "png" -> "image/png";
+            case "svg" -> "image/svg+xml";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            default -> throw new StorageException(StorageErrorCode.INVALID_FILE_EXTENSION);
+        };
+        if (!expected.equalsIgnoreCase(contentType)) {
+            throw new StorageException(StorageErrorCode.INVALID_CONTENT_TYPE);
         }
     }
 

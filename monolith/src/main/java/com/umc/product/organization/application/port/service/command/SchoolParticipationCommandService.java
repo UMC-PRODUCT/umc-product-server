@@ -1,5 +1,7 @@
 package com.umc.product.organization.application.port.service.command;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -8,7 +10,9 @@ import com.umc.product.organization.application.port.in.command.ManageSchoolUseC
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand;
 import com.umc.product.organization.application.port.in.command.dto.UpdateSchoolCommand;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
+import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo.SchoolLinkItem;
 import com.umc.product.organization.application.port.out.SchoolParticipationPort;
+import com.umc.product.organization.application.port.out.SchoolParticipationPort.SchoolSettings;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadSchoolPort;
 import com.umc.product.organization.exception.OrganizationDomainException;
@@ -49,16 +53,19 @@ public class SchoolParticipationCommandService implements ManageSchoolParticipat
     }
 
     @Override
+    public void lockForSettings(Long gisuId) {
+        gisus.getByIdForUpdate(gisuId);
+    }
+
+    @Override
     public void update(Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo) {
         gisus.getByIdForUpdate(gisuId);
         requireParticipation(gisuId, schoolId);
-        if (participants.participatesInAnotherGisu(gisuId, schoolId)) {
-            throw new OrganizationDomainException(OrganizationErrorCode.SCHOOL_SHARED_SETTINGS_CONFLICT);
-        }
-        manageSchool.updateSchool(schoolId, command);
-        if (removeLogo) {
-            schools.findById(schoolId).removeLogo();
-        }
+        List<SchoolLinkItem> links = command.links() == null ? null : command.links().stream()
+            .map(link -> new SchoolLinkItem(link.title(), link.type(), link.url())).toList();
+        participants.updateSettings(gisuId, schoolId, new SchoolSettings(command.schoolName(),
+            command.shortName(), command.remark(), command.logoImageId(), removeLogo || command.logoImageId() != null,
+            links, null));
     }
 
     @Override

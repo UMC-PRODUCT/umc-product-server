@@ -204,11 +204,26 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RECRUITING-ADMIN-201` (`GET /api/v2/recruiting/admin/gisus/{gisuId}`)은 기수 ID·번호, 활동 시작·종료 시각, 활성 여부를 조회한다. 기수 정보는 Organization의 `GetGisuUseCase`에서 가져온다.
 
-- 대상 기수의 중앙 총괄·부총괄·운영국원·교육국원과 `SUPER_ADMIN`이 조회할 수 있다.
-- `canEdit`과 `canDelete`는 대상 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`에게 `true`다. 두 값은 역할 권한을 나타낸다.
+- `SUPER_ADMIN`과 어느 기수에서든 총괄·부총괄인 회원은 전체 기수 목록과 상세를 조회할 수 있다. 그 외 운영진은 자신의 직책이 있는 기수를 조회한다.
+- 기수 상세·수정·삭제에서 일반 운영진은 선택한 직책의 `challengerRoleId` 쿼리 값을 보낸다. 총괄단은 저장된 본인 직책으로 다른 기수의 상세도 조회할 수 있다. 최고 관리자 모드는 직책 ID를 생략한다.
+- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. 연결 데이터가 있으면 삭제가 거부된다.
 - 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
+
+### V2 관리자 기수 생성
+
+`RECRUITING-ADMIN-203` (`POST /api/v2/recruiting/admin/gisus`)은 기존 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`이 호출할 수 있다. 신규 기수에는 역할이 아직 없으므로 회원이 기존 기수에 가진 중앙 총괄·부총괄 역할로 생성 권한을 판단한다. 비활성 기수를 생성한 총괄·부총괄은 기존 총괄단 역할이 유효한 동안 그 기수의 리크루팅 설정을 초기화할 수 있다. 기수를 처음 활성화하면 초기화 권한이 종료된다.
+
+### V2 기수별 학교 설정
+
+대상 기수 운영진은 참여 학교 목록과 상세를 읽을 수 있다. 중앙 운영진(총괄·부총괄·운영국원·교육국원)과 `SUPER_ADMIN`은 학교 등록·편집·참여 해제가 가능하다. 지부장은 대상 기수에서 담당 지부에 배정된 본인 학교만 편집하고, 학교 운영진은 해당 직책으로 담당하는 학교를 편집한다. 목록·상세의 `canEdit`, 학교 정보 수정과 기존 로고 준비·완료는 같은 편집 권한을 적용한다.
+
+일반 운영진은 학교 API의 `challengerRoleId` 쿼리에 선택한 직책 ID를 전달한다. 슈퍼 관리자 모드는 이 값을 생략한다.
+
+목록은 학교명·약칭 검색, `chapterId` 필터와 이름·지부·인원 정렬을 지원한다. `memberCount`는 대상 기수에서 활동 중이거나 수료한 학교 회원 수다. 학교 정보 수정은 대상 기수 참여에 적용된다. 기수가 삭제되면 그 기수의 학교 참여와 설정을 함께 정리한다. 신규 학교 등록에는 확인된 로고가 필요하며, 기존 학교 연결에는 `schoolId`만 전달한다.
+
+기존 학교의 로고 업로드 준비와 확인에는 `schoolId` 쿼리 값을 함께 전달한다. 신규 학교용 로고를 업로드할 때는 생략한다. 로고 준비 요청은 PNG·SVG와 최대 5 MiB를 지원한다. SVG는 응답의 업로드 헤더에 포함된 `Content-Disposition` 값을 그대로 전달한다. 학교 수정 요청의 `logoFileId`로 교체하고 `removeLogo: true`로 제거한다.
 
 ### V2 후속 작업
 

@@ -11,30 +11,35 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 public final class RecruitingSchoolV2Request {
 
     private RecruitingSchoolV2Request() {
     }
 
-    public record Register(@Positive Long schoolId, String schoolName, String shortName, String remark,
+    public record Register(@Positive Long schoolId, @Size(max = 255) String schoolName,
+                           @Size(max = 255) String shortName, String remark,
                            String logoFileId, List<@NotNull @Valid Link> links) {
 
         @AssertTrue public boolean isRegistrationValid() {
             if (schoolId == null) {
-                return schoolName != null && !schoolName.isBlank();
+                return schoolName != null && !schoolName.isBlank() && logoFileId != null && !logoFileId.isBlank();
             }
             return schoolName == null && shortName == null && remark == null && logoFileId == null && links == null;
         }
 
         public CreateSchoolCommand toCommand() {
             return CreateSchoolCommand.builder().schoolName(schoolName == null ? null : schoolName.strip())
-                .shortName(shortName).remark(remark).logoImageId(logoFileId).links(commands(links)).build();
+                .shortName(shortName).remark(remark).logoImageId(logoFileId)
+                .links(links == null ? List.of() : commands(links)).build();
         }
     }
 
-    public record Update(String schoolName, String shortName, String remark, String logoFileId,
+    public record Update(@Pattern(regexp = "(?s).*\\S.*") @Size(max = 255) String schoolName,
+                         @Size(max = 255) String shortName, String remark, String logoFileId,
                          boolean removeLogo, List<@NotNull @Valid Link> links) {
 
         @AssertTrue public boolean isLogoChangeValid() {
@@ -42,7 +47,8 @@ public final class RecruitingSchoolV2Request {
         }
 
         public UpdateSchoolCommand toCommand() {
-            return new UpdateSchoolCommand(schoolName, shortName, null, remark, logoFileId, commands(links));
+            return new UpdateSchoolCommand(schoolName == null ? null : schoolName.strip(), shortName, null, remark,
+                logoFileId, commands(links));
         }
     }
 

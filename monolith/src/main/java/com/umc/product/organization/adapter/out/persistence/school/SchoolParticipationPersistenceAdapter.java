@@ -1,10 +1,17 @@
 package com.umc.product.organization.adapter.out.persistence.school;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo.SchoolLinkItem;
 import com.umc.product.organization.application.port.out.SchoolParticipationPort;
 
 import lombok.RequiredArgsConstructor;
@@ -13,7 +20,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SchoolParticipationPersistenceAdapter implements SchoolParticipationPort {
 
+    private static final TypeReference<List<SchoolLinkItem>> LINKS_TYPE = new TypeReference<>() { };
+
     private final JdbcClient jdbc;
+    private final ObjectMapper mapper;
 
     @Override
     public Set<Long> listSchoolIds(Long gisuId) {
@@ -22,11 +32,52 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
     }
 
     @Override
-    public boolean participatesInAnotherGisu(Long gisuId, Long schoolId) {
+    public Map<Long, SchoolSettings> listSettings(Long gisuId, Set<Long> schoolIds) {
         return jdbc.sql("""
-            SELECT EXISTS (SELECT 1 FROM gisu_school_participation
-                WHERE school_id = :schoolId AND gisu_id <> :gisuId)
-            """).param("gisuId", gisuId).param("schoolId", schoolId).query(Boolean.class).single();
+            SELECT school_id, school_name, short_name, remark, logo_image_id, logo_overridden, links,
+                settings_updated_at
+            FROM gisu_school_participation
+            WHERE gisu_id = :gisuId AND school_id IN (:schoolIds) AND settings_updated_at IS NOT NULL
+            """).param("gisuId", gisuId).param("schoolIds", schoolIds)
+            .query((rs, row) -> Map.entry(rs.getLong("school_id"),
+                new SchoolSettings(rs.getString("school_name"), rs.getString("short_name"), rs.getString("remark"),
+                    rs.getString("logo_image_id"), rs.getBoolean("logo_overridden"), readLinks(rs.getString("links")),
+                    rs.getTimestamp("settings_updated_at").toInstant())))
+            .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    @Override
+    public void updateSettings(Long gisuId, Long schoolId, SchoolSettings settings) {
+        jdbc.sql("""
+            UPDATE gisu_school_participation
+            SET school_name = COALESCE(:schoolName, school_name),
+                short_name = COALESCE(:shortName, short_name),
+                remark = COALESCE(:remark, remark),
+                logo_image_id = CASE WHEN :logoOverridden THEN :logoImageId ELSE logo_image_id END,
+                logo_overridden = logo_overridden OR :logoOverridden,
+                links = COALESCE(CAST(:links AS JSONB), links),
+                settings_updated_at = CURRENT_TIMESTAMP
+            WHERE gisu_id = :gisuId AND school_id = :schoolId
+            """).param("gisuId", gisuId).param("schoolId", schoolId)
+            .param("schoolName", settings.schoolName()).param("shortName", settings.shortName())
+            .param("remark", settings.remark()).param("logoImageId", settings.logoImageId())
+            .param("logoOverridden", settings.logoOverridden()).param("links", writeLinks(settings.links())).update();
+    }
+
+    private String writeLinks(List<SchoolLinkItem> links) {
+        try {
+            return links == null ? null : mapper.writeValueAsString(links);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("기수별 학교 링크를 저장할 수 없습니다.", e);
+        }
+    }
+
+    private List<SchoolLinkItem> readLinks(String json) {
+        try {
+            return json == null ? null : mapper.readValue(json, LINKS_TYPE);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("기수별 학교 링크를 읽을 수 없습니다.", e);
+        }
     }
 
     @Override
