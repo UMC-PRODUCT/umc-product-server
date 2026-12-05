@@ -18,6 +18,8 @@ public interface LoadWeeklyCurriculumPort {
      */
     List<WeeklyCurriculum> findByCurriculumId(Long curriculumId, Long weekNo);
 
+    List<WeeklyCurriculum> listByCurriculumIds(List<Long> curriculumIds);
+
     boolean existsByCurriculumId(Long curriculumId);
 
     boolean existsOriginalWorkbookByWeeklyCurriculumId(Long weeklyCurriculumId);

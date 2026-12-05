@@ -1,8 +1,12 @@
 package com.umc.product.test.application.service.rehearsal;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -10,6 +14,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -22,33 +27,48 @@ import com.umc.product.project.application.port.in.command.CreateDraftProjectUse
 import com.umc.product.project.application.port.in.command.PublishProjectUseCase;
 import com.umc.product.project.application.port.in.command.SubmitProjectUseCase;
 import com.umc.product.project.application.port.in.command.UpdatePartQuotasUseCase;
+import com.umc.product.project.application.port.in.command.UpdateProjectMatchingRoundUseCase;
 import com.umc.product.project.application.port.in.command.UpdateProjectUseCase;
 import com.umc.product.project.application.port.in.command.UpsertProjectApplicationFormUseCase;
 import com.umc.product.project.application.port.in.command.dto.CreateDraftProjectCommand;
+import com.umc.product.project.application.port.in.command.dto.CreateProjectMatchingRoundCommand;
 import com.umc.product.project.application.port.in.command.dto.PublishProjectCommand;
 import com.umc.product.project.application.port.in.command.dto.SubmitProjectCommand;
 import com.umc.product.project.application.port.in.command.dto.UpdatePartQuotasCommand;
 import com.umc.product.project.application.port.in.command.dto.UpdateProjectCommand;
 import com.umc.product.project.application.port.in.command.dto.UpsertApplicationFormCommand;
+import com.umc.product.project.domain.enums.MatchingPhase;
+import com.umc.product.project.domain.enums.MatchingType;
+import com.umc.product.project.domain.enums.ProjectStatus;
 import com.umc.product.test.application.port.in.command.SeedStartingLineUseCase;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.ChapterLine;
+import com.umc.product.test.application.port.in.command.dto.StartingLineResult.DesignerLine;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.ProjectOutcome;
 import com.umc.product.test.application.port.in.command.dto.StartingLineResult.Role;
+import com.umc.product.test.application.port.in.command.dto.StartingLineResult.RoundLine;
+import com.umc.product.test.application.port.in.command.dto.StartingLineResult.StepFailure;
+import com.umc.product.test.application.port.out.FinishedDesignMatchingWritePort;
+import com.umc.product.test.application.port.out.ListMatchingRoundsPort;
 import com.umc.product.test.application.port.out.SeedProjectReadPort;
 import com.umc.product.test.application.service.DummyApplicationFormFactory;
 import com.umc.product.test.application.service.SeedFailureCode;
 import com.umc.product.test.domain.exception.SeedErrorCode;
 import com.umc.product.test.domain.exception.SeedRehearsalException;
+import com.umc.product.test.domain.rehearsal.RoundBoard;
+import com.umc.product.test.domain.rehearsal.RoundTimes;
 import com.umc.product.test.domain.roster.RehearsalCast;
 import com.umc.product.test.domain.roster.RosterKey;
+import com.umc.product.test.domain.startingline.ChapterStep;
+import com.umc.product.test.domain.startingline.ChapterStep.ChapterState;
+import com.umc.product.test.domain.startingline.DesignerPlacement;
+import com.umc.product.test.domain.startingline.MatchingSchedule;
 import com.umc.product.test.domain.startingline.OwnedProject;
 import com.umc.product.test.domain.startingline.ProjectQuota;
 import com.umc.product.test.domain.startingline.QuotaApportionment;
 import com.umc.product.test.domain.startingline.StartingLinePlan;
 import com.umc.product.test.domain.startingline.StartingLineStep;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -56,22 +76,60 @@ import lombok.extern.slf4j.Slf4j;
 @Profile("!prod")
 @ConditionalOnProperty(prefix = "app.seed", name = "enabled", havingValue = "true")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@RequiredArgsConstructor
 public class StartingLineSeedService implements SeedStartingLineUseCase {
 
-    private static final int MAX_STEPS = StartingLineStep.values().length;
+    private static final int MAX_PROJECT_STEPS = StartingLineStep.values().length;
     private static final String PLAN_LINK = "https://example.com/umc-rehearsal/plan/%s-%02d";
 
     private final RehearsalContextLoader contextLoader;
     private final GetMemberUseCase getMemberUseCase;
     private final SeedProjectReadPort seedProjectReadPort;
+    private final ListMatchingRoundsPort listMatchingRoundsPort;
+    private final FinishedDesignMatchingWritePort finishedDesignWritePort;
     private final CreateDraftProjectUseCase createDraftProjectUseCase;
     private final UpdateProjectUseCase updateProjectUseCase;
     private final UpsertProjectApplicationFormUseCase upsertProjectApplicationFormUseCase;
     private final SubmitProjectUseCase submitProjectUseCase;
     private final UpdatePartQuotasUseCase updatePartQuotasUseCase;
     private final PublishProjectUseCase publishProjectUseCase;
+    private final UpdateProjectMatchingRoundUseCase updateProjectMatchingRoundUseCase;
     private final DummyApplicationFormFactory dummyApplicationFormFactory;
+    private final Clock clock;
+    private final Duration deadlineBuffer;
+
+    public StartingLineSeedService(
+        RehearsalContextLoader contextLoader,
+        GetMemberUseCase getMemberUseCase,
+        SeedProjectReadPort seedProjectReadPort,
+        ListMatchingRoundsPort listMatchingRoundsPort,
+        FinishedDesignMatchingWritePort finishedDesignWritePort,
+        CreateDraftProjectUseCase createDraftProjectUseCase,
+        UpdateProjectUseCase updateProjectUseCase,
+        UpsertProjectApplicationFormUseCase upsertProjectApplicationFormUseCase,
+        SubmitProjectUseCase submitProjectUseCase,
+        UpdatePartQuotasUseCase updatePartQuotasUseCase,
+        PublishProjectUseCase publishProjectUseCase,
+        UpdateProjectMatchingRoundUseCase updateProjectMatchingRoundUseCase,
+        DummyApplicationFormFactory dummyApplicationFormFactory,
+        Clock clock,
+        @Value("${app.project.matching-round.deadline-buffer-minutes:1}") long deadlineBufferMinutes
+    ) {
+        this.contextLoader = contextLoader;
+        this.getMemberUseCase = getMemberUseCase;
+        this.seedProjectReadPort = seedProjectReadPort;
+        this.listMatchingRoundsPort = listMatchingRoundsPort;
+        this.finishedDesignWritePort = finishedDesignWritePort;
+        this.createDraftProjectUseCase = createDraftProjectUseCase;
+        this.updateProjectUseCase = updateProjectUseCase;
+        this.upsertProjectApplicationFormUseCase = upsertProjectApplicationFormUseCase;
+        this.submitProjectUseCase = submitProjectUseCase;
+        this.updatePartQuotasUseCase = updatePartQuotasUseCase;
+        this.publishProjectUseCase = publishProjectUseCase;
+        this.updateProjectMatchingRoundUseCase = updateProjectMatchingRoundUseCase;
+        this.dummyApplicationFormFactory = dummyApplicationFormFactory;
+        this.clock = clock;
+        this.deadlineBuffer = Duration.ofMinutes(deadlineBufferMinutes);
+    }
 
     @Override
     public StartingLineResult seed() {
@@ -86,16 +144,11 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         List<ChapterLine> chapters = new ArrayList<>();
         List<ProjectOutcome> projects = new ArrayList<>();
         for (StartingLinePlan plan : plans) {
-            Map<ChallengerPart, Integer> headcount = cast.matchingHeadcount(plan.chapter());
-            Map<RosterKey, ProjectQuota> quotas = QuotaApportionment.apportion(
-                headcount, plan.seededOwners(), plan.qaOwners().size() + plan.withoutProject().size());
-            chapters.add(chapterLine(plan, headcount, quotas));
-            for (RosterKey owner : plan.qaOwners()) {
-                projects.add(drive(run, new OwnerJob(plan.chapter(), owner, null)));
-            }
-            for (RosterKey owner : plan.seededOwners()) {
-                projects.add(drive(run, new OwnerJob(plan.chapter(), owner, quotas.get(owner))));
-            }
+            ChapterRun chapter = new ChapterRun(plan, context.chapterIds().get(plan.chapter()),
+                QuotaApportionment.apportion(cast.matchingHeadcount(plan.chapter()), plan.owners()));
+            plan.owners().forEach(owner -> chapter.outcomes().put(owner, drive(run, chapter.job(owner))));
+            chapters.add(advance(run, chapter));
+            projects.addAll(chapter.outcomes().values());
         }
         return new StartingLineResult(chapters, projects);
     }
@@ -104,8 +157,8 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         Set<String> emails = new HashSet<>();
         emails.add(context.superadminEmail());
         plans.forEach(plan -> {
-            plan.qaOwners().forEach(owner -> emails.add(owner.email()));
-            plan.seededOwners().forEach(owner -> emails.add(owner.email()));
+            plan.owners().forEach(owner -> emails.add(owner.email()));
+            plan.designers().forEach(designer -> emails.add(designer.email()));
         });
         Map<String, Long> memberIds = getMemberUseCase.findIdsByEmails(emails);
         if (memberIds.size() != emails.size()) {
@@ -115,23 +168,125 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         return memberIds;
     }
 
-    private ChapterLine chapterLine(StartingLinePlan plan, Map<ChallengerPart, Integer> headcount,
-                                    Map<RosterKey, ProjectQuota> quotas) {
+    private ChapterLine advance(Run run, ChapterRun chapter) {
+        ChapterFacts facts = readFacts(run, chapter);
+        Optional<ChapterStep> next = ChapterStep.next(facts.state());
+        List<ProjectOutcome> unpublished = chapter.outcomes().values().stream()
+            .filter(outcome -> outcome.status() != ProjectStatus.IN_PROGRESS).toList();
+        if (next.isPresent() && !unpublished.isEmpty()) {
+            return chapterLine(run, chapter, facts, List.of(), blockedByProjects(next.get(), unpublished));
+        }
+        List<ChapterStep> applied = new ArrayList<>();
+        StepFailure<ChapterStep> failure = null;
+        while (next.isPresent() && failure == null) {
+            ChapterStep step = next.get();
+            failure = applied.contains(step)
+                ? new StepFailure<>(step, null, step + "을 실행했지만 지부가 다음 단계로 넘어가지 않았습니다.")
+                : execute(step, run, chapter, facts);
+            if (failure == null) {
+                applied.add(step);
+                facts = readFacts(run, chapter);
+                next = ChapterStep.next(facts.state());
+            }
+        }
+        return chapterLine(run, chapter, facts, applied, failure);
+    }
+
+    private static StepFailure<ChapterStep> blockedByProjects(ChapterStep step, List<ProjectOutcome> unpublished) {
+        ProjectOutcome first = unpublished.getFirst();
+        StepFailure<StartingLineStep> cause = first.failure();
+        return new StepFailure<>(step, cause == null ? null : cause.errorCode(),
+            "프로젝트 %d개를 공개하지 못해 매칭 차수를 만들지 않았습니다. 첫 실패: %s %s"
+                .formatted(unpublished.size(), first.owner(), cause == null ? first.status() : cause.message()));
+    }
+
+    private StepFailure<ChapterStep> execute(ChapterStep step, Run run, ChapterRun chapter, ChapterFacts facts) {
+        try {
+            switch (step) {
+                case INSERT_DESIGN_ROUNDS -> finishedDesignWritePort.insertFinishedDesignRounds(chapter.chapterId(),
+                    MatchingSchedule.finishedDesign(clock.instant(), deadlineBuffer));
+                case PLACE_DESIGNERS -> finishedDesignWritePort.placeMissingDesigners(run.context().gisuId(),
+                    MatchingSchedule.designerSelection(facts.round(MatchingType.PLAN_DESIGN, MatchingPhase.FIRST)),
+                    facts.missingDesigners());
+                case REGISTER_DEVELOPER_ROUNDS -> registerDeveloperRounds(run, chapter);
+            }
+            return null;
+        } catch (RuntimeException e) {
+            log.warn("출발선 지부 단계 실패: chapter={}, step={}", chapter.plan().chapter(), step, e);
+            return new StepFailure<>(step, SeedFailureCode.of(e), e.getMessage());
+        }
+    }
+
+    private void registerDeveloperRounds(Run run, ChapterRun chapter) {
+        updateProjectMatchingRoundUseCase.saveAll(MatchingSchedule.upcomingDeveloper(clock.instant()).stream()
+            .map(round -> CreateProjectMatchingRoundCommand.builder()
+                .requesterMemberId(run.superadminId()).chapterId(chapter.chapterId())
+                .name(round.name()).type(round.type()).phase(round.phase())
+                .startsAt(round.startsAt()).endsAt(round.endsAt()).decisionDeadline(round.decisionDeadline())
+                .resultPublishAt(round.resultPublishAt())
+                .build())
+            .toList());
+    }
+
+    private ChapterFacts readFacts(Run run, ChapterRun chapter) {
+        StartingLinePlan plan = chapter.plan();
+        List<RoundBoard.Row> rounds = listMatchingRoundsPort.listByGisuId(run.context().gisuId()).stream()
+            .filter(round -> round.chapterId().equals(chapter.chapterId()))
+            .sorted(Comparator.comparing((RoundBoard.Row round) -> round.times().phase()))
+            .toList();
+        Map<RosterKey, Long> projectIds = new LinkedHashMap<>();
+        chapter.outcomes().forEach((owner, outcome) -> {
+            if (outcome.projectId() != null) {
+                projectIds.put(owner, outcome.projectId());
+            }
+        });
+        Set<Long> withDesigner = seedProjectReadPort.listProjectsWithDesigner(projectIds.values());
+        Set<Long> withTeam = seedProjectReadPort.listMembersWithTeam(run.context().gisuId(),
+            plan.designers().stream().map(run::memberId).toList());
+        List<DesignerPlacement> planned = plan.designerSeats().stream()
+            .filter(seat -> projectIds.containsKey(seat.owner()))
+            .map(seat -> new DesignerPlacement(projectIds.get(seat.owner()), run.memberId(seat.designer())))
+            .toList();
+        List<DesignerPlacement> missing = DesignerPlacement.missing(planned, withDesigner, withTeam);
+        ChapterState state = new ChapterState(has(rounds, MatchingType.PLAN_DESIGN), missing.size(),
+            has(rounds, MatchingType.PLAN_DEVELOPER));
+        return new ChapterFacts(state, rounds, missing, projectIds, withDesigner, withTeam);
+    }
+
+    private static DesignerLine designerLine(Run run, StartingLinePlan plan, ChapterFacts facts) {
+        return new DesignerLine(
+            (int) plan.designers().stream().filter(designer -> facts.withTeam().contains(run.memberId(designer)))
+                .count(),
+            plan.designers().stream().filter(designer -> !facts.withTeam().contains(run.memberId(designer)))
+                .map(RosterKey::email).toList(),
+            plan.owners().stream()
+                .filter(owner -> !facts.projectIds().containsKey(owner)
+                    || !facts.withDesigner().contains(facts.projectIds().get(owner)))
+                .map(RosterKey::email).toList());
+    }
+
+    private static boolean has(List<RoundBoard.Row> rounds, MatchingType type) {
+        return rounds.stream().anyMatch(round -> round.type() == type);
+    }
+
+    private ChapterLine chapterLine(Run run, ChapterRun chapter, ChapterFacts facts, List<ChapterStep> applied,
+                                    StepFailure<ChapterStep> failure) {
+        StartingLinePlan plan = chapter.plan();
         Map<ChallengerPart, Integer> totals = new EnumMap<>(ChallengerPart.class);
         RehearsalCast.MATCHING_PARTS.forEach(part -> totals.put(part, 0));
-        quotas.values().forEach(quota -> quota.entries()
+        chapter.quotas().values().forEach(quota -> quota.entries()
             .forEach((part, value) -> totals.merge(part, value, Integer::sum)));
-        Map<ChallengerPart, Integer> reserved = new EnumMap<>(ChallengerPart.class);
-        totals.forEach((part, total) -> reserved.put(part, headcount.getOrDefault(part, 0) - total));
         return new ChapterLine(plan.chapter(), plan.withoutProject().stream().map(RosterKey::email).toList(),
-            plan.qaOwners().size(), plan.seededOwners().size(), totals, reserved);
+            plan.qaOwners().size(), plan.seededOwners().size(), totals, designerLine(run, plan, facts),
+            facts.roundLines(MatchingType.PLAN_DESIGN), facts.roundLines(MatchingType.PLAN_DEVELOPER), applied,
+            failure);
     }
 
     private ProjectOutcome drive(Run run, OwnerJob job) {
         String email = job.owner().email();
         OwnedProject current = run.owned().get(run.ownerId(job));
         List<StartingLineStep> applied = new ArrayList<>();
-        for (int attempt = 0; attempt < MAX_STEPS; attempt++) {
+        for (int attempt = 0; attempt < MAX_PROJECT_STEPS; attempt++) {
             Optional<StartingLineStep> next = StartingLineStep.next(current, job.quota());
             if (next.isEmpty()) {
                 break;
@@ -144,11 +299,11 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
                 log.warn("출발선 단계 실패: owner={}, step={}", email, step, e);
                 return new ProjectOutcome(job.chapter(), email, job.role(),
                     current == null ? null : current.projectId(), current == null ? null : current.status(), applied,
-                    step, SeedFailureCode.of(e), e.getMessage());
+                    new StepFailure<>(step, SeedFailureCode.of(e), e.getMessage()));
             }
         }
         return new ProjectOutcome(job.chapter(), email, job.role(), current.projectId(), current.status(), applied,
-            null, null, null);
+            null);
     }
 
     private OwnedProject execute(StartingLineStep step, OwnedProject current, Run run, OwnerJob job) {
@@ -199,16 +354,42 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
     private record Run(RehearsalContext context, Map<String, Long> memberIds, Long superadminId,
                        Map<Long, OwnedProject> owned) {
         Long ownerId(OwnerJob job) {
-            return memberIds.get(job.owner().email());
+            return memberId(job.owner());
+        }
+
+        Long memberId(RosterKey key) {
+            return memberIds.get(key.email());
         }
     }
 
-    /**
-     * @param quota null이면 QA 프로젝트(제출까지만), 아니면 이 TO를 넣고 공개하는 시딩 프로젝트다
-     */
-    private record OwnerJob(String chapter, RosterKey owner, ProjectQuota quota) {
-        Role role() {
-            return quota == null ? Role.QA : Role.SEEDED;
+    private record ChapterRun(StartingLinePlan plan, Long chapterId, Map<RosterKey, ProjectQuota> quotas,
+                              Map<RosterKey, ProjectOutcome> outcomes) {
+        ChapterRun(StartingLinePlan plan, Long chapterId, Map<RosterKey, ProjectQuota> quotas) {
+            this(plan, chapterId, quotas, new LinkedHashMap<>());
+        }
+
+        OwnerJob job(RosterKey owner) {
+            Role role = plan.qaOwners().contains(owner) ? Role.QA : Role.SEEDED;
+            return new OwnerJob(plan.chapter(), owner, quotas.get(owner), role);
+        }
+    }
+
+    private record OwnerJob(String chapter, RosterKey owner, ProjectQuota quota, Role role) {
+    }
+
+    private record ChapterFacts(ChapterState state, List<RoundBoard.Row> rounds,
+                                List<DesignerPlacement> missingDesigners, Map<RosterKey, Long> projectIds,
+                                Set<Long> withDesigner, Set<Long> withTeam) {
+        RoundTimes round(MatchingType type, MatchingPhase phase) {
+            return rounds.stream().filter(round -> round.type() == type && round.times().phase() == phase)
+                .map(RoundBoard.Row::times).findFirst()
+                .orElseThrow(() -> new IllegalStateException(type + " " + phase + " 차수가 없습니다."));
+        }
+
+        List<RoundLine> roundLines(MatchingType type) {
+            return rounds.stream().filter(round -> round.type() == type)
+                .map(round -> RoundLine.from(round.times()))
+                .toList();
         }
     }
 }

@@ -52,6 +52,11 @@ public class Chapter extends BaseEntity {
             .build();
     }
 
+    public void rename(String name) {
+        validate(gisu, name);
+        this.name = name;
+    }
+
     private static void validate(Gisu gisu, String name) {
         if (gisu == null) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_REQUIRED);
