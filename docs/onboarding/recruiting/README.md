@@ -204,11 +204,16 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RECRUITING-ADMIN-201` (`GET /api/v2/recruiting/admin/gisus/{gisuId}`)은 기수 ID·번호, 활동 시작·종료 시각, 활성 여부를 조회한다. 기수 정보는 Organization의 `GetGisuUseCase`에서 가져온다.
 
-- 대상 기수의 중앙 총괄·부총괄·운영국원·교육국원과 `SUPER_ADMIN`이 조회할 수 있다.
-- `canEdit`과 `canDelete`는 대상 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`에게 `true`다. 두 값은 역할 권한을 나타낸다.
+- `SUPER_ADMIN`과 어느 기수에서든 총괄·부총괄인 회원은 전체 기수 목록과 상세를 조회할 수 있다. 그 외 운영진은 자신의 직책이 있는 기수를 조회한다.
+- 기수 상세·수정·삭제에서 일반 운영진은 선택한 직책의 `challengerRoleId` 쿼리 값을 보낸다. 총괄단은 저장된 본인 직책으로 다른 기수의 상세도 조회할 수 있다. 최고 관리자 모드는 직책 ID를 생략한다.
+- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. 연결 데이터가 있으면 삭제가 거부된다.
 - 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
+
+### V2 관리자 기수 생성
+
+`RECRUITING-ADMIN-203` (`POST /api/v2/recruiting/admin/gisus`)은 기존 기수의 중앙 총괄·부총괄과 `SUPER_ADMIN`이 호출할 수 있다. 신규 기수에는 역할이 아직 없으므로 회원이 기존 기수에 가진 중앙 총괄·부총괄 역할로 생성 권한을 판단한다. 비활성 기수를 생성한 총괄·부총괄은 기존 총괄단 역할이 유효한 동안 그 기수의 리크루팅 설정을 초기화할 수 있다. 기수를 처음 활성화하면 초기화 권한이 종료된다.
 
 ### V2 기수별 학교 설정
 
