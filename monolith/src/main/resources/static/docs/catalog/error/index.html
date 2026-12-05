@@ -168,7 +168,7 @@
   "schemaVersion": 1,
   "service": "umc-product-server",
   "generatedAt": null,
-  "totalCount": 722,
+  "totalCount": 724,
   "items": [
     {
       "sequence": 1,
@@ -11387,7 +11387,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 119
+        "line": 124
       }
     },
     {
@@ -11409,7 +11409,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 120
+        "line": 125
       }
     },
     {
@@ -11431,7 +11431,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 121
+        "line": 126
       }
     },
     {
@@ -11453,7 +11453,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 122
+        "line": 127
       }
     },
     {
@@ -11475,7 +11475,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 123
+        "line": 128
       }
     },
     {
@@ -11497,7 +11497,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 124
+        "line": 129
       }
     },
     {
@@ -11519,7 +11519,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 125
+        "line": 130
       }
     },
     {
@@ -11541,7 +11541,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 126
+        "line": 131
       }
     },
     {
@@ -11563,7 +11563,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 127
+        "line": 132
       }
     },
     {
@@ -11585,7 +11585,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 129
+        "line": 134
       }
     },
     {
@@ -11607,7 +11607,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 131
+        "line": 136
       }
     },
     {
@@ -11629,7 +11629,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 132
+        "line": 137
       }
     },
     {
@@ -11651,7 +11651,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 133
+        "line": 138
       }
     },
     {
@@ -11673,7 +11673,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 135
+        "line": 140
       }
     },
     {
@@ -11695,7 +11695,7 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 137
+        "line": 142
       }
     },
     {
@@ -11705,7 +11705,7 @@
       "name": "PROJECT_PART_QUOTA_MATCHING_LOCKED",
       "httpStatus": 409,
       "httpStatusName": "CONFLICT",
-      "message": "전체 첫 매칭 시작 이후에는 TO를 수정할 수 없어요.",
+      "message": "지원 기간 또는 TO 수정 가능 기간 밖에서는 TO를 수정할 수 없어요.",
       "description": null,
       "clientAction": null,
       "retryable": null,
@@ -11727,7 +11727,7 @@
       "name": "PROJECT_PART_QUOTA_BELOW_ASSIGNED",
       "httpStatus": 409,
       "httpStatusName": "CONFLICT",
-      "message": "이미 배정된 인원보다 TO를 줄일 수 없어요. 발표 대기 인원도 포함됩니다.",
+      "message": "매칭 완료 인원과 현재 차수 합격 처리 인원의 합계보다 TO를 적게 설정할 수 없어요. 필요 시 매칭 또는 합격 처리를 취소한 후 다시 시도해 주세요.",
       "description": null,
       "clientAction": null,
       "retryable": null,
@@ -11805,11 +11805,55 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 84
+        "line": 89
       }
     },
     {
       "sequence": 530,
+      "domain": "project",
+      "code": "PROJECT-0256",
+      "name": "PROJECT_MATCHING_POPULATION_NOT_CONFIGURED",
+      "httpStatus": 409,
+      "httpStatusName": "CONFLICT",
+      "message": "중앙 확정 참여 인원이 등록되지 않았어요. BE에 등록을 요청해주세요.",
+      "description": null,
+      "clientAction": null,
+      "retryable": null,
+      "severity": null,
+      "deprecated": false,
+      "replacementCode": null,
+      "owners": [],
+      "tags": [],
+      "source": {
+        "enumName": "ProjectErrorCode",
+        "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
+        "line": 84
+      }
+    },
+    {
+      "sequence": 531,
+      "domain": "project",
+      "code": "PROJECT-0257",
+      "name": "PROJECT_PART_QUOTA_CAPACITY_EXCEEDED",
+      "httpStatus": 409,
+      "httpStatusName": "CONFLICT",
+      "message": "지부·파트별 TO 합계는 중앙 확정 참여 인원을 초과할 수 없어요.",
+      "description": null,
+      "clientAction": null,
+      "retryable": null,
+      "severity": null,
+      "deprecated": false,
+      "replacementCode": null,
+      "owners": [],
+      "tags": [],
+      "source": {
+        "enumName": "ProjectErrorCode",
+        "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
+        "line": 86
+      }
+    },
+    {
+      "sequence": 532,
       "domain": "project",
       "code": "PROJECT-0300",
       "name": "PROJECT_MATCHING_ROUND_NOT_FOUND",
@@ -11827,11 +11871,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 88
+        "line": 93
       }
     },
     {
-      "sequence": 531,
+      "sequence": 533,
       "domain": "project",
       "code": "PROJECT-0301",
       "name": "PROJECT_MATCHING_ROUND_INVALID_PERIOD",
@@ -11849,11 +11893,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 89
+        "line": 94
       }
     },
     {
-      "sequence": 532,
+      "sequence": 534,
       "domain": "project",
       "code": "PROJECT-0302",
       "name": "PROJECT_MATCHING_ROUND_PERIOD_OVERLAPPED",
@@ -11871,11 +11915,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 91
+        "line": 96
       }
     },
     {
-      "sequence": 533,
+      "sequence": 535,
       "domain": "project",
       "code": "PROJECT-0303",
       "name": "PROJECT_MATCHING_ROUND_ACCESS_DENIED",
@@ -11893,11 +11937,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 93
+        "line": 98
       }
     },
     {
-      "sequence": 534,
+      "sequence": 536,
       "domain": "project",
       "code": "PROJECT-0304",
       "name": "PROJECT_MATCHING_ROUND_DELETE_CONFLICT",
@@ -11915,11 +11959,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 95
+        "line": 100
       }
     },
     {
-      "sequence": 535,
+      "sequence": 537,
       "domain": "project",
       "code": "PROJECT-0305",
       "name": "PROJECT_MATCHING_ROUND_TIME_REQUIRES_CHAPTER",
@@ -11937,11 +11981,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 97
+        "line": 102
       }
     },
     {
-      "sequence": 536,
+      "sequence": 538,
       "domain": "project",
       "code": "PROJECT-0306",
       "name": "PROJECT_MATCHING_ROUND_LOCKED",
@@ -11959,11 +12003,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 99
+        "line": 104
       }
     },
     {
-      "sequence": 537,
+      "sequence": 539,
       "domain": "project",
       "code": "PROJECT-0307",
       "name": "PROJECT_MATCHING_ROUND_NOT_FINALIZABLE",
@@ -11981,11 +12025,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 105
+        "line": 110
       }
     },
     {
-      "sequence": 538,
+      "sequence": 540,
       "domain": "project",
       "code": "PROJECT-0308",
       "name": "PROJECT_MATCHING_ROUND_POLICY_NOT_FOUND",
@@ -12003,11 +12047,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 107
+        "line": 112
       }
     },
     {
-      "sequence": 539,
+      "sequence": 541,
       "domain": "project",
       "code": "PROJECT-0309",
       "name": "PROJECT_MATCHING_ROUND_PHASE_SEQUENCE_INVALID",
@@ -12025,11 +12069,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 109
+        "line": 114
       }
     },
     {
-      "sequence": 540,
+      "sequence": 542,
       "domain": "project",
       "code": "PROJECT-0310",
       "name": "PROJECT_MATCHING_ROUND_NOT_ENDED",
@@ -12047,11 +12091,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 101
+        "line": 106
       }
     },
     {
-      "sequence": 541,
+      "sequence": 543,
       "domain": "project",
       "code": "PROJECT-0311",
       "name": "PROJECT_MATCHING_ROUND_APPLICANTS_NOT_VIEWABLE",
@@ -12069,11 +12113,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 103
+        "line": 108
       }
     },
     {
-      "sequence": 542,
+      "sequence": 544,
       "domain": "project",
       "code": "PROJECT-0312",
       "name": "PROJECT_MATCHING_ROUND_NOT_PUBLISHABLE",
@@ -12091,11 +12135,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 111
+        "line": 116
       }
     },
     {
-      "sequence": 543,
+      "sequence": 545,
       "domain": "project",
       "code": "PROJECT-0313",
       "name": "PROJECT_MATCHING_DUPLICATE_APPROVAL",
@@ -12113,11 +12157,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 113
+        "line": 118
       }
     },
     {
-      "sequence": 544,
+      "sequence": 546,
       "domain": "project",
       "code": "PROJECT-0314",
       "name": "PROJECT_MATCHING_ROUND_ALREADY_STARTED",
@@ -12135,11 +12179,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 115
+        "line": 120
       }
     },
     {
-      "sequence": 545,
+      "sequence": 547,
       "domain": "project",
       "code": "PROJECT-0400",
       "name": "CHAPTER_TRANSFER_NOT_FOUND",
@@ -12157,11 +12201,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 141
+        "line": 146
       }
     },
     {
-      "sequence": 546,
+      "sequence": 548,
       "domain": "project",
       "code": "PROJECT-0401",
       "name": "CHAPTER_TRANSFER_ACCESS_DENIED",
@@ -12179,11 +12223,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 142
+        "line": 147
       }
     },
     {
-      "sequence": 547,
+      "sequence": 549,
       "domain": "project",
       "code": "PROJECT-0402",
       "name": "CHAPTER_TRANSFER_PART_NOT_ALLOWED",
@@ -12201,11 +12245,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 144
+        "line": 149
       }
     },
     {
-      "sequence": 548,
+      "sequence": 550,
       "domain": "project",
       "code": "PROJECT-0403",
       "name": "CHAPTER_TRANSFER_SAME_CHAPTER",
@@ -12223,11 +12267,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 146
+        "line": 151
       }
     },
     {
-      "sequence": 549,
+      "sequence": 551,
       "domain": "project",
       "code": "PROJECT-0404",
       "name": "CHAPTER_TRANSFER_CHAPTER_NOT_IN_GISU",
@@ -12245,11 +12289,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 147
+        "line": 152
       }
     },
     {
-      "sequence": 550,
+      "sequence": 552,
       "domain": "project",
       "code": "PROJECT-0405",
       "name": "CHAPTER_TRANSFER_ALREADY_ACTIVE",
@@ -12267,11 +12311,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 148
+        "line": 153
       }
     },
     {
-      "sequence": 551,
+      "sequence": 553,
       "domain": "project",
       "code": "PROJECT-0406",
       "name": "CHAPTER_TRANSFER_ALREADY_MATCHED",
@@ -12289,11 +12333,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 150
+        "line": 155
       }
     },
     {
-      "sequence": 552,
+      "sequence": 554,
       "domain": "project",
       "code": "PROJECT-0407",
       "name": "CHAPTER_TRANSFER_ALREADY_RELEASED",
@@ -12311,11 +12355,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 152
+        "line": 157
       }
     },
     {
-      "sequence": 553,
+      "sequence": 555,
       "domain": "project",
       "code": "PROJECT-0408",
       "name": "CHAPTER_TRANSFER_DUPLICATE_TARGET",
@@ -12333,11 +12377,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 153
+        "line": 158
       }
     },
     {
-      "sequence": 554,
+      "sequence": 556,
       "domain": "project",
       "code": "PROJECT-0409",
       "name": "CHAPTER_TRANSFER_ORIGIN_NOT_FOUND",
@@ -12355,11 +12399,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 154
+        "line": 159
       }
     },
     {
-      "sequence": 555,
+      "sequence": 557,
       "domain": "project",
       "code": "PROJECT-0500",
       "name": "PROJECT_STATISTICS_INVALID_TARGET",
@@ -12377,11 +12421,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 158
+        "line": 163
       }
     },
     {
-      "sequence": 556,
+      "sequence": 558,
       "domain": "project",
       "code": "PROJECT-0501",
       "name": "PROJECT_STATISTICS_SCOPE_MISMATCH",
@@ -12399,11 +12443,11 @@
       "source": {
         "enumName": "ProjectErrorCode",
         "file": "monolith/src/main/java/com/umc/product/project/domain/exception/ProjectErrorCode.java",
-        "line": 160
+        "line": 165
       }
     },
     {
-      "sequence": 557,
+      "sequence": 559,
       "domain": "recruiting",
       "code": "RECRUITING-0001",
       "name": "RECRUITING_SEASON_NOT_FOUND",
@@ -12425,7 +12469,7 @@
       }
     },
     {
-      "sequence": 558,
+      "sequence": 560,
       "domain": "recruiting",
       "code": "RECRUITING-0002",
       "name": "RECRUITING_ROUND_NOT_FOUND",
@@ -12447,7 +12491,7 @@
       }
     },
     {
-      "sequence": 559,
+      "sequence": 561,
       "domain": "recruiting",
       "code": "RECRUITING-0003",
       "name": "RECRUITING_APPLICATION_FORM_NOT_FOUND",
@@ -12469,7 +12513,7 @@
       }
     },
     {
-      "sequence": 560,
+      "sequence": 562,
       "domain": "recruiting",
       "code": "RECRUITING-0004",
       "name": "RECRUITING_APPLICATION_NOT_FOUND",
@@ -12491,7 +12535,7 @@
       }
     },
     {
-      "sequence": 561,
+      "sequence": 563,
       "domain": "recruiting",
       "code": "RECRUITING-0006",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_NOT_FOUND",
@@ -12513,7 +12557,7 @@
       }
     },
     {
-      "sequence": 562,
+      "sequence": 564,
       "domain": "recruiting",
       "code": "RECRUITING-0007",
       "name": "RECRUITING_APPLICATION_EVALUATION_NOT_FOUND",
@@ -12535,7 +12579,7 @@
       }
     },
     {
-      "sequence": 563,
+      "sequence": 565,
       "domain": "recruiting",
       "code": "RECRUITING-0008",
       "name": "RECRUITING_ROUND_EVALUATOR_NOT_FOUND",
@@ -12557,7 +12601,7 @@
       }
     },
     {
-      "sequence": 564,
+      "sequence": 566,
       "domain": "recruiting",
       "code": "RECRUITING-0009",
       "name": "RECRUITING_ROUND_INTERVIEW_QUESTION_NOT_FOUND",
@@ -12579,7 +12623,7 @@
       }
     },
     {
-      "sequence": 565,
+      "sequence": 567,
       "domain": "recruiting",
       "code": "RECRUITING-0010",
       "name": "RECRUITING_APPLICATION_INTERVIEW_QUESTION_NOT_FOUND",
@@ -12601,7 +12645,7 @@
       }
     },
     {
-      "sequence": 566,
+      "sequence": 568,
       "domain": "recruiting",
       "code": "RECRUITING-0100",
       "name": "RECRUITING_ROUND_INVALID_ROUND_NO",
@@ -12623,7 +12667,7 @@
       }
     },
     {
-      "sequence": 567,
+      "sequence": 569,
       "domain": "recruiting",
       "code": "RECRUITING-0101",
       "name": "RECRUITING_SEASON_INVALID_TRANSITION",
@@ -12645,7 +12689,7 @@
       }
     },
     {
-      "sequence": 568,
+      "sequence": 570,
       "domain": "recruiting",
       "code": "RECRUITING-0102",
       "name": "RECRUITING_ROUND_INVALID_TRANSITION",
@@ -12667,7 +12711,7 @@
       }
     },
     {
-      "sequence": 569,
+      "sequence": 571,
       "domain": "recruiting",
       "code": "RECRUITING-0103",
       "name": "RECRUITING_SEASON_ALREADY_EXISTS",
@@ -12689,7 +12733,7 @@
       }
     },
     {
-      "sequence": 570,
+      "sequence": 572,
       "domain": "recruiting",
       "code": "RECRUITING-0104",
       "name": "RECRUITING_ROUND_ALREADY_EXISTS",
@@ -12711,7 +12755,7 @@
       }
     },
     {
-      "sequence": 571,
+      "sequence": 573,
       "domain": "recruiting",
       "code": "RECRUITING-0105",
       "name": "RECRUITING_SEASON_REQUIRED_FIELD",
@@ -12733,7 +12777,7 @@
       }
     },
     {
-      "sequence": 572,
+      "sequence": 574,
       "domain": "recruiting",
       "code": "RECRUITING-0106",
       "name": "RECRUITING_QUOTA_INVALID_TARGET_COUNT",
@@ -12755,7 +12799,7 @@
       }
     },
     {
-      "sequence": 573,
+      "sequence": 575,
       "domain": "recruiting",
       "code": "RECRUITING-0107",
       "name": "RECRUITING_QUOTA_UNSUPPORTED_TRACK",
@@ -12777,7 +12821,7 @@
       }
     },
     {
-      "sequence": 574,
+      "sequence": 576,
       "domain": "recruiting",
       "code": "RECRUITING-0108",
       "name": "RECRUITING_QUOTA_DUPLICATE_TRACK",
@@ -12799,7 +12843,7 @@
       }
     },
     {
-      "sequence": 575,
+      "sequence": 577,
       "domain": "recruiting",
       "code": "RECRUITING-0109",
       "name": "RECRUITING_ROUND_INVALID_TRACKS",
@@ -12821,7 +12865,7 @@
       }
     },
     {
-      "sequence": 576,
+      "sequence": 578,
       "domain": "recruiting",
       "code": "RECRUITING-0110",
       "name": "RECRUITING_ROUND_TRACK_NOT_IN_SEASON",
@@ -12843,7 +12887,7 @@
       }
     },
     {
-      "sequence": 577,
+      "sequence": 579,
       "domain": "recruiting",
       "code": "RECRUITING-0111",
       "name": "RECRUITING_ROUND_INVALID_SCHEDULE",
@@ -12865,7 +12909,7 @@
       }
     },
     {
-      "sequence": 578,
+      "sequence": 580,
       "domain": "recruiting",
       "code": "RECRUITING-0112",
       "name": "RECRUITING_SEASON_CREATION_FORBIDDEN",
@@ -12887,7 +12931,7 @@
       }
     },
     {
-      "sequence": 579,
+      "sequence": 581,
       "domain": "recruiting",
       "code": "RECRUITING-0113",
       "name": "RECRUITING_ROUND_RECRUITMENT_POLICY_LOCKED",
@@ -12909,7 +12953,7 @@
       }
     },
     {
-      "sequence": 580,
+      "sequence": 582,
       "domain": "recruiting",
       "code": "RECRUITING-0114",
       "name": "RECRUITING_ROUND_INVALID_TITLE",
@@ -12931,7 +12975,7 @@
       }
     },
     {
-      "sequence": 581,
+      "sequence": 583,
       "domain": "recruiting",
       "code": "RECRUITING-0115",
       "name": "RECRUITING_ROUND_TITLE_ALREADY_EXISTS",
@@ -12953,7 +12997,7 @@
       }
     },
     {
-      "sequence": 582,
+      "sequence": 584,
       "domain": "recruiting",
       "code": "RECRUITING-0116",
       "name": "RECRUITING_ROUND_NO_SEQUENCE_CONFLICT",
@@ -12975,7 +13019,7 @@
       }
     },
     {
-      "sequence": 583,
+      "sequence": 585,
       "domain": "recruiting",
       "code": "RECRUITING-0117",
       "name": "RECRUITING_ROUND_DELETE_CONFLICT",
@@ -12997,7 +13041,7 @@
       }
     },
     {
-      "sequence": 584,
+      "sequence": 586,
       "domain": "recruiting",
       "code": "RECRUITING-0118",
       "name": "RECRUITING_ROUND_UNPUBLISH_CONFLICT",
@@ -13019,7 +13063,7 @@
       }
     },
     {
-      "sequence": 585,
+      "sequence": 587,
       "domain": "recruiting",
       "code": "RECRUITING-0119",
       "name": "RECRUITING_CHAPTER_QUOTA_INVALID_TARGET_COUNT",
@@ -13041,7 +13085,7 @@
       }
     },
     {
-      "sequence": 586,
+      "sequence": 588,
       "domain": "recruiting",
       "code": "RECRUITING-0120",
       "name": "RECRUITING_ROUND_NOT_DELETED",
@@ -13063,7 +13107,7 @@
       }
     },
     {
-      "sequence": 587,
+      "sequence": 589,
       "domain": "recruiting",
       "code": "RECRUITING-0121",
       "name": "RECRUITING_ROUND_RESTORE_CONFLICT",
@@ -13085,7 +13129,7 @@
       }
     },
     {
-      "sequence": 588,
+      "sequence": 590,
       "domain": "recruiting",
       "code": "RECRUITING-0200",
       "name": "RECRUITING_APPLICATION_FORM_INVALID",
@@ -13107,7 +13151,7 @@
       }
     },
     {
-      "sequence": 589,
+      "sequence": 591,
       "domain": "recruiting",
       "code": "RECRUITING-0201",
       "name": "RECRUITING_APPLICATION_FORM_INVALID_TRANSITION",
@@ -13129,7 +13173,7 @@
       }
     },
     {
-      "sequence": 590,
+      "sequence": 592,
       "domain": "recruiting",
       "code": "RECRUITING-0202",
       "name": "RECRUITING_APPLICATION_FORM_ALREADY_EXISTS",
@@ -13151,7 +13195,7 @@
       }
     },
     {
-      "sequence": 591,
+      "sequence": 593,
       "domain": "recruiting",
       "code": "RECRUITING-0203",
       "name": "RECRUITING_APPLICATION_FORM_NOT_PUBLISHED",
@@ -13173,7 +13217,7 @@
       }
     },
     {
-      "sequence": 592,
+      "sequence": 594,
       "domain": "recruiting",
       "code": "RECRUITING-0204",
       "name": "RECRUITING_FORM_SECTION_POLICY_INVALID",
@@ -13195,7 +13239,7 @@
       }
     },
     {
-      "sequence": 593,
+      "sequence": 595,
       "domain": "recruiting",
       "code": "RECRUITING-0205",
       "name": "RECRUITING_FORM_SECTION_POLICY_INVALID_TRACK",
@@ -13217,7 +13261,7 @@
       }
     },
     {
-      "sequence": 594,
+      "sequence": 596,
       "domain": "recruiting",
       "code": "RECRUITING-0206",
       "name": "RECRUITING_APPLICATION_FORM_TRACK_SECTION_REQUIRED",
@@ -13239,7 +13283,7 @@
       }
     },
     {
-      "sequence": 595,
+      "sequence": 597,
       "domain": "recruiting",
       "code": "RECRUITING-0300",
       "name": "RECRUITING_APPLICATION_INVALID_TRANSITION",
@@ -13261,7 +13305,7 @@
       }
     },
     {
-      "sequence": 596,
+      "sequence": 598,
       "domain": "recruiting",
       "code": "RECRUITING-0301",
       "name": "RECRUITING_APPLICATION_ALREADY_EXISTS",
@@ -13283,7 +13327,7 @@
       }
     },
     {
-      "sequence": 597,
+      "sequence": 599,
       "domain": "recruiting",
       "code": "RECRUITING-0302",
       "name": "RECRUITING_APPLICATION_DIFFERENT_SCHOOL_EXISTS",
@@ -13305,7 +13349,7 @@
       }
     },
     {
-      "sequence": 598,
+      "sequence": 600,
       "domain": "recruiting",
       "code": "RECRUITING-0303",
       "name": "RECRUITING_APPLICATION_REAPPLICATION_BLOCKED",
@@ -13327,7 +13371,7 @@
       }
     },
     {
-      "sequence": 599,
+      "sequence": 601,
       "domain": "recruiting",
       "code": "RECRUITING-0304",
       "name": "RECRUITING_APPLICATION_FINAL_PASS_ALREADY_EXISTS",
@@ -13349,7 +13393,7 @@
       }
     },
     {
-      "sequence": 600,
+      "sequence": 602,
       "domain": "recruiting",
       "code": "RECRUITING-0305",
       "name": "RECRUITING_REGISTRATION_FORBIDDEN",
@@ -13371,7 +13415,7 @@
       }
     },
     {
-      "sequence": 601,
+      "sequence": 603,
       "domain": "recruiting",
       "code": "RECRUITING-0306",
       "name": "RECRUITING_APPLICATION_MEMBER_REQUIRED",
@@ -13393,7 +13437,7 @@
       }
     },
     {
-      "sequence": 602,
+      "sequence": 604,
       "domain": "recruiting",
       "code": "RECRUITING-0307",
       "name": "RECRUITING_APPLICATION_REQUIRED_FIELD",
@@ -13415,7 +13459,7 @@
       }
     },
     {
-      "sequence": 603,
+      "sequence": 605,
       "domain": "recruiting",
       "code": "RECRUITING-0308",
       "name": "RECRUITING_APPLICATION_INVALID_APPLICANT_NAME",
@@ -13437,7 +13481,7 @@
       }
     },
     {
-      "sequence": 604,
+      "sequence": 606,
       "domain": "recruiting",
       "code": "RECRUITING-0309",
       "name": "RECRUITING_APPLICATION_INVALID_EMAIL",
@@ -13459,7 +13503,7 @@
       }
     },
     {
-      "sequence": 605,
+      "sequence": 607,
       "domain": "recruiting",
       "code": "RECRUITING-0310",
       "name": "RECRUITING_APPLICATION_INVALID_FIRST_CHOICE",
@@ -13481,7 +13525,7 @@
       }
     },
     {
-      "sequence": 606,
+      "sequence": 608,
       "domain": "recruiting",
       "code": "RECRUITING-0311",
       "name": "RECRUITING_APPLICATION_INVALID_SECOND_CHOICE",
@@ -13503,7 +13547,7 @@
       }
     },
     {
-      "sequence": 607,
+      "sequence": 609,
       "domain": "recruiting",
       "code": "RECRUITING-0312",
       "name": "RECRUITING_APPLICATION_INVALID_ACCEPTED_TRACK",
@@ -13525,7 +13569,7 @@
       }
     },
     {
-      "sequence": 608,
+      "sequence": 610,
       "domain": "recruiting",
       "code": "RECRUITING-0313",
       "name": "RECRUITING_APPLICATION_INVALID_PRIVACY_CONSENT",
@@ -13547,7 +13591,7 @@
       }
     },
     {
-      "sequence": 609,
+      "sequence": 611,
       "domain": "recruiting",
       "code": "RECRUITING-0314",
       "name": "RECRUITING_APPLICATION_INVALID_KEY",
@@ -13569,7 +13613,7 @@
       }
     },
     {
-      "sequence": 610,
+      "sequence": 612,
       "domain": "recruiting",
       "code": "RECRUITING-0315",
       "name": "RECRUITING_APPLICATION_KEY_ISSUE_FAILED",
@@ -13591,7 +13635,7 @@
       }
     },
     {
-      "sequence": 611,
+      "sequence": 613,
       "domain": "recruiting",
       "code": "RECRUITING-0316",
       "name": "RECRUITING_APPLICATION_APPLICANT_MISMATCH",
@@ -13613,7 +13657,7 @@
       }
     },
     {
-      "sequence": 612,
+      "sequence": 614,
       "domain": "recruiting",
       "code": "RECRUITING-0317",
       "name": "RECRUITING_FINAL_DECISION_FORBIDDEN",
@@ -13635,7 +13679,7 @@
       }
     },
     {
-      "sequence": 613,
+      "sequence": 615,
       "domain": "recruiting",
       "code": "RECRUITING-0318",
       "name": "RECRUITING_QUOTA_NOT_FOUND",
@@ -13657,7 +13701,7 @@
       }
     },
     {
-      "sequence": 614,
+      "sequence": 616,
       "domain": "recruiting",
       "code": "RECRUITING-0319",
       "name": "RECRUITING_QUOTA_EXCEEDED",
@@ -13679,7 +13723,7 @@
       }
     },
     {
-      "sequence": 615,
+      "sequence": 617,
       "domain": "recruiting",
       "code": "RECRUITING-0320",
       "name": "RECRUITING_QUOTA_BELOW_RESERVED",
@@ -13701,7 +13745,7 @@
       }
     },
     {
-      "sequence": 616,
+      "sequence": 618,
       "domain": "recruiting",
       "code": "RECRUITING-0321",
       "name": "RECRUITING_APPLICATION_PERIOD_CLOSED",
@@ -13723,7 +13767,7 @@
       }
     },
     {
-      "sequence": 617,
+      "sequence": 619,
       "domain": "recruiting",
       "code": "RECRUITING-0322",
       "name": "RECRUITING_CONCURRENCY_LOCK_TIMEOUT",
@@ -13745,7 +13789,7 @@
       }
     },
     {
-      "sequence": 618,
+      "sequence": 620,
       "domain": "recruiting",
       "code": "RECRUITING-0323",
       "name": "RECRUITING_SUMMARY_ACCESS_DENIED",
@@ -13767,7 +13811,7 @@
       }
     },
     {
-      "sequence": 619,
+      "sequence": 621,
       "domain": "recruiting",
       "code": "RECRUITING-0324",
       "name": "RECRUITING_APPLICATION_ANSWER_OUT_OF_SCOPE",
@@ -13789,7 +13833,7 @@
       }
     },
     {
-      "sequence": 620,
+      "sequence": 622,
       "domain": "recruiting",
       "code": "RECRUITING-0325",
       "name": "RECRUITING_EVALUATION_STATISTICS_ACCESS_DENIED",
@@ -13811,7 +13855,7 @@
       }
     },
     {
-      "sequence": 621,
+      "sequence": 623,
       "domain": "recruiting",
       "code": "RECRUITING-0326",
       "name": "RECRUITING_DECISION_HISTORY_ACCESS_DENIED",
@@ -13833,7 +13877,7 @@
       }
     },
     {
-      "sequence": 622,
+      "sequence": 624,
       "domain": "recruiting",
       "code": "RECRUITING-0327",
       "name": "RECRUITING_DECISION_HISTORY_INVALID",
@@ -13855,7 +13899,7 @@
       }
     },
     {
-      "sequence": 623,
+      "sequence": 625,
       "domain": "recruiting",
       "code": "RECRUITING-0328",
       "name": "RECRUITING_DECISION_HISTORY_EXPORT_TOO_LARGE",
@@ -13877,7 +13921,7 @@
       }
     },
     {
-      "sequence": 624,
+      "sequence": 626,
       "domain": "recruiting",
       "code": "RECRUITING-0329",
       "name": "RECRUITING_DECISION_HISTORY_INVALID_PAGE_SIZE",
@@ -13899,7 +13943,7 @@
       }
     },
     {
-      "sequence": 625,
+      "sequence": 627,
       "domain": "recruiting",
       "code": "RECRUITING-0330",
       "name": "RECRUITING_CHAPTER_QUOTA_TOTAL_MISMATCH",
@@ -13921,7 +13965,7 @@
       }
     },
     {
-      "sequence": 626,
+      "sequence": 628,
       "domain": "recruiting",
       "code": "RECRUITING-0401",
       "name": "RECRUITING_EVALUATION_ALREADY_SUBMITTED",
@@ -13943,7 +13987,7 @@
       }
     },
     {
-      "sequence": 627,
+      "sequence": 629,
       "domain": "recruiting",
       "code": "RECRUITING-0402",
       "name": "RECRUITING_EVALUATION_ACCESS_DENIED",
@@ -13965,7 +14009,7 @@
       }
     },
     {
-      "sequence": 628,
+      "sequence": 630,
       "domain": "recruiting",
       "code": "RECRUITING-0403",
       "name": "RECRUITING_EVALUATION_INVALID",
@@ -13987,7 +14031,7 @@
       }
     },
     {
-      "sequence": 629,
+      "sequence": 631,
       "domain": "recruiting",
       "code": "RECRUITING-0404",
       "name": "RECRUITING_EVALUATION_DECISION_REQUIRED",
@@ -14009,7 +14053,7 @@
       }
     },
     {
-      "sequence": 630,
+      "sequence": 632,
       "domain": "recruiting",
       "code": "RECRUITING-0405",
       "name": "RECRUITING_EVALUATION_COMMENT_TOO_LONG",
@@ -14031,7 +14075,7 @@
       }
     },
     {
-      "sequence": 631,
+      "sequence": 633,
       "domain": "recruiting",
       "code": "RECRUITING-0410",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID",
@@ -14053,7 +14097,7 @@
       }
     },
     {
-      "sequence": 632,
+      "sequence": 634,
       "domain": "recruiting",
       "code": "RECRUITING-0411",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID_TRANSITION",
@@ -14075,7 +14119,7 @@
       }
     },
     {
-      "sequence": 633,
+      "sequence": 635,
       "domain": "recruiting",
       "code": "RECRUITING-0412",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID_RESPONSE",
@@ -14097,7 +14141,7 @@
       }
     },
     {
-      "sequence": 634,
+      "sequence": 636,
       "domain": "recruiting",
       "code": "RECRUITING-0413",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID_PERIOD",
@@ -14119,7 +14163,7 @@
       }
     },
     {
-      "sequence": 635,
+      "sequence": 637,
       "domain": "recruiting",
       "code": "RECRUITING-0414",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID_LOCATION",
@@ -14141,7 +14185,7 @@
       }
     },
     {
-      "sequence": 636,
+      "sequence": 638,
       "domain": "recruiting",
       "code": "RECRUITING-0415",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID_CONTACT",
@@ -14163,7 +14207,7 @@
       }
     },
     {
-      "sequence": 637,
+      "sequence": 639,
       "domain": "recruiting",
       "code": "RECRUITING-0416",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_INVALID_MAIL_STATE",
@@ -14185,7 +14229,7 @@
       }
     },
     {
-      "sequence": 638,
+      "sequence": 640,
       "domain": "recruiting",
       "code": "RECRUITING-0417",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_ALREADY_EXISTS",
@@ -14207,7 +14251,7 @@
       }
     },
     {
-      "sequence": 639,
+      "sequence": 641,
       "domain": "recruiting",
       "code": "RECRUITING-0418",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_ACCESS_DENIED",
@@ -14229,7 +14273,7 @@
       }
     },
     {
-      "sequence": 640,
+      "sequence": 642,
       "domain": "recruiting",
       "code": "RECRUITING-0419",
       "name": "RECRUITING_INTERVIEW_AVAILABILITY_NOT_IMPLEMENTED",
@@ -14251,7 +14295,7 @@
       }
     },
     {
-      "sequence": 641,
+      "sequence": 643,
       "domain": "recruiting",
       "code": "RECRUITING-0420",
       "name": "RECRUITING_INTERVIEW_SESSION_NOT_FOUND",
@@ -14273,7 +14317,7 @@
       }
     },
     {
-      "sequence": 642,
+      "sequence": 644,
       "domain": "recruiting",
       "code": "RECRUITING-0421",
       "name": "RECRUITING_INTERVIEW_SESSION_INVALID",
@@ -14295,7 +14339,7 @@
       }
     },
     {
-      "sequence": 643,
+      "sequence": 645,
       "domain": "recruiting",
       "code": "RECRUITING-0422",
       "name": "RECRUITING_INTERVIEW_SESSION_INVALID_SLOT",
@@ -14317,7 +14361,7 @@
       }
     },
     {
-      "sequence": 644,
+      "sequence": 646,
       "domain": "recruiting",
       "code": "RECRUITING-0423",
       "name": "RECRUITING_INTERVIEW_SESSION_CONFIRMED_SCHEDULE_EXISTS",
@@ -14339,7 +14383,7 @@
       }
     },
     {
-      "sequence": 645,
+      "sequence": 647,
       "domain": "recruiting",
       "code": "RECRUITING-0424",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_ASSIGNMENT_CONFLICT",
@@ -14361,7 +14405,7 @@
       }
     },
     {
-      "sequence": 646,
+      "sequence": 648,
       "domain": "recruiting",
       "code": "RECRUITING-0425",
       "name": "RECRUITING_INTERVIEW_SCHEDULE_ASSIGNMENT_LOCK_TIMEOUT",
@@ -14383,7 +14427,7 @@
       }
     },
     {
-      "sequence": 647,
+      "sequence": 649,
       "domain": "recruiting",
       "code": "RECRUITING-0500",
       "name": "RECRUITING_ROUND_EVALUATOR_INVALID",
@@ -14405,7 +14449,7 @@
       }
     },
     {
-      "sequence": 648,
+      "sequence": 650,
       "domain": "recruiting",
       "code": "RECRUITING-0501",
       "name": "RECRUITING_ROUND_EVALUATOR_ALREADY_EXISTS",
@@ -14427,7 +14471,7 @@
       }
     },
     {
-      "sequence": 649,
+      "sequence": 651,
       "domain": "recruiting",
       "code": "RECRUITING-0502",
       "name": "RECRUITING_INTERVIEW_QUESTION_INVALID_TARGET",
@@ -14449,7 +14493,7 @@
       }
     },
     {
-      "sequence": 650,
+      "sequence": 652,
       "domain": "recruiting",
       "code": "RECRUITING-0503",
       "name": "RECRUITING_INTERVIEW_QUESTION_INVALID_CONTENT",
@@ -14471,7 +14515,7 @@
       }
     },
     {
-      "sequence": 651,
+      "sequence": 653,
       "domain": "recruiting",
       "code": "RECRUITING-0504",
       "name": "RECRUITING_INTERVIEW_QUESTION_INVALID_ORDER_NO",
@@ -14493,7 +14537,7 @@
       }
     },
     {
-      "sequence": 652,
+      "sequence": 654,
       "domain": "recruiting",
       "code": "RECRUITING-0505",
       "name": "RECRUITING_INTERVIEW_QUESTION_IMMUTABLE",
@@ -14515,7 +14559,7 @@
       }
     },
     {
-      "sequence": 653,
+      "sequence": 655,
       "domain": "recruiting",
       "code": "RECRUITING-0506",
       "name": "RECRUITING_INTERVIEW_QUESTION_ACCESS_DENIED",
@@ -14537,7 +14581,7 @@
       }
     },
     {
-      "sequence": 654,
+      "sequence": 656,
       "domain": "recruiting",
       "code": "RECRUITING-0507",
       "name": "RECRUITING_INTERVIEW_QUESTION_INVALID_ACTOR",
@@ -14559,7 +14603,7 @@
       }
     },
     {
-      "sequence": 655,
+      "sequence": 657,
       "domain": "recruiting",
       "code": "RECRUITING-0508",
       "name": "RECRUITING_APPLICANT_IDENTITY_REQUIRED",
@@ -14581,7 +14625,7 @@
       }
     },
     {
-      "sequence": 656,
+      "sequence": 658,
       "domain": "report",
       "code": "COMMUNITY-0016",
       "name": "REPORT_ALREADY_EXISTS",
@@ -14603,7 +14647,7 @@
       }
     },
     {
-      "sequence": 657,
+      "sequence": 659,
       "domain": "report",
       "code": "COMMUNITY-0046",
       "name": "REPORT_SELF_TARGET",
@@ -14625,7 +14669,7 @@
       }
     },
     {
-      "sequence": 658,
+      "sequence": 660,
       "domain": "report",
       "code": "REPORT-0001",
       "name": "REPORT_NOT_FOUND",
@@ -14647,7 +14691,7 @@
       }
     },
     {
-      "sequence": 659,
+      "sequence": 661,
       "domain": "report",
       "code": "REPORT-0002",
       "name": "REPORT_ALREADY_MODERATED",
@@ -14669,7 +14713,7 @@
       }
     },
     {
-      "sequence": 660,
+      "sequence": 662,
       "domain": "report",
       "code": "REPORT-0003",
       "name": "REPORT_ADMIN_REQUIRED",
@@ -14691,7 +14735,7 @@
       }
     },
     {
-      "sequence": 661,
+      "sequence": 663,
       "domain": "report",
       "code": "REPORT-0004",
       "name": "REPORT_DELIVERY_DISABLED",
@@ -14713,7 +14757,7 @@
       }
     },
     {
-      "sequence": 662,
+      "sequence": 664,
       "domain": "report",
       "code": "REPORT-0005",
       "name": "REPORT_SELF_REPORT",
@@ -14735,7 +14779,7 @@
       }
     },
     {
-      "sequence": 663,
+      "sequence": 665,
       "domain": "schedule",
       "code": "SCHEDULE-0006",
       "name": "INVALID_TIME_RANGE",
@@ -14757,7 +14801,7 @@
       }
     },
     {
-      "sequence": 664,
+      "sequence": 666,
       "domain": "schedule",
       "code": "SCHEDULE-0009",
       "name": "SCHEDULE_NOT_FOUND",
@@ -14779,7 +14823,7 @@
       }
     },
     {
-      "sequence": 665,
+      "sequence": 667,
       "domain": "schedule",
       "code": "SCHEDULE-0010",
       "name": "TAG_REQUIRED",
@@ -14801,7 +14845,7 @@
       }
     },
     {
-      "sequence": 666,
+      "sequence": 668,
       "domain": "schedule",
       "code": "SCHEDULE-0011",
       "name": "NOT_FIRST_ATTENDANCE_REQUEST",
@@ -14823,7 +14867,7 @@
       }
     },
     {
-      "sequence": 667,
+      "sequence": 669,
       "domain": "schedule",
       "code": "SCHEDULE-0012",
       "name": "NO_ATTENDANCE_RECORD",
@@ -14845,7 +14889,7 @@
       }
     },
     {
-      "sequence": 668,
+      "sequence": 670,
       "domain": "schedule",
       "code": "SCHEDULE-0013",
       "name": "INVALID_ATTENDANCE_STATUS_FOR_EXCUSE",
@@ -14867,7 +14911,7 @@
       }
     },
     {
-      "sequence": 669,
+      "sequence": 671,
       "domain": "schedule",
       "code": "SCHEDULE-0014",
       "name": "INVALID_ATTENDANCE_STATUS_FOR_APPROVAL",
@@ -14889,7 +14933,7 @@
       }
     },
     {
-      "sequence": 670,
+      "sequence": 672,
       "domain": "schedule",
       "code": "SCHEDULE-0015",
       "name": "INVALID_ATTENDANCE_STATUS_FOR_REJECT",
@@ -14911,7 +14955,7 @@
       }
     },
     {
-      "sequence": 671,
+      "sequence": 673,
       "domain": "schedule",
       "code": "SCHEDULE-0016",
       "name": "NO_EXCUSE_REASON_GIVEN",
@@ -14933,7 +14977,7 @@
       }
     },
     {
-      "sequence": 672,
+      "sequence": 674,
       "domain": "schedule",
       "code": "SCHEDULE-0017",
       "name": "ATTENDANCE_NOT_REQUIRES_CONFIRM",
@@ -14955,7 +14999,7 @@
       }
     },
     {
-      "sequence": 673,
+      "sequence": 675,
       "domain": "schedule",
       "code": "SCHEDULE-0018",
       "name": "SCHEDULE_ENDED",
@@ -14977,7 +15021,7 @@
       }
     },
     {
-      "sequence": 674,
+      "sequence": 676,
       "domain": "schedule",
       "code": "SCHEDULE-0019",
       "name": "CHECK_IN_TOO_EARLY",
@@ -14999,7 +15043,7 @@
       }
     },
     {
-      "sequence": 675,
+      "sequence": 677,
       "domain": "schedule",
       "code": "SCHEDULE-0020",
       "name": "OFFLINE_SCHEDULE_REQUIRES_LOCATION",
@@ -15021,7 +15065,7 @@
       }
     },
     {
-      "sequence": 676,
+      "sequence": 678,
       "domain": "schedule",
       "code": "SCHEDULE-0021",
       "name": "SCHEDULE_ATTENDANCE_POLICY_NOT_EXIST",
@@ -15043,7 +15087,7 @@
       }
     },
     {
-      "sequence": 677,
+      "sequence": 679,
       "domain": "schedule",
       "code": "SCHEDULE-0022",
       "name": "PARTICIPANT_NOT_FOUND",
@@ -15065,7 +15109,7 @@
       }
     },
     {
-      "sequence": 678,
+      "sequence": 680,
       "domain": "schedule",
       "code": "SCHEDULE-0023",
       "name": "LOCATION_NOT_VERIFIED",
@@ -15087,7 +15131,7 @@
       }
     },
     {
-      "sequence": 679,
+      "sequence": 681,
       "domain": "schedule",
       "code": "SCHEDULE-0024",
       "name": "ONLINE_SCHEDULE_SHOULD_NOT_HAVE_LOCATION",
@@ -15109,7 +15153,7 @@
       }
     },
     {
-      "sequence": 680,
+      "sequence": 682,
       "domain": "schedule",
       "code": "SCHEDULE-0025",
       "name": "NOT_ACTIVE_GISU_SCHEDULE",
@@ -15131,7 +15175,7 @@
       }
     },
     {
-      "sequence": 681,
+      "sequence": 683,
       "domain": "schedule",
       "code": "SCHEDULE-0026",
       "name": "NOT_SCHEDULE_PARTICIPANT",
@@ -15153,7 +15197,7 @@
       }
     },
     {
-      "sequence": 682,
+      "sequence": 684,
       "domain": "schedule",
       "code": "SCHEDULE-0027",
       "name": "ATTENDANCE_POLICY_REQUIRED",
@@ -15175,7 +15219,7 @@
       }
     },
     {
-      "sequence": 683,
+      "sequence": 685,
       "domain": "schedule",
       "code": "SCHEDULE-0028",
       "name": "STARTED_SCHEDULE_CANT_BE_EDITED",
@@ -15197,7 +15241,7 @@
       }
     },
     {
-      "sequence": 684,
+      "sequence": 686,
       "domain": "schedule",
       "code": "SCHEDULE-0029",
       "name": "CANNOT_CREATE_SCHEDULE",
@@ -15219,7 +15263,7 @@
       }
     },
     {
-      "sequence": 685,
+      "sequence": 687,
       "domain": "schedule",
       "code": "SCHEDULE-0030",
       "name": "EXCEEDED_MAX_PARTICIPANTS",
@@ -15241,7 +15285,7 @@
       }
     },
     {
-      "sequence": 686,
+      "sequence": 688,
       "domain": "schedule",
       "code": "SCHEDULE-0031",
       "name": "CANNOT_CREATE_ATTENDANCE_REQUIRED_SCHEDULE",
@@ -15263,7 +15307,7 @@
       }
     },
     {
-      "sequence": 687,
+      "sequence": 689,
       "domain": "schedule",
       "code": "SCHEDULE-0032",
       "name": "INVALID_MEMBER_INVITE",
@@ -15285,7 +15329,7 @@
       }
     },
     {
-      "sequence": 688,
+      "sequence": 690,
       "domain": "schedule",
       "code": "SCHEDULE-0033",
       "name": "SCHEDULE_HAS_ATTENDANCE_RECORD",
@@ -15307,7 +15351,7 @@
       }
     },
     {
-      "sequence": 689,
+      "sequence": 691,
       "domain": "schedule",
       "code": "SCHEDULE-0034",
       "name": "PARTICIPANT_REQUIRED",
@@ -15329,7 +15373,7 @@
       }
     },
     {
-      "sequence": 690,
+      "sequence": 692,
       "domain": "storage",
       "code": "STORAGE-0001",
       "name": "FILE_NOT_FOUND",
@@ -15351,7 +15395,7 @@
       }
     },
     {
-      "sequence": 691,
+      "sequence": 693,
       "domain": "storage",
       "code": "STORAGE-0002",
       "name": "FILE_UPLOAD_NOT_COMPLETED",
@@ -15373,7 +15417,7 @@
       }
     },
     {
-      "sequence": 692,
+      "sequence": 694,
       "domain": "storage",
       "code": "STORAGE-0003",
       "name": "FILE_ALREADY_UPLOADED",
@@ -15395,7 +15439,7 @@
       }
     },
     {
-      "sequence": 693,
+      "sequence": 695,
       "domain": "storage",
       "code": "STORAGE-0004",
       "name": "INVALID_FILE_EXTENSION",
@@ -15417,7 +15461,7 @@
       }
     },
     {
-      "sequence": 694,
+      "sequence": 696,
       "domain": "storage",
       "code": "STORAGE-0005",
       "name": "FILE_SIZE_EXCEEDED",
@@ -15439,7 +15483,7 @@
       }
     },
     {
-      "sequence": 695,
+      "sequence": 697,
       "domain": "storage",
       "code": "STORAGE-0006",
       "name": "INVALID_CONTENT_TYPE",
@@ -15461,7 +15505,7 @@
       }
     },
     {
-      "sequence": 696,
+      "sequence": 698,
       "domain": "storage",
       "code": "STORAGE-0007",
       "name": "STORAGE_UPLOAD_FAILED",
@@ -15483,7 +15527,7 @@
       }
     },
     {
-      "sequence": 697,
+      "sequence": 699,
       "domain": "storage",
       "code": "STORAGE-0008",
       "name": "STORAGE_DELETE_FAILED",
@@ -15505,7 +15549,7 @@
       }
     },
     {
-      "sequence": 698,
+      "sequence": 700,
       "domain": "storage",
       "code": "STORAGE-0009",
       "name": "STORAGE_URL_GENERATION_FAILED",
@@ -15527,7 +15571,7 @@
       }
     },
     {
-      "sequence": 699,
+      "sequence": 701,
       "domain": "storage",
       "code": "STORAGE-0013",
       "name": "FILE_DELETE_FORBIDDEN",
@@ -15549,7 +15593,7 @@
       }
     },
     {
-      "sequence": 700,
+      "sequence": 702,
       "domain": "storage",
       "code": "STORAGE-0014",
       "name": "FILE_SIZE_MISMATCH",
@@ -15571,7 +15615,7 @@
       }
     },
     {
-      "sequence": 701,
+      "sequence": 703,
       "domain": "storage",
       "code": "STORAGE-0015",
       "name": "STORAGE_METADATA_READ_FAILED",
@@ -15593,7 +15637,7 @@
       }
     },
     {
-      "sequence": 702,
+      "sequence": 704,
       "domain": "storage",
       "code": "STORAGE-0016",
       "name": "FILE_USE_FORBIDDEN",
@@ -15615,7 +15659,7 @@
       }
     },
     {
-      "sequence": 703,
+      "sequence": 705,
       "domain": "storage",
       "code": "STORAGE-0017",
       "name": "DEACTIVATION_EVIDENCE_DELETE_FORBIDDEN",
@@ -15637,7 +15681,7 @@
       }
     },
     {
-      "sequence": 704,
+      "sequence": 706,
       "domain": "term",
       "code": "TERMS-0001",
       "name": "TERMS_NOT_FOUND",
@@ -15659,7 +15703,7 @@
       }
     },
     {
-      "sequence": 705,
+      "sequence": 707,
       "domain": "term",
       "code": "TERMS-0002",
       "name": "TERMS_TYPE_REQUIRED",
@@ -15681,7 +15725,7 @@
       }
     },
     {
-      "sequence": 706,
+      "sequence": 708,
       "domain": "term",
       "code": "TERMS-0003",
       "name": "TERMS_TITLE_REQUIRED",
@@ -15703,7 +15747,7 @@
       }
     },
     {
-      "sequence": 707,
+      "sequence": 709,
       "domain": "term",
       "code": "TERMS-0004",
       "name": "TERMS_CONTENT_REQUIRED",
@@ -15725,7 +15769,7 @@
       }
     },
     {
-      "sequence": 708,
+      "sequence": 710,
       "domain": "term",
       "code": "TERMS-0005",
       "name": "TERMS_VERSION_REQUIRED",
@@ -15747,7 +15791,7 @@
       }
     },
     {
-      "sequence": 709,
+      "sequence": 711,
       "domain": "term",
       "code": "TERMS-0006",
       "name": "TERMS_CONSENT_NOT_FOUND",
@@ -15769,7 +15813,7 @@
       }
     },
     {
-      "sequence": 710,
+      "sequence": 712,
       "domain": "term",
       "code": "TERMS-0007",
       "name": "TERMS_CONSENT_ALREADY_EXISTS",
@@ -15791,7 +15835,7 @@
       }
     },
     {
-      "sequence": 711,
+      "sequence": 713,
       "domain": "term",
       "code": "TERMS-0008",
       "name": "MEMBER_ID_REQUIRED",
@@ -15813,7 +15857,7 @@
       }
     },
     {
-      "sequence": 712,
+      "sequence": 714,
       "domain": "term",
       "code": "TERMS-0009",
       "name": "TERM_ID_REQUIRED",
@@ -15835,7 +15879,7 @@
       }
     },
     {
-      "sequence": 713,
+      "sequence": 715,
       "domain": "term",
       "code": "TERMS-0010",
       "name": "MANDATORY_TERMS_NOT_AGREED",
@@ -15857,7 +15901,7 @@
       }
     },
     {
-      "sequence": 714,
+      "sequence": 716,
       "domain": "term",
       "code": "TERMS-0011",
       "name": "TERM_PERMISSION_DENIED",
@@ -15879,7 +15923,7 @@
       }
     },
     {
-      "sequence": 715,
+      "sequence": 717,
       "domain": "test",
       "code": "SEED-0101",
       "name": "ACCOUNT_NOT_SEEDED",
@@ -15901,7 +15945,7 @@
       }
     },
     {
-      "sequence": 716,
+      "sequence": 718,
       "domain": "test",
       "code": "SEED-0301",
       "name": "PREVIOUS_ROUND_NOT_PUBLISHED",
@@ -15923,7 +15967,7 @@
       }
     },
     {
-      "sequence": 717,
+      "sequence": 719,
       "domain": "test",
       "code": "SEED-0302",
       "name": "AUTO_DECISION_NOT_EXECUTED",
@@ -15945,7 +15989,7 @@
       }
     },
     {
-      "sequence": 718,
+      "sequence": 720,
       "domain": "test",
       "code": "SEED-0303",
       "name": "STEP_OUT_OF_ORDER",
@@ -15967,7 +16011,7 @@
       }
     },
     {
-      "sequence": 719,
+      "sequence": 721,
       "domain": "test",
       "code": "SEED-0304",
       "name": "RANDOM_NOT_ASSIGNED",
@@ -15989,7 +16033,7 @@
       }
     },
     {
-      "sequence": 720,
+      "sequence": 722,
       "domain": "test",
       "code": "SEED-0305",
       "name": "NOT_IN_APPLICATION_WINDOW",
@@ -16011,7 +16055,7 @@
       }
     },
     {
-      "sequence": 721,
+      "sequence": 723,
       "domain": "test",
       "code": "SEED-0306",
       "name": "NOT_IN_DECISION_WINDOW",
@@ -16033,7 +16077,7 @@
       }
     },
     {
-      "sequence": 722,
+      "sequence": 724,
       "domain": "test",
       "code": "SEED-0307",
       "name": "ROUND_NOT_FOUND",

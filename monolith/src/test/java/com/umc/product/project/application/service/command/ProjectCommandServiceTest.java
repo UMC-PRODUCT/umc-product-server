@@ -98,6 +98,8 @@ class ProjectCommandServiceTest {
     @Mock
     com.umc.product.authorization.application.port.in.CheckPermissionUseCase checkPermissionUseCase;
 
+    @Mock com.umc.product.project.application.service.policy.ProjectQuotaCapacityPolicy quotaCapacityPolicy;
+
     @InjectMocks
     ProjectCommandService sut;
 
