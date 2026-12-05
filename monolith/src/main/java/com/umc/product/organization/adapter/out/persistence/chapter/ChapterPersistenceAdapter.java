@@ -59,6 +59,11 @@ public class ChapterPersistenceAdapter implements LoadChapterPort, SaveChapterPo
     }
 
     @Override
+    public void flush() {
+        chapterJpaRepository.flush();
+    }
+
+    @Override
     public void delete(Chapter chapter) {
         chapterJpaRepository.delete(chapter);
     }

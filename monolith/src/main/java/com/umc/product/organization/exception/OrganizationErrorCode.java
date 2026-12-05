@@ -61,6 +61,8 @@ public enum OrganizationErrorCode implements BaseCode {
     SCHOOL_SHARED_SETTINGS_CONFLICT(HttpStatus.CONFLICT, "ORGANIZATION-0105", "다른 기수와 공유 중인 학교 정보는 이 화면에서 수정할 수 없어요."),
     SCHOOL_ALREADY_ASSIGNED_TO_CHAPTER(HttpStatus.CONFLICT, "ORGANIZATION-0029",
         "해당 기수에서 이미 다른 지부에 배정된 학교가 있어요. 학교 배정 정보를 확인해주세요."),
+    CHAPTER_ASSIGNMENTS_CONFLICT(HttpStatus.CONFLICT, "ORGANIZATION-0103", "지부 배정이 변경됐어요. 다시 조회한 뒤 저장해주세요."),
+    CHAPTER_ASSIGNMENTS_INVALID(HttpStatus.BAD_REQUEST, "ORGANIZATION-0104", "지부와 참여 학교의 배정을 확인해주세요."),
     CHAPTER_NAME_DUPLICATED(HttpStatus.CONFLICT, "ORGANIZATION-0030", "해당 기수에 같은 이름의 지부가 이미 있어요. 다른 이름을 입력해주세요."),
 
     STUDY_GROUP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "ORGANIZATION-0031",
