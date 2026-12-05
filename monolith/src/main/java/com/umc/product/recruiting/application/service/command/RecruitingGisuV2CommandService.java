@@ -14,7 +14,7 @@ import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.application.port.out.RecruitingSettingsInitializerPort;
-import com.umc.product.recruiting.application.service.RecruitingSettingsAccess;
+import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,11 +28,11 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     private final GetGisuUseCase getGisu;
     private final LoadRecruitingSeasonPort seasons;
     private final RecruitingSettingsInitializerPort initializers;
-    private final RecruitingSettingsAccess settingsAccess;
+    private final RecruitingSettingsRoleSelection roleSelection;
 
     @Override
     public GisuInfo create(Long memberId, CreateGisuCommand command) {
-        RecruitingSettingsAccess.require(authority.isCentralCoreInAnyGisu(memberId));
+        RecruitingSettingsRoleSelection.require(authority.isCentralCoreInAnyGisu(memberId));
         Long gisuId = manageGisu.create(command);
         if (!authority.isSuperAdmin(memberId)) {
             initializers.save(gisuId, memberId);
@@ -41,15 +41,15 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     }
 
     @Override
-    public GisuInfo update(Long memberId, Long gisuId, ReviseGisuCommand command) {
-        requireManager(memberId, gisuId);
+    public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command) {
+        requireManager(memberId, gisuId, challengerRoleId);
         manageGisu.update(gisuId, command);
         return getGisu.getById(gisuId);
     }
 
     @Override
-    public void delete(Long memberId, Long gisuId) {
-        requireManager(memberId, gisuId);
+    public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
+        requireManager(memberId, gisuId, challengerRoleId);
         if (!seasons.listByGisuId(gisuId).isEmpty()) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS,
                 "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요.");
@@ -57,7 +57,8 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         manageGisu.deleteGisuForSettings(gisuId);
     }
 
-    private void requireManager(Long memberId, Long gisuId) {
-        RecruitingSettingsAccess.require(settingsAccess.inGisu(memberId, gisuId).centralCore());
+    private void requireManager(Long memberId, Long gisuId, Long challengerRoleId) {
+        var role = roleSelection.requireInGisu(memberId, gisuId, challengerRoleId);
+        RecruitingSettingsRoleSelection.require(role.centralCore());
     }
 }

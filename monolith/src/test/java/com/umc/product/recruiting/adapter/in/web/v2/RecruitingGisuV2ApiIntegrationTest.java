@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -67,10 +68,10 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         // given
         Long memberId = memberFixture.일반("gisu-staff").getId();
         Long challengerId = registerChallenger(memberId, gisu);
-        challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
+        var role = challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
 
         // when & then
-        getAsMember(memberId, gisu.getId())
+        getAsMember(memberId, gisu.getId(), role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.gisuId").value(gisu.getId()))
             .andExpect(jsonPath("$.result.generation").value(gisu.getGeneration()))
@@ -87,28 +88,42 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         // given
         Long memberId = memberFixture.일반("gisu-lead").getId();
         Long challengerId = registerChallenger(memberId, gisu);
-        challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
+        var role = challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
         // when & then
-        getAsMember(memberId, gisu.getId())
+        getAsMember(memberId, gisu.getId(), role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canEdit").value(true))
             .andExpect(jsonPath("$.result.canDelete").value(true));
     }
 
     @Test
-    @DisplayName("다른 기수의 총괄은 대상 기수 정보를 조회할 수 없다")
-    void leadInAnotherGisuCannotRead() throws Exception {
+    @DisplayName("총괄은 전체 기수 목록과 상세를 조회하고 다른 기수는 수정하거나 삭제할 수 없다")
+    void 총괄은_다른_기수를_읽기_전용으로_조회한다() throws Exception {
         // given
         Gisu otherGisu = gisuFixture.비활성_기수(1623L);
         Long memberId = memberFixture.일반("other-gisu-lead").getId();
         Long challengerId = registerChallenger(memberId, otherGisu);
-        challengerRoleFixture.중앙운영사무국_총괄(challengerId, otherGisu.getId());
+        var role = challengerRoleFixture.중앙운영사무국_총괄(challengerId, otherGisu.getId());
 
         // when & then
-        getAsMember(memberId, gisu.getId())
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+        getAsMember(memberId, gisu.getId(), role.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canEdit").value(false))
+            .andExpect(jsonPath("$.result.canDelete").value(false));
+        mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result[*].generation").value(hasItem(gisu.getGeneration().intValue())));
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", role.getId().toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(delete(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", role.getId().toString()))
+            .andExpect(status().isForbidden());
+        getAsMember(memberId, gisu.getId()).andExpect(status().isForbidden());
+        Long otherMemberId = memberFixture.일반("other-role-owner").getId();
+        getAsMember(otherMemberId, gisu.getId(), role.getId()).andExpect(status().isForbidden());
     }
 
     @Test
@@ -193,15 +208,16 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     @DisplayName("학교 운영진은 자기 기수에 들어갈 수 있고 기수 수정은 할 수 없다")
     void schoolStaffCanReadOwnGisu() throws Exception {
         Long memberId = memberFixture.일반("gisu-school-staff").getId();
-        challengerRoleFixture.학교_회장(registerChallenger(memberId, gisu), 1L, gisu.getId());
+        var role = challengerRoleFixture.학교_회장(registerChallenger(memberId, gisu), 1L, gisu.getId());
 
-        getAsMember(memberId, gisu.getId())
+        getAsMember(memberId, gisu.getId(), role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canEdit").value(false));
         mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
         mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", role.getId().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
             .andExpect(status().isForbidden());
     }
@@ -212,7 +228,7 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         // given
         Long memberId = memberFixture.일반("gisu-create-president").getId();
         Long challengerId = registerChallenger(memberId, gisu);
-        challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
+        var creatorRole = challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
         // when & then
         var created = createAsMember(memberId)
@@ -221,16 +237,19 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andReturn();
         Long createdId = mapper.readTree(created.getResponse().getContentAsString())
             .path("result").path("gisuId").asLong();
-        getAsMember(memberId, createdId)
+        getAsMember(memberId, createdId, creatorRole.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canEdit").value(true));
         Long otherCoreId = memberFixture.일반("gisu-other-core").getId();
-        challengerRoleFixture.중앙운영사무국_부총괄(registerChallenger(otherCoreId, gisu), gisu.getId());
-        getAsMember(otherCoreId, createdId).andExpect(status().isForbidden());
+        var otherRole = challengerRoleFixture.중앙운영사무국_부총괄(registerChallenger(otherCoreId, gisu), gisu.getId());
+        getAsMember(otherCoreId, createdId, otherRole.getId()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canEdit").value(false));
 
         manageGisu.updateActiveGisu(createdId);
         manageGisu.updateActiveGisu(gisu.getId());
-        getAsMember(memberId, createdId).andExpect(status().isForbidden());
+        getAsMember(memberId, createdId, creatorRole.getId()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canEdit").value(false))
+            .andExpect(jsonPath("$.result.canDelete").value(false));
     }
 
     @Test
@@ -284,6 +303,12 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     private ResultActions getAsMember(Long memberId, Long gisuId) throws Exception {
         authenticate(memberId);
         return mockMvc.perform(get(PATH, gisuId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
+    }
+
+    private ResultActions getAsMember(Long memberId, Long gisuId, Long challengerRoleId) throws Exception {
+        authenticate(memberId);
+        return mockMvc.perform(get(PATH, gisuId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+            .param("challengerRoleId", challengerRoleId.toString()));
     }
 
     private void authenticate(Long memberId) {

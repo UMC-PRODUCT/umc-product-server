@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -68,9 +69,11 @@ public class RecruitingGisuV2Controller {
     public RecruitingGisuV2Response updateGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @RequestBody @Valid UpdateRecruitingGisuV2Request request
     ) {
         return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.update(member.getMemberId(), gisuId,
+            challengerRoleId,
             request.toCommand()));
     }
 
@@ -83,9 +86,10 @@ public class RecruitingGisuV2Controller {
     )
     public void deleteGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
-        @PathVariable @Positive Long gisuId
+        @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId
     ) {
-        manageRecruitingGisuV2UseCase.delete(member.getMemberId(), gisuId);
+        manageRecruitingGisuV2UseCase.delete(member.getMemberId(), gisuId, challengerRoleId);
     }
 
     @GetMapping
@@ -106,14 +110,15 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-201",
         summary = "리크루팅 관리자 기수 상세 조회",
-        description = "대상 기수 운영진과 슈퍼 관리자가 기수 정보와 편집·삭제 권한을 조회합니다."
+        description = "총괄단과 슈퍼 관리자는 모든 기수, 그 외 운영진은 직책이 있는 기수를 조회합니다."
     )
     public RecruitingGisuDetailV2Response getGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
-        @PathVariable @Positive Long gisuId
+        @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId
     ) {
         return RecruitingGisuDetailV2Response.from(
-            getRecruitingGisuDetailV2UseCase.getById(gisuId, memberPrincipal.getMemberId())
+            getRecruitingGisuDetailV2UseCase.getById(gisuId, memberPrincipal.getMemberId(), challengerRoleId)
         );
     }
 }

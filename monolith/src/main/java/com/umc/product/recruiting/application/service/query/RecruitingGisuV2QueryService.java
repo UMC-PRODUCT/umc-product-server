@@ -13,6 +13,7 @@ import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDet
 import com.umc.product.recruiting.application.port.in.query.ListRecruitingGisuV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuDetailV2Info;
 import com.umc.product.recruiting.application.service.RecruitingSettingsAccess;
+import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,10 +25,11 @@ public class RecruitingGisuV2QueryService implements GetRecruitingGisuDetailV2Us
     private final CheckChallengerAuthorityUseCase checkChallengerAuthorityUseCase;
     private final GetGisuUseCase getGisuUseCase;
     private final RecruitingSettingsAccess settingsAccess;
+    private final RecruitingSettingsRoleSelection roleSelection;
 
     @Override
     public List<GisuInfo> list(Long requesterMemberId) {
-        if (checkChallengerAuthorityUseCase.isSuperAdmin(requesterMemberId)) {
+        if (checkChallengerAuthorityUseCase.isCentralCoreInAnyGisu(requesterMemberId)) {
             return getGisuUseCase.getList();
         }
         var ids = settingsAccess.listStaffGisuIds(requesterMemberId);
@@ -37,9 +39,10 @@ public class RecruitingGisuV2QueryService implements GetRecruitingGisuDetailV2Us
     }
 
     @Override
-    public RecruitingGisuDetailV2Info getById(Long gisuId, Long requesterMemberId) {
-        var scope = settingsAccess.inGisu(requesterMemberId, gisuId);
-        RecruitingSettingsAccess.require(scope.isStaff());
-        return RecruitingGisuDetailV2Info.of(getGisuUseCase.getById(gisuId), scope.centralCore());
+    public RecruitingGisuDetailV2Info getById(Long gisuId, Long requesterMemberId, Long challengerRoleId) {
+        var role = roleSelection.select(requesterMemberId, gisuId, challengerRoleId);
+        RecruitingSettingsRoleSelection.require(role.withinGisu() || role.centralCore());
+        boolean canManage = role.withinGisu() && role.centralCore();
+        return RecruitingGisuDetailV2Info.of(getGisuUseCase.getById(gisuId), canManage);
     }
 }

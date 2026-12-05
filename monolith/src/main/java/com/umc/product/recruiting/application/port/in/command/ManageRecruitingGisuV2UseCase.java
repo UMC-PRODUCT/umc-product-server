@@ -8,7 +8,7 @@ public interface ManageRecruitingGisuV2UseCase {
 
     GisuInfo create(Long memberId, CreateGisuCommand command);
 
-    GisuInfo update(Long memberId, Long gisuId, ReviseGisuCommand command);
+    GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command);
 
-    void delete(Long memberId, Long gisuId);
+    void delete(Long memberId, Long gisuId, Long challengerRoleId);
 }
