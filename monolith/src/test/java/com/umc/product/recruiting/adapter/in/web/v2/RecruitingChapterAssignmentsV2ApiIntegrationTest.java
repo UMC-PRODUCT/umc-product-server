@@ -119,27 +119,29 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
         Long presidentId = members.일반("chapter-president").getId();
         Long presidentChallenger = challengers.챌린저(presidentId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId)
             .getId();
-        roles.지부장(presidentChallenger, chapter.getId(), gisuId);
+        String chapterRoleId = roles.지부장(presidentChallenger, chapter.getId(), gisuId).getId().toString();
+        String centralRoleId = roles.중앙운영사무국_일반_운영진(presidentChallenger, gisuId).getId().toString();
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(presidentId);
 
         String endpoint = path + "/chapter-assignments";
-        String revision = resultRevision(endpoint);
+        var read = mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", chapterRoleId))
+            .andExpect(status().isOk()).andReturn();
+        String revision = mapper.readTree(read.getResponse().getContentAsString())
+            .path("result").path("revision").asText();
         String body = """
             {"revision":"%s","chapters":[{"chapterId":%d,"name":"이름 변경","schoolIds":[]}],
              "deletedChapterIds":[]}
             """.formatted(revision, chapter.getId());
-        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(put(endpoint).headers(headers()).param("challengerRoleId", chapterRoleId)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isForbidden());
         Long otherGisuId = gisus.비활성_기수(1636L).getId();
         mockMvc.perform(get("/api/v2/recruiting/admin/gisus/" + otherGisuId + "/chapter-assignments")
-                .headers(headers()))
+                .headers(headers()).param("challengerRoleId", chapterRoleId))
             .andExpect(status().isForbidden());
 
-        Long centralId = members.일반("chapter-central-operator").getId();
-        Long centralChallenger = challengers.챌린저(centralId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId).getId();
-        roles.중앙운영사무국_일반_운영진(centralChallenger, gisuId);
-        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(centralId);
-        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(put(endpoint).headers(headers()).param("challengerRoleId", centralRoleId)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isOk()).andExpect(jsonPath("$.result.chapters[0].chapterName").value("이름 변경"));
     }
 

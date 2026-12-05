@@ -4,5 +4,5 @@ import com.umc.product.organization.application.port.in.query.dto.chapter.Chapte
 
 public interface GetRecruitingChapterAssignmentsV2UseCase {
 
-    ChapterAssignmentsInfo getByGisuId(Long memberId, Long gisuId);
+    ChapterAssignmentsInfo getByGisuId(Long memberId, Long gisuId, Long challengerRoleId);
 }

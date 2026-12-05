@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
@@ -37,8 +38,9 @@ public class RecruitingChapterAssignmentsV2Controller {
         description = "중앙 운영진과 지부장이 지부별 학교, 미배정 학교, 편집 버전을 조회합니다."
     )
     public ChapterAssignmentsInfo get(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
-                                      @PathVariable @Positive Long gisuId) {
-        return getAssignments.getByGisuId(member.getMemberId(), gisuId);
+                                      @PathVariable @Positive Long gisuId,
+                                      @RequestParam(required = false) @Positive Long challengerRoleId) {
+        return getAssignments.getByGisuId(member.getMemberId(), gisuId, challengerRoleId);
     }
 
     @PutMapping
@@ -49,7 +51,8 @@ public class RecruitingChapterAssignmentsV2Controller {
     )
     public ChapterAssignmentsInfo replace(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                                           @PathVariable @Positive Long gisuId,
+                                          @RequestParam(required = false) @Positive Long challengerRoleId,
                                           @RequestBody @Valid ReplaceChapterAssignmentsV2Request request) {
-        return replaceAssignments.replace(member.getMemberId(), gisuId, request.toCommand());
+        return replaceAssignments.replace(member.getMemberId(), gisuId, challengerRoleId, request.toCommand());
     }
 }

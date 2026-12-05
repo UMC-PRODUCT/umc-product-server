@@ -5,5 +5,6 @@ import com.umc.product.organization.application.port.in.query.dto.chapter.Chapte
 
 public interface ReplaceRecruitingChapterAssignmentsV2UseCase {
 
-    ChapterAssignmentsInfo replace(Long memberId, Long gisuId, ReplaceChapterAssignmentsCommand command);
+    ChapterAssignmentsInfo replace(Long memberId, Long gisuId,
+                                   Long challengerRoleId, ReplaceChapterAssignmentsCommand command);
 }
