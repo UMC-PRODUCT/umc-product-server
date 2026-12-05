@@ -27,7 +27,6 @@ import com.umc.product.common.domain.enums.OrganizationType;
 import com.umc.product.member.application.port.in.query.CheckMemberExistenceUseCase;
 import com.umc.product.member.application.port.in.query.ListMemberSystemRoleUseCase;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
-import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -67,17 +66,9 @@ public class ChallengerRoleQueryService implements
 
     @Override
     public List<ChallengerRoleInfo> listByMemberId(Long memberId) {
-        List<ChallengerRole> roles = loadChallengerRolePort.findByMemberId(memberId);
-        if (roles.isEmpty()) {
-            return List.of();
-        }
-        Set<Long> gisuIds = roles.stream().map(ChallengerRole::getGisuId).collect(Collectors.toSet());
-        Map<Long, GisuInfo> gisus = getGisuUseCase.getByIds(gisuIds).stream()
-            .collect(Collectors.toMap(GisuInfo::gisuId, gisu -> gisu));
-        return roles.stream().map(role -> {
-            GisuInfo gisu = gisus.get(role.getGisuId());
-            return ChallengerRoleInfo.from(role, gisu != null ? gisu : getGisuUseCase.getById(role.getGisuId()));
-        }).toList();
+        return loadChallengerRolePort.findByMemberId(memberId).stream()
+            .map(this::getChallengerRoleInfoFromEntity)
+            .toList();
     }
 
     @Override
@@ -94,12 +85,9 @@ public class ChallengerRoleQueryService implements
                 "gisuId는 null일 수 없습니다.");
         }
 
-        List<ChallengerRole> roles = loadChallengerRolePort.findRolesByMemberIdAndGisuId(memberId, gisuId);
-        if (roles.isEmpty()) {
-            return List.of();
-        }
-        GisuInfo gisu = getGisuUseCase.getById(gisuId);
-        return roles.stream().map(role -> ChallengerRoleInfo.from(role, gisu)).toList();
+        return loadChallengerRolePort.findRolesByMemberIdAndGisuId(memberId, gisuId).stream()
+            .map(this::getChallengerRoleInfoFromEntity)
+            .toList();
     }
 
     @Override

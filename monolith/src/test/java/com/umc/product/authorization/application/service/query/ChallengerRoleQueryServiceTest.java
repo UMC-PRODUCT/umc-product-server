@@ -86,8 +86,7 @@ class ChallengerRoleQueryServiceTest {
             GISU_ID
         );
         given(loadChallengerRolePort.findByMemberId(MEMBER_ID)).willReturn(List.of(role));
-        given(getGisuUseCase.getByIds(Set.of(GISU_ID)))
-            .willReturn(List.of(new GisuInfo(GISU_ID, 10L, null, null, true)));
+        given(getGisuUseCase.getById(GISU_ID)).willReturn(new GisuInfo(GISU_ID, 10L, null, null, true));
 
         List<ChallengerRoleInfo> result = useCase.listByMemberId(MEMBER_ID);
 
