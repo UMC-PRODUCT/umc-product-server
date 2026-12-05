@@ -41,7 +41,7 @@ public class RecruitingSchoolLogoV2CommandService implements ManageRecruitingSch
     private void requireWrite(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId) {
         if (schoolId == null) {
             RecruitingSettingsRoleSelection.require(schoolAccess.inGisu(memberId, gisuId, challengerRoleId)
-            .role().centralMember());
+                .role().centralMember());
             gisus.getById(gisuId);
             return;
         }
