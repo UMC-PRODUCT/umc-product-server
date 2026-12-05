@@ -14,25 +14,15 @@ public record ProjectQuotaManagementInfo(
     List<PartSummary> summary, List<PartSummary> filteredSummary, Totals totals, Totals filteredTotals,
     int totalProjectCount, int filteredProjectCount, List<ProjectRow> projects
 ) {
-    /**
-     * @deprecated 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr
-     */
-    @Deprecated(since = "2026-11-12", forRemoval = true)
     public enum AllocationStatus { BALANCED, EXCESS, SHORTAGE }
 
     public record Totals(
-        @Deprecated(since = "2026-11-12", forRemoval = true)
-        @Schema(deprecated = true,
-            description = "지부 파트 인원 합계. 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr")
+        @Schema(description = "중앙 확정 참여 인원 기준 집계")
         long availableCount,
         long allocatedQuota,
-        @Deprecated(since = "2026-11-12", forRemoval = true)
-        @Schema(deprecated = true,
-            description = "allocatedQuota - availableCount. 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr")
+        @Schema(description = "중앙 확정 참여 인원 기준 집계")
         long difference,
-        @Deprecated(since = "2026-11-12", forRemoval = true)
-        @Schema(deprecated = true,
-            description = "difference의 부호. 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr")
+        @Schema(description = "중앙 확정 참여 인원 기준 집계")
         AllocationStatus allocationStatus
     ) {
     }
@@ -46,18 +36,12 @@ public record ProjectQuotaManagementInfo(
                          }
     public record PartSummary(
         ChallengerPart part,
-        @Deprecated(since = "2026-11-12", forRemoval = true)
-        @Schema(deprecated = true,
-            description = "지부 파트 인원. 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr")
+        @Schema(description = "중앙 확정 참여 인원 기준 집계")
         long availableCount,
         long allocatedQuota,
-        @Deprecated(since = "2026-11-12", forRemoval = true)
-        @Schema(deprecated = true,
-            description = "allocatedQuota - availableCount. 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr")
+        @Schema(description = "중앙 확정 참여 인원 기준 집계")
         long difference,
-        @Deprecated(since = "2026-11-12", forRemoval = true)
-        @Schema(deprecated = true,
-            description = "difference의 부호. 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr")
+        @Schema(description = "중앙 확정 참여 인원 기준 집계")
         AllocationStatus allocationStatus
     ) {
     }

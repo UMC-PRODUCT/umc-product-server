@@ -25,6 +25,7 @@ import com.umc.product.support.fixture.ProjectManualMatchingFixture.Scenario;
 @Component
 @Transactional
 public class ProjectQuotaManagementFixture {
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final ProjectManualMatchingFixture projects;
     private final LoadProjectPort loadProjectPort;
     private final SaveProjectPort saveProjectPort;
@@ -32,9 +33,11 @@ public class ProjectQuotaManagementFixture {
     private final SaveProjectMemberPort saveProjectMemberPort;
     private final SaveProjectMatchingRoundPort saveProjectMatchingRoundPort;
 
-    public ProjectQuotaManagementFixture(ProjectManualMatchingFixture projects, LoadProjectPort loadProjectPort,
+    public ProjectQuotaManagementFixture(org.springframework.jdbc.core.JdbcTemplate jdbc,
+        ProjectManualMatchingFixture projects, LoadProjectPort loadProjectPort,
         SaveProjectPort saveProjectPort, SaveProjectPartQuotaPort saveProjectPartQuotaPort,
         SaveProjectMemberPort saveProjectMemberPort, SaveProjectMatchingRoundPort saveProjectMatchingRoundPort) {
+        this.jdbc = jdbc;
         this.projects = projects;
         this.loadProjectPort = loadProjectPort;
         this.saveProjectPort = saveProjectPort;
@@ -50,6 +53,16 @@ public class ProjectQuotaManagementFixture {
         projects.회원(scenario, "웹 둘", ChallengerPart.WEB_PRODUCT_ENGINEER);
         projects.회원(scenario, "모바일 하나", ChallengerPart.MOBILE_PRODUCT_ENGINEER);
         return scenario;
+    }
+
+    public void 확정인원(Scenario scenario, long plan, long design, long web, long mobile) {
+        var parts = java.util.Map.of(ChallengerPart.PLAN, plan, ChallengerPart.DESIGN, design,
+            ChallengerPart.WEB_PRODUCT_ENGINEER, web, ChallengerPart.MOBILE_PRODUCT_ENGINEER, mobile);
+        parts.forEach((part, count) -> jdbc.update("""
+            INSERT INTO project_matching_population(gisu_id, chapter_id, part, participant_count)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (gisu_id, chapter_id, part) DO UPDATE SET participant_count=EXCLUDED.participant_count
+            """, scenario.gisuId(), scenario.chapterId(), part.name(), count));
     }
 
     public Long 프로젝트(Scenario scenario, String name) {

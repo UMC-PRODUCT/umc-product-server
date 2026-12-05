@@ -57,6 +57,8 @@ class ProjectPartQuotaCommandServiceTest {
 
     @Mock com.umc.product.project.application.service.policy.ProjectDraftQuotaPolicy draftQuotaPolicy;
     @Mock com.umc.product.project.application.access.ProjectQuotaAccessPolicy quotaAccessPolicy;
+    @Mock com.umc.product.project.application.service.policy.ProjectQuotaOccupancyPolicy occupancyPolicy;
+    @Mock com.umc.product.project.application.service.policy.ProjectQuotaCapacityPolicy capacityPolicy;
     @Mock Clock clock;
     @Mock CheckPermissionUseCase checkPermissionUseCase;
     @Mock LockProjectMatchingPort lockProjectMatchingPort;

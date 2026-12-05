@@ -233,8 +233,7 @@ public class ProjectPermissionQueryService implements GetProjectPermissionsUseCa
     private PartQuotaPermissions partQuotaPermissions(SubjectAttributes subject, ProjectCapabilityContext context) {
         boolean canEdit = context.project().getStatus() == ProjectStatus.DRAFT
             ? draftQuotaPolicy.canEdit(context.project(), subject)
-            : context.projectPermission(PermissionType.MANAGE)
-                || quotaAccessPolicy.canManage(subject.toAuthoritySnapshot(), context.project().getGisuId(),
+            : quotaAccessPolicy.canManage(subject.toAuthoritySnapshot(), context.project().getGisuId(),
                     context.project().getChapterId());
         return new PartQuotaPermissions(requirePermission(
             canEdit,

@@ -75,6 +75,8 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void 지부_프로젝트와_파트별_인원을_준비한다() {
         scenario = fixture.기본();
+        permissionFixture.최고관리자(scenario.staffId());
+        fixture.확정인원(scenario, 3, 2, 2, 1);
         authenticate(scenario.staffId());
     }
 
@@ -141,6 +143,7 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @Test
     void 인원과_프로젝트가_없는_지부도_기본_네파트를_영으로_반환한다() throws Exception {
         // given
+        fixture.확정인원(scenario, 0, 0, 0, 0);
         jdbc.update("UPDATE challenger SET part=NULL WHERE gisu_id=?", scenario.gisuId());
         jdbc.update("UPDATE project SET status='ABORTED' WHERE id=?", scenario.projectId());
 
@@ -298,16 +301,16 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @ParameterizedTest
     @EnumSource(value = ChallengerRoleType.class,
         names = {"CENTRAL_OPERATING_TEAM_MEMBER", "CENTRAL_EDUCATION_TEAM_MEMBER"})
-    void 중앙일반운영진이_지부장을_겸하면_소속지부_TO를_수정한다(ChallengerRoleType role) throws Exception {
+    void 중앙일반운영진이_지부장을_겸해도_TO는_수정할_수_없다(ChallengerRoleType role) throws Exception {
         // given
         Long actor = permissionFixture.역할_회원(scenario, role, ChallengerPart.DESIGN);
         permissionFixture.역할_추가(scenario, actor, ChallengerRoleType.CHAPTER_PRESIDENT);
         authenticate(actor);
 
         // when & then
-        assertThat(cell(view(null), "DESIGN").path("canEdit").path("allowed").asBoolean()).isTrue();
-        save(List.of(change(scenario.projectId(), "DESIGN", 2))).andExpect(status().isOk());
-        legacyPut(List.of(Map.of("part", "DESIGN", "quota", 1))).andExpect(status().isOk());
+        assertThat(cell(view(null), "DESIGN").path("canEdit").path("allowed").asBoolean()).isFalse();
+        save(List.of(change(scenario.projectId(), "DESIGN", 2))).andExpect(status().isForbidden());
+        legacyPut(List.of(Map.of("part", "DESIGN", "quota", 1))).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest
@@ -344,6 +347,8 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @Test
     void 지부장은_소속기수_전지부를_조회하고_총괄단과_최고관리자는_정해진_범위를_조회한다() throws Exception {
         // given
+        jdbc.update("DELETE FROM member_system_role WHERE member_id=?", scenario.staffId());
+        authenticate(scenario.staffId());
         Scenario foreign = projects.다른_지부(scenario);
         Scenario otherGisu = projects.다른_기수();
 
@@ -371,7 +376,7 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
         JsonNode defaults = view(null);
         assertThat(defaults.path("chapterId").asLong()).isEqualTo(own.chapterId());
         assertThat(defaults.path("chapters").size()).isEqualTo(2);
-        assertThat(cell(defaults, "DESIGN").path("canEdit").path("allowed").asBoolean()).isTrue();
+        assertThat(cell(defaults, "DESIGN").path("canEdit").path("allowed").asBoolean()).isFalse();
         String body = mockMvc.perform(get(PATH).param("gisuId", scenario.gisuId().toString())
                 .param("chapterId", scenario.chapterId().toString())).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
@@ -397,11 +402,11 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(patch(PATH).contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsBytes(Map.of("gisuId", own.gisuId(), "chapterId", own.chapterId(),
-                "projects", List.of(change(own.projectId(), "DESIGN", 0)))))).andExpect(status().isOk());
+                "projects", List.of(change(own.projectId(), "DESIGN", 0)))))).andExpect(status().isForbidden());
         mockMvc.perform(put("/api/v1/projects/{id}/part-quotas", own.projectId())
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsBytes(Map.of("entries", List.of(Map.of("part", "DESIGN", "quota", 1))))))
-            .andExpect(status().isOk());
+            .andExpect(status().isForbidden());
 
         mockMvc.perform(get(PATH).param("gisuId", otherGisu.gisuId().toString())
             .param("chapterId", otherGisu.chapterId().toString())).andExpect(status().isForbidden());
@@ -443,21 +448,14 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void TO_합계가_지부_파트_인원을_넘어도_여러_프로젝트의_변경을_저장한다() throws Exception {
+    void 확정인원을_초과하는_일괄변경은_전체_롤백한다() throws Exception {
         // given
         Long other = fixture.프로젝트(scenario, "다른 프로젝트");
 
-        // when
-        save(List.of(change(scenario.projectId(), "DESIGN", 2), change(other, "DESIGN", 1)))
-            .andExpect(status().isOk());
-
-        // then
-        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(2);
-        assertThat(quota(other, "DESIGN")).isEqualTo(1);
-        JsonNode design = part(view(null).path("summary"), "DESIGN");
-        assertThat(design.path("availableCount").asLong()).isEqualTo(2);
-        assertThat(design.path("allocatedQuota").asLong()).isEqualTo(3);
-        assertThat(design.path("allocationStatus").asText()).isEqualTo("EXCESS");
+        // when & then
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 2), change(other, "DESIGN", 1))), "PROJECT-0257");
+        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
+        assertThat(quota(other, "DESIGN")).isZero();
     }
 
     @Test
@@ -473,25 +471,25 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 디자인_시작부터_모든_TO를_잠그고_동일값_저장은_유지한다() throws Exception {
+    void 디자인_지원기간에는_디자인과_PM을_잠그고_동일값_저장은_유지한다() throws Exception {
         // given
         schedule(MatchingType.PLAN_DESIGN, -7200, 3600);
 
         // when & then
         var info = view(null);
-        for (String part : List.of("DESIGN", "PLAN", "WEB_PRODUCT_ENGINEER", "MOBILE_PRODUCT_ENGINEER")) {
+        for (String part : List.of("DESIGN", "PLAN")) {
             assertThat(cell(info, part).path("canEdit").path("allowed").asBoolean()).isFalse();
         }
-        denied(save(List.of(change(scenario.projectId(), "WEB_PRODUCT_ENGINEER", 1))), "PROJECT-0250");
-        denied(legacyPut(List.of(Map.of("part", "DESIGN", "quota", 1),
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 2))), "PROJECT-0250");
+        denied(legacyPut(List.of(Map.of("part", "DESIGN", "quota", 2),
             Map.of("part", "WEB_PRODUCT_ENGINEER", "quota", 1))), "PROJECT-0250");
         save(List.of(change(scenario.projectId(), "DESIGN", 1))).andExpect(status().isOk());
         assertThat(quota(scenario.projectId(), "WEB_PRODUCT_ENGINEER")).isZero();
     }
 
     @ParameterizedTest
-    @CsvSource({"-1,false", "0,false", "1,false"})
-    void 삼차_판정_마감이_지나도_TO_수정을_재개하지_않는다(long deadlineOffset, boolean allowed) throws Exception {
+    @CsvSource({"-1,false", "0,true", "1,true"})
+    void 삼차_판정_마감까지_TO를_수정할_수_있다(long deadlineOffset, boolean allowed) throws Exception {
         // given
         schedule(MatchingType.PLAN_DESIGN, -7200, deadlineOffset);
 
@@ -571,18 +569,18 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 지부_이동을_인원_현황에_반영한다() throws Exception {
+    void 지부_이동이_확정인원을_자동으로_바꾸지_않는다() throws Exception {
         // given
         Scenario destination = projects.다른_지부(scenario);
         projects.매칭지부_이동(scenario, destination);
 
         // when & then
-        assertThat(part(view(null).path("summary"), "DESIGN").path("availableCount").asLong()).isEqualTo(1);
+        assertThat(part(view(null).path("summary"), "DESIGN").path("availableCount").asLong()).isEqualTo(2);
         authenticate(destination.staffId());
         JsonNode result = objectMapper.readTree(mockMvc.perform(get(PATH).param("gisuId", scenario.gisuId().toString())
             .param("chapterId", destination.chapterId().toString())).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString()).path("result");
-        assertThat(part(result.path("summary"), "DESIGN").path("availableCount").asLong()).isEqualTo(2);
+        assertThat(part(result.path("summary"), "DESIGN").path("availableCount").asLong()).isZero();
     }
 
     @Test
@@ -609,12 +607,13 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
             .isInstanceOf(ProjectDomainException.class)
             .extracting("baseCode").isEqualTo(ProjectErrorCode.PROJECT_PART_QUOTA_INVALID_REQUEST);
         assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
+        fixture.확정인원(scenario, 3, ProjectPartQuota.MAX_QUOTA, 2, 1);
         save(List.of(change(scenario.projectId(), "DESIGN", ProjectPartQuota.MAX_QUOTA))).andExpect(status().isOk());
         assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(ProjectPartQuota.MAX_QUOTA);
     }
 
     @Test
-    void 해제예약자는_최소_TO에서_제외하지만_매칭후_TO_변경은_잠근다() throws Exception {
+    void 해제예약자는_최소_TO에서_제외하고_랜덤기간에_TO를_줄인다() throws Exception {
         // given
         fixture.해제예약(scenario, NOW);
 
@@ -624,8 +623,8 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(design.path("currentCount").asLong()).isEqualTo(1);
         assertThat(design.path("minimumQuota").asLong()).isZero();
-        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), "PROJECT-0250");
-        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
+        save(List.of(change(scenario.projectId(), "DESIGN", 0))).andExpect(status().isOk());
+        assertThat(quota(scenario.projectId(), "DESIGN")).isZero();
         assertThat(cell(view(null), "DESIGN").path("currentCount").asLong()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM project_member WHERE project_id=? AND member_id=?",
             String.class, scenario.projectId(), scenario.candidateId())).isEqualTo("ACTIVE");
@@ -641,21 +640,21 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
 
         // when & then
         assertThat(cell(view(null), "DESIGN").path("minimumQuota").asLong()).isEqualTo(1);
-        denied(save(List.of(change(scenario.projectId(), "DESIGN", 1))), "PROJECT-0250");
-        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), "PROJECT-0250");
-        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(2);
+        save(List.of(change(scenario.projectId(), "DESIGN", 1))).andExpect(status().isOk());
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), "PROJECT-0252");
+        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
     }
 
     @Test
-    void 기존_PUT도_조정기간에_TO를_변경할_수_없다() throws Exception {
+    void 기존_PUT도_조정기간에_TO를_변경할_수_있다() throws Exception {
         // given
         fixture.해제예약(scenario, NOW);
 
         // when
-        denied(legacyPut(List.of(Map.of("part", "WEB_PRODUCT_ENGINEER", "quota", 1))), "PROJECT-0250");
+        legacyPut(List.of(Map.of("part", "WEB_PRODUCT_ENGINEER", "quota", 1))).andExpect(status().isOk());
 
         // then
-        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
+        assertThat(quota(scenario.projectId(), "DESIGN")).isZero();
     }
 
     @Test
@@ -824,6 +823,40 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
         assertThat(part(info.path("summary"), "PLAN").path("availableCount").asLong()).isEqualTo(3);
         assertThat(part(info.path("summary"), "DESIGN").path("availableCount").asLong()).isEqualTo(2);
         assertThat(info.path("totals").path("availableCount").asLong()).isEqualTo(8);
+    }
+
+    @Test
+    void 일괄저장은_다른_프로젝트에서_줄인_TO를_같은_요청에서_사용한다() throws Exception {
+        // given
+        Long other = fixture.프로젝트(scenario, "정원을 옮길 프로젝트");
+        fixture.정원(other, ChallengerPart.DESIGN, 1);
+
+        // when
+        save(List.of(change(scenario.projectId(), "DESIGN", 2), change(other, "DESIGN", 0)))
+            .andExpect(status().isOk());
+
+        // then
+        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(2);
+        assertThat(quota(other, "DESIGN")).isZero();
+    }
+
+    @Test
+    void 확정인원이_등록되지_않으면_가입인원으로_대신_저장하지_않는다() throws Exception {
+        // given
+        jdbc.update("DELETE FROM project_matching_population WHERE gisu_id=?", scenario.gisuId());
+
+        // when & then
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 2))), "PROJECT-0256");
+        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
+    }
+
+    @Test
+    void 새_가입자가_생겨도_중앙_확정인원은_변하지_않는다() throws Exception {
+        // given
+        projects.회원(scenario, "추가 가입자", ChallengerPart.DESIGN);
+
+        // when & then
+        assertThat(part(view(null).path("summary"), "DESIGN").path("availableCount").asLong()).isEqualTo(2);
     }
 
     private void schedule(MatchingType type, long firstStart, long thirdDeadline) {
