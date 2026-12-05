@@ -59,9 +59,11 @@ public class RecruitingSchoolV2Controller {
     public SchoolDetailInfo register(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @RequestBody @Valid RecruitingSchoolV2Request.Register request
     ) {
-        return manageSchools.register(member.getMemberId(), gisuId, request.schoolId(), request.toCommand());
+        return manageSchools.register(member.getMemberId(), gisuId, challengerRoleId, request.schoolId(),
+            request.toCommand());
     }
 
     @PatchMapping("/schools/{schoolId}")
@@ -73,10 +75,12 @@ public class RecruitingSchoolV2Controller {
     public SchoolDetailInfo update(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @PathVariable @Positive Long schoolId,
         @RequestBody @Valid RecruitingSchoolV2Request.Update request
     ) {
-        return manageSchools.update(member.getMemberId(), gisuId, schoolId, request.toCommand(), request.removeLogo());
+        return manageSchools.update(member.getMemberId(), gisuId, challengerRoleId, schoolId, request.toCommand(),
+            request.removeLogo());
     }
 
     @DeleteMapping("/schools/{schoolId}")
@@ -89,9 +93,10 @@ public class RecruitingSchoolV2Controller {
     public void remove(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @PathVariable @Positive Long schoolId
     ) {
-        manageSchools.remove(member.getMemberId(), gisuId, schoolId);
+        manageSchools.remove(member.getMemberId(), gisuId, challengerRoleId, schoolId);
     }
 
     @GetMapping("/schools")
@@ -103,14 +108,15 @@ public class RecruitingSchoolV2Controller {
     public SchoolPageResponse list(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
-                @RequestParam(required = false) @Positive Long chapterId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
+        @RequestParam(required = false) @Positive Long chapterId,
         @RequestParam(required = false) String keyword,
         @RequestParam(defaultValue = "NAME_ASC") SchoolSort sort,
         @RequestParam(defaultValue = "0") @PositiveOrZero int page,
         @RequestParam(defaultValue = "20") @Positive @Max(100) int size
     ) {
         return SchoolPageResponse.from(
-            schools.search(member.getMemberId(), gisuId, chapterId, keyword, sort, page, size));
+            schools.search(member.getMemberId(), gisuId, challengerRoleId, chapterId, keyword, sort, page, size));
     }
 
     @GetMapping("/schools/{schoolId}")
@@ -122,9 +128,10 @@ public class RecruitingSchoolV2Controller {
     public SchoolResponse detail(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @PathVariable @Positive Long schoolId
     ) {
-        return SchoolResponse.from(schools.getById(member.getMemberId(), gisuId, schoolId));
+        return SchoolResponse.from(schools.getById(member.getMemberId(), gisuId, challengerRoleId, schoolId));
     }
 
     @PostMapping("/school-logo-uploads")
@@ -136,11 +143,12 @@ public class RecruitingSchoolV2Controller {
     public FileUploadInfo prepareLogo(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @RequestParam(required = false) @Positive Long schoolId,
         @RequestBody @Valid PrepareSchoolLogoV2Request request
     ) {
-        return logos.prepare(member.getMemberId(), gisuId, schoolId, request.fileName(), request.contentType(),
-            request.fileSize());
+        return logos.prepare(member.getMemberId(), gisuId, challengerRoleId, schoolId, request.fileName(),
+            request.contentType(), request.fileSize());
     }
 
     @PutMapping("/school-logo-uploads/{fileId}/confirmation")
@@ -152,10 +160,11 @@ public class RecruitingSchoolV2Controller {
     public SchoolLogoConfirmationResponse confirmLogo(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
         @PathVariable String fileId,
         @RequestParam(required = false) @Positive Long schoolId
     ) {
-        logos.confirm(member.getMemberId(), gisuId, schoolId, fileId);
+        logos.confirm(member.getMemberId(), gisuId, challengerRoleId, schoolId, fileId);
         return new SchoolLogoConfirmationResponse(fileId);
     }
 

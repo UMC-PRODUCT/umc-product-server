@@ -35,10 +35,10 @@ public class RecruitingSchoolV2QueryService implements RecruitingSchoolV2QueryUs
     private final GetMemberUseCase members;
 
     @Override
-    public Page<RecruitingSchoolV2Info> search(Long memberId, Long gisuId, Long chapterId, String keyword,
+    public Page<RecruitingSchoolV2Info> search(Long memberId, Long gisuId,
+                                               Long challengerRoleId, Long chapterId, String keyword,
                                                SchoolSort sort, int page, int size) {
-        var scope = access.inGisu(memberId, gisuId);
-        RecruitingSettingsSchoolAccess.require(scope.isStaff());
+        var scope = access.inGisu(memberId, gisuId, challengerRoleId);
         String term = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
         var matching = schools.listByGisu(gisuId).stream()
             .filter(school -> chapterId == null || Objects.equals(chapterId, school.chapterId()))
@@ -55,9 +55,8 @@ public class RecruitingSchoolV2QueryService implements RecruitingSchoolV2QueryUs
     }
 
     @Override
-    public RecruitingSchoolV2Info getById(Long memberId, Long gisuId, Long schoolId) {
-        var scope = access.inGisu(memberId, gisuId);
-        RecruitingSettingsSchoolAccess.require(scope.isStaff());
+    public RecruitingSchoolV2Info getById(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId) {
+        var scope = access.inGisu(memberId, gisuId, challengerRoleId);
         return toInfo(schools.getByGisuAndSchool(gisuId, schoolId), scope, countMembers(gisuId));
     }
 

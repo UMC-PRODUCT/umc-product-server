@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.GetSchoolParticipationUseCase;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingSchoolLogoV2UseCase;
+import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
 import com.umc.product.recruiting.application.service.RecruitingSettingsSchoolAccess;
 import com.umc.product.storage.application.port.in.command.ManageFileUseCase;
 import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
@@ -25,25 +26,26 @@ public class RecruitingSchoolLogoV2CommandService implements ManageRecruitingSch
     private final ManageFileUseCase files;
 
     @Override
-    public FileUploadInfo prepare(Long memberId, Long gisuId, Long schoolId, String fileName,
+    public FileUploadInfo prepare(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId, String fileName,
                                   String contentType, Long fileSize) {
-        requireWrite(memberId, gisuId, schoolId);
+        requireWrite(memberId, gisuId, challengerRoleId, schoolId);
         return files.getFileUploadUrl(PrepareFileUploadCommand.schoolLogo(fileName, contentType, fileSize, memberId));
     }
 
     @Override
-    public void confirm(Long memberId, Long gisuId, Long schoolId, String fileId) {
-        requireWrite(memberId, gisuId, schoolId);
+    public void confirm(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId, String fileId) {
+        requireWrite(memberId, gisuId, challengerRoleId, schoolId);
         files.confirmUploadForOwner(fileId, memberId, FileCategory.SCHOOL_LOGO);
     }
 
-    private void requireWrite(Long memberId, Long gisuId, Long schoolId) {
+    private void requireWrite(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId) {
         if (schoolId == null) {
-            RecruitingSettingsSchoolAccess.require(schoolAccess.inGisu(memberId, gisuId).centralMember());
+            RecruitingSettingsRoleSelection.require(schoolAccess.inGisu(memberId, gisuId, challengerRoleId)
+            .role().centralMember());
             gisus.getById(gisuId);
             return;
         }
-        schoolAccess.requireEdit(memberId, gisuId, schoolId);
+        schoolAccess.requireEdit(memberId, gisuId, challengerRoleId, schoolId);
         schools.getByGisuAndSchool(gisuId, schoolId);
     }
 }

@@ -6,9 +6,11 @@ import com.umc.product.organization.application.port.in.query.dto.school.SchoolD
 
 public interface ManageRecruitingSchoolV2UseCase {
 
-    SchoolDetailInfo register(Long memberId, Long gisuId, Long schoolId, CreateSchoolCommand command);
+    SchoolDetailInfo register(Long memberId, Long gisuId,
+                              Long challengerRoleId, Long schoolId, CreateSchoolCommand command);
 
-    SchoolDetailInfo update(Long memberId, Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo);
+    SchoolDetailInfo update(Long memberId, Long gisuId,
+                            Long challengerRoleId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo);
 
-    void remove(Long memberId, Long gisuId, Long schoolId);
+    void remove(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId);
 }
