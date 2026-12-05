@@ -3,12 +3,9 @@ package com.umc.product.test.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,16 +19,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.umc.product.common.domain.enums.ChallengerPart;
-import com.umc.product.member.application.port.in.query.GetMemberUseCase;
-import com.umc.product.project.application.port.in.command.CreateProjectMatchingRoundUseCase;
-import com.umc.product.project.application.port.in.command.PublishProjectUseCase;
-import com.umc.product.project.application.port.in.command.UpdatePartQuotasUseCase;
-import com.umc.product.project.application.port.in.command.dto.CreateProjectMatchingRoundCommand;
-import com.umc.product.project.application.port.in.command.dto.PublishProjectCommand;
-import com.umc.product.project.application.port.in.command.dto.UpdatePartQuotasCommand;
-import com.umc.product.project.domain.enums.MatchingPhase;
-import com.umc.product.project.domain.enums.MatchingType;
+import com.umc.product.project.adapter.out.scheduler.MatchingRoundDeadlineScheduler;
 import com.umc.product.support.IntegrationTestSupport;
 
 /**
@@ -45,19 +33,16 @@ import com.umc.product.support.IntegrationTestSupport;
 @Import(CheapPasswordEncoderConfig.class)
 class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
 
-    @Autowired private GetMemberUseCase getMemberUseCase;
-    @Autowired private UpdatePartQuotasUseCase updatePartQuotasUseCase;
-    @Autowired private PublishProjectUseCase publishProjectUseCase;
-    @Autowired private CreateProjectMatchingRoundUseCase createProjectMatchingRoundUseCase;
+    @Autowired private MatchingRoundDeadlineScheduler scheduler;
     @Autowired private TransactionTemplate transactionTemplate;
 
     private static final String QUOKKA = "쿼카";
     private static final List<String> PROJECT_TABLES = List.of(
         "project", "project_part_quota", "project_application_form", "form", "question", "project_member",
-        "project_application", "form_response", "answer", "answer_choice");
+        "project_application", "form_response", "answer", "answer_choice", "project_matching_round");
 
     @Test
-    @DisplayName("빈 DB에서 QA 계정, 출발선, 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 만들고, 각 단계를 다시 부르면 아무것도 바꾸지 않는다")
+    @DisplayName("빈 DB에서 QA 계정과 디자인 매칭이 끝난 출발선을 만들고 쿼카 1차 개발 차수의 봇 지원·결정을 차례로 하며, 각 단계를 다시 부르면 아무것도 바꾸지 않는다")
     void rehearsalFromEmptyDatabase() throws Exception {
         // given
         JsonNode qa = post("/test/seed/qa").path("steps");
@@ -68,29 +53,63 @@ class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
 
         // then
         assertThat(line.path("failed").asInt()).as(line.toPrettyString()).isZero();
+        assertThat(line.path("failedChapters").asInt()).as(line.path("chapters").toPrettyString()).isZero();
         assertThat(line.path("applied").asInt()).isEqualTo(59);
         assertThat(countByChapterAndStatus()).containsExactlyInAnyOrderEntriesOf(Map.of(
-            "캥거루:IN_PROGRESS", 9L, "쿼카:IN_PROGRESS", 15L, "수달:IN_PROGRESS", 9L, "아홀로틀:IN_PROGRESS", 9L,
-            "티라노:IN_PROGRESS", 7L, "캥거루:PENDING_REVIEW", 2L, "쿼카:PENDING_REVIEW", 2L, "수달:PENDING_REVIEW", 2L,
-            "아홀로틀:PENDING_REVIEW", 2L, "티라노:PENDING_REVIEW", 2L));
-        assertThat(count("""
-            SELECT count(*) FROM project_part_quota q JOIN project p ON p.id = q.project_id
-            WHERE p.status = 'PENDING_REVIEW'
-            """)).isZero();
+            "캥거루:IN_PROGRESS", 11L, "쿼카:IN_PROGRESS", 17L, "수달:IN_PROGRESS", 11L, "아홀로틀:IN_PROGRESS", 11L,
+            "티라노:IN_PROGRESS", 9L));
         assertThat(count("""
             SELECT count(*) FROM project p
             WHERE (SELECT count(*) FROM project_part_quota q
                    WHERE q.project_id = p.id AND q.part IN ('WEB_PRODUCT_ENGINEER', 'MOBILE_PRODUCT_ENGINEER')) <> 1
-              AND p.status = 'IN_PROGRESS'
+               OR (SELECT count(*) FROM project_part_quota q
+                   WHERE q.project_id = p.id AND q.part = 'DESIGN' AND q.quota = 1) <> 1
             """)).isZero();
         assertThat(count("""
             SELECT count(DISTINCT external_link) FROM project
             WHERE external_link LIKE 'https://example.com/umc-rehearsal/plan/%'
             """)).isEqualTo(59);
+
+        assertThat(count("""
+            SELECT count(*) FROM project_matching_round
+            WHERE type = 'PLAN_DESIGN' AND result_publish_at < now()
+              AND auto_decision_executed_at IS NOT NULL AND result_published_at IS NOT NULL
+            """)).as("지부마다 디자인 4차수가 발표까지 끝나 있다").isEqualTo(20);
+        assertThat(count("""
+            SELECT count(*) FROM project_matching_round
+            WHERE type = 'PLAN_DEVELOPER' AND starts_at > now()
+              AND auto_decision_executed_at IS NULL AND result_published_at IS NULL
+            """)).as("지부마다 개발자 4차수가 아직 시작 전이다").isEqualTo(20);
+        assertThat(ids("""
+            SELECT id FROM project_matching_round WHERE type = 'PLAN_DEVELOPER' AND phase <> 'RANDOM_MATCHING'
+            """)).as("1~3차 선발 마감 알람이 운영 차수 등록과 같이 걸려 있다").hasSize(15).allMatch(scheduler::isScheduled);
+        assertThat(count("""
+            SELECT count(*) FROM project_member pm
+            JOIN project p ON p.id = pm.project_id
+            JOIN project_matching_round r ON r.id = pm.assigned_matching_round_id
+            WHERE pm.part = 'DESIGN' AND pm.status = 'ACTIVE' AND pm.project_application_id IS NULL
+              AND r.type = 'PLAN_DESIGN' AND r.chapter_id = p.chapter_id
+              AND pm.decided_member_id = p.product_owner_member_id
+            """)).as("프로젝트마다 디자이너 1명이 디자인 차수 선발 팀원으로 들어가 있다").isEqualTo(59);
+        assertThat(count("SELECT count(*) FROM project_member")).as("개발자는 아직 팀이 없다").isEqualTo(59);
+        assertThat(count("SELECT count(DISTINCT member_id) FROM project_member")).isEqualTo(59);
+        assertThat(count("""
+            SELECT count(*) FROM project_member pm JOIN challenger ch ON ch.member_id = pm.member_id
+            WHERE ch.part <> 'DESIGN'
+            """)).isZero();
+
         JsonNode kangaroo = line.path("chapters").get(0);
         assertThat(kangaroo.path("chapter").asText()).isEqualTo("캥거루");
+        assertThat(kangaroo.path("applied").toString()).isEqualTo(
+            "[\"INSERT_DESIGN_ROUNDS\",\"PLACE_DESIGNERS\",\"REGISTER_DEVELOPER_ROUNDS\"]");
         assertThat(List.of("DESIGN", "WEB_PRODUCT_ENGINEER", "MOBILE_PRODUCT_ENGINEER").stream()
-            .map(part -> kangaroo.path("quotaTotals").path(part).asInt())).containsExactly(8, 37, 13);
+            .map(part -> kangaroo.path("quotaTotals").path(part).asInt())).containsExactly(11, 54, 19);
+        assertThat(kangaroo.path("designers").path("withTeam").asInt()).isEqualTo(11);
+        assertThat(kangaroo.path("designers").path("teamless")).hasSize(1);
+        assertThat(kangaroo.path("designers").path("projectsWithoutDesigner")).isEmpty();
+        assertThat(kangaroo.path("designRounds").findValuesAsText("published")).containsOnly("true").hasSize(4);
+        assertThat(kangaroo.path("developerRounds").findValuesAsText("phase"))
+            .containsExactly("FIRST", "SECOND", "THIRD", "RANDOM_MATCHING");
         assertThat(kangaroo.path("withoutProject").toString())
             .isEqualTo("[\"hansung_g11_qa13@university.neordinary.com\","
                 + "\"hansung_g11_qa26@university.neordinary.com\"]");
@@ -101,17 +120,14 @@ class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
 
         // then
         assertThat(again.path("unchanged").asInt()).as(again.toPrettyString()).isEqualTo(59);
+        assertThat(again.path("chapters").findValues("applied")).allMatch(applied -> applied.isEmpty());
         assertThat(tableCounts()).isEqualTo(afterLine);
 
         // given
-        Long superadmin = memberId("superadmin@university.neordinary.com");
-        publishQaProjects(QUOKKA, superadmin);
-        Instant start = Instant.now().plus(1, ChronoUnit.DAYS);
-        Long roundId = createProjectMatchingRoundUseCase.create(CreateProjectMatchingRoundCommand.builder()
-            .requesterMemberId(superadmin).name("쿼카 1차 개발").type(MatchingType.PLAN_DEVELOPER)
-            .phase(MatchingPhase.FIRST).chapterId(chapterId(QUOKKA)).startsAt(start)
-            .endsAt(start.plus(1, ChronoUnit.DAYS)).decisionDeadline(start.plus(2, ChronoUnit.DAYS))
-            .resultPublishAt(start.plus(3, ChronoUnit.DAYS)).build());
+        Long roundId = ids("""
+            SELECT r.id FROM project_matching_round r JOIN chapter c ON c.id = r.chapter_id
+            WHERE c.name = '%s' AND r.type = 'PLAN_DEVELOPER' AND r.phase = 'FIRST'
+            """.formatted(QUOKKA)).getFirst();
 
         // when
         JsonNode summary = get("/test/seed/matching/rounds/" + roundId + "/summary");
@@ -219,37 +235,11 @@ class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
         return values.stream().mapToInt(Integer::parseInt).sum();
     }
 
-    private void publishQaProjects(String chapter, Long superadmin) {
-        List<Long> projectIds = ids("""
-            SELECT p.id FROM project p JOIN chapter c ON c.id = p.chapter_id
-            WHERE c.name = '%s' AND p.status = 'PENDING_REVIEW' ORDER BY p.id
-            """.formatted(chapter));
-        List<ChallengerPart> parts = List.of(
-            ChallengerPart.WEB_PRODUCT_ENGINEER, ChallengerPart.MOBILE_PRODUCT_ENGINEER);
-        for (int index = 0; index < projectIds.size(); index++) {
-            Long projectId = projectIds.get(index);
-            updatePartQuotasUseCase.update(UpdatePartQuotasCommand.builder().projectId(projectId)
-                .requesterMemberId(superadmin)
-                .entries(List.of(UpdatePartQuotasCommand.Entry.builder().part(parts.get(index)).quota(3L).build()))
-                .build());
-            publishProjectUseCase.publish(PublishProjectCommand.builder().projectId(projectId)
-                .requesterMemberId(superadmin).build());
-        }
-    }
-
     private JsonNode get(String path) throws Exception {
         String response = mockMvc.perform(MockMvcRequestBuilders.get(path))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response).path("result");
-    }
-
-    private Long memberId(String email) {
-        return getMemberUseCase.findIdsByEmails(Set.of(email)).get(email);
-    }
-
-    private Long chapterId(String chapter) {
-        return ids("SELECT id FROM chapter WHERE name = '%s'".formatted(chapter)).getFirst();
     }
 
     @SuppressWarnings("unchecked")

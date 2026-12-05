@@ -88,11 +88,7 @@ public final class RehearsalCast {
     }
 
     public List<RosterKey> plannersInRosterOrder(String chapter) {
-        return roster.entries().stream()
-            .filter(entry -> entry.hasPart(ChallengerPart.PLAN))
-            .filter(entry -> matchingChapter(entry.key()).filter(chapter::equals).isPresent())
-            .map(RosterEntry::key)
-            .toList();
+        return inRosterOrder(chapter, ChallengerPart.PLAN);
     }
 
     public StartingLinePlan startingLine(String chapter) {
@@ -104,7 +100,16 @@ public final class RehearsalCast {
         return new StartingLinePlan(chapter,
             planners.subList(owners, planners.size()),
             planners.subList(0, QA_PROJECTS),
-            planners.subList(QA_PROJECTS, owners));
+            planners.subList(QA_PROJECTS, owners),
+            inRosterOrder(chapter, ChallengerPart.DESIGN));
+    }
+
+    private List<RosterKey> inRosterOrder(String chapter, ChallengerPart part) {
+        return roster.entries().stream()
+            .filter(entry -> entry.hasPart(part))
+            .filter(entry -> matchingChapter(entry.key()).filter(chapter::equals).isPresent())
+            .map(RosterEntry::key)
+            .toList();
     }
 
     public List<QaReservedApplicant> qaReserved(String chapter) {
