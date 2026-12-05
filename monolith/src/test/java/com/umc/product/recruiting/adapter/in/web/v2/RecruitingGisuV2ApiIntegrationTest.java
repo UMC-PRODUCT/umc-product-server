@@ -113,7 +113,7 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.result.canDelete").value(false));
         mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.result[*].generation").value(hasItem(gisu.getGeneration().intValue())));
+            .andExpect(jsonPath("$.result[*].generation").value(hasItem(gisu.getGeneration().toString())));
         mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                 .param("challengerRoleId", role.getId().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
