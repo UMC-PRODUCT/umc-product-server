@@ -139,20 +139,24 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
 
         Long staffId = members.일반("curriculum-school-staff").getId();
         var challenger = challengers.챌린저(staffId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId);
-        roles.학교_회장(challenger.getId(), 1L, gisuId);
+        String schoolRoleId = roles.학교_회장(challenger.getId(), 1L, gisuId).getId().toString();
+        roles.중앙운영사무국_일반_운영진(challenger.getId(), gisuId);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(staffId);
 
-        mockMvc.perform(get(path + "/curriculums").headers(headers()))
+        mockMvc.perform(get(path + "/curriculums").headers(headers()).param("challengerRoleId", schoolRoleId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result[0].weeks[0].weekNo").value(2))
             .andExpect(jsonPath("$.result[0].weeks[0].workbookCount").value(2))
             .andExpect(jsonPath("$.result[0].weeks[0].missionCount").value(2));
-        mockMvc.perform(get(path + "/curriculums/" + curriculum.path("curriculumId").asLong()).headers(headers()))
+        mockMvc.perform(get(path + "/curriculums/" + curriculum.path("curriculumId").asLong()).headers(headers())
+                .param("challengerRoleId", schoolRoleId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.weeks[0].workbooks[0].missions[0].title").value("개념 확인"))
             .andExpect(jsonPath("$.result.weeks[0].workbooks[1].missions[0].title").value("링크 제출"));
-        mockMvc.perform(get(endpoint).headers(headers())).andExpect(status().isForbidden());
-        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(draft))
+        mockMvc.perform(get(endpoint).headers(headers())
+                .param("challengerRoleId", schoolRoleId)).andExpect(status().isForbidden());
+        mockMvc.perform(put(endpoint).headers(headers())
+                .param("challengerRoleId", schoolRoleId).contentType(MediaType.APPLICATION_JSON).content(draft))
             .andExpect(status().isForbidden());
 
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);

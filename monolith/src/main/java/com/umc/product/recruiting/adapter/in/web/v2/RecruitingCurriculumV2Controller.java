@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.common.domain.enums.ChallengerPart;
@@ -44,9 +45,10 @@ public class RecruitingCurriculumV2Controller {
     )
     public PartInfo replacePart(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                                 @PathVariable @Positive Long gisuId,
+                                @RequestParam(required = false) @Positive Long challengerRoleId,
                                 @PathVariable ChallengerPart part,
                                 @RequestBody @Valid ReplaceRecruitingCurriculumV2Request request) {
-        return replaceCurriculum.replace(member.getMemberId(), gisuId, part, request.toCommand());
+        return replaceCurriculum.replace(member.getMemberId(), gisuId, challengerRoleId, part, request.toCommand());
     }
 
     @GetMapping
@@ -56,8 +58,9 @@ public class RecruitingCurriculumV2Controller {
         description = "대상 기수의 운영진이 파트별 커리큘럼과 주차별 워크북·미션 수를 조회합니다."
     )
     public List<SummaryInfo> list(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
-                                @PathVariable @Positive Long gisuId) {
-        return curriculums.list(member.getMemberId(), gisuId);
+                                @PathVariable @Positive Long gisuId,
+                                @RequestParam(required = false) @Positive Long challengerRoleId) {
+        return curriculums.list(member.getMemberId(), gisuId, challengerRoleId);
     }
 
     @GetMapping("/{curriculumId}")
@@ -68,8 +71,9 @@ public class RecruitingCurriculumV2Controller {
     )
     public DetailInfo getById(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                               @PathVariable @Positive Long gisuId,
+                              @RequestParam(required = false) @Positive Long challengerRoleId,
                               @PathVariable @Positive Long curriculumId) {
-        return curriculums.getById(member.getMemberId(), gisuId, curriculumId);
+        return curriculums.getById(member.getMemberId(), gisuId, challengerRoleId, curriculumId);
     }
 
     @GetMapping("/parts/{part}")
@@ -80,7 +84,8 @@ public class RecruitingCurriculumV2Controller {
     )
     public PartInfo getPart(@Parameter(hidden = true) @CurrentMember MemberPrincipal member,
                            @PathVariable @Positive Long gisuId,
+                           @RequestParam(required = false) @Positive Long challengerRoleId,
                            @PathVariable ChallengerPart part) {
-        return curriculums.getPart(member.getMemberId(), gisuId, part);
+        return curriculums.getPart(member.getMemberId(), gisuId, challengerRoleId, part);
     }
 }

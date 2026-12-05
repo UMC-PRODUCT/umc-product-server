@@ -9,9 +9,9 @@ import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettin
 
 public interface GetRecruitingCurriculumV2UseCase {
 
-    List<SummaryInfo> list(Long memberId, Long gisuId);
+    List<SummaryInfo> list(Long memberId, Long gisuId, Long challengerRoleId);
 
-    DetailInfo getById(Long memberId, Long gisuId, Long curriculumId);
+    DetailInfo getById(Long memberId, Long gisuId, Long challengerRoleId, Long curriculumId);
 
-    PartInfo getPart(Long memberId, Long gisuId, ChallengerPart part);
+    PartInfo getPart(Long memberId, Long gisuId, Long challengerRoleId, ChallengerPart part);
 }
