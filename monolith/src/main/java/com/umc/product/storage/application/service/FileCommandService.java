@@ -149,9 +149,28 @@ public class FileCommandService implements ManageFileUseCase, StoreGeneratedFile
     @Override
     @Transactional
     public void confirmUpload(String fileId) {
-        FileMetadata metadata = loadFileMetadataPort.findByFileIdForUpdate(fileId)
-            .orElseThrow(() -> new StorageException(StorageErrorCode.FILE_NOT_FOUND));
+        confirm(fileId, loadForConfirmation(fileId));
+    }
 
+    @Override
+    @Transactional
+    public void confirmUploadForOwner(String fileId, Long memberId, FileCategory category) {
+        FileMetadata metadata = loadForConfirmation(fileId);
+        if (memberId == null || !Objects.equals(metadata.getUploadedMemberId(), memberId)
+            || metadata.getCategory() != category) {
+            throw new StorageException(StorageErrorCode.FILE_USE_FORBIDDEN);
+        }
+        if (!metadata.isUploaded()) {
+            confirm(fileId, metadata);
+        }
+    }
+
+    private FileMetadata loadForConfirmation(String fileId) {
+        return loadFileMetadataPort.findByFileIdForUpdate(fileId)
+            .orElseThrow(() -> new StorageException(StorageErrorCode.FILE_NOT_FOUND));
+    }
+
+    private void confirm(String fileId, FileMetadata metadata) {
         if (metadata.isUploaded()) {
             throw new StorageException(StorageErrorCode.FILE_ALREADY_UPLOADED);
         }
@@ -259,6 +278,7 @@ public class FileCommandService implements ManageFileUseCase, StoreGeneratedFile
         if (!command.category().isAllowedSize(command.fileSize())) {
             throw new StorageException(StorageErrorCode.FILE_SIZE_EXCEEDED);
         }
+        validateSchoolLogoContentType(command.category(), extension, command.contentType());
     }
 
     private void validateGeneratedFile(StoreGeneratedFileCommand command) {
@@ -268,6 +288,23 @@ public class FileCommandService implements ManageFileUseCase, StoreGeneratedFile
         }
         if (!command.category().isAllowedSize(command.fileSize())) {
             throw new StorageException(StorageErrorCode.FILE_SIZE_EXCEEDED);
+        }
+        validateSchoolLogoContentType(command.category(), extension, command.contentType());
+    }
+
+    private void validateSchoolLogoContentType(FileCategory category, String extension, String contentType) {
+        if (category != FileCategory.SCHOOL_LOGO) {
+            return;
+        }
+        String expected = switch (extension) {
+            case "png" -> "image/png";
+            case "svg" -> "image/svg+xml";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            default -> throw new StorageException(StorageErrorCode.INVALID_FILE_EXTENSION);
+        };
+        if (!expected.equalsIgnoreCase(contentType)) {
+            throw new StorageException(StorageErrorCode.INVALID_CONTENT_TYPE);
         }
     }
 
