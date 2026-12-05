@@ -75,7 +75,6 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void 지부_프로젝트와_파트별_인원을_준비한다() {
         scenario = fixture.기본();
-        permissionFixture.최고관리자(scenario.staffId());
         fixture.확정인원(scenario, 3, 2, 2, 1);
         authenticate(scenario.staffId());
     }
@@ -301,16 +300,16 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @ParameterizedTest
     @EnumSource(value = ChallengerRoleType.class,
         names = {"CENTRAL_OPERATING_TEAM_MEMBER", "CENTRAL_EDUCATION_TEAM_MEMBER"})
-    void 중앙일반운영진이_지부장을_겸해도_TO는_수정할_수_없다(ChallengerRoleType role) throws Exception {
+    void 중앙일반운영진이_지부장을_겸하면_소속지부_TO를_수정한다(ChallengerRoleType role) throws Exception {
         // given
         Long actor = permissionFixture.역할_회원(scenario, role, ChallengerPart.DESIGN);
         permissionFixture.역할_추가(scenario, actor, ChallengerRoleType.CHAPTER_PRESIDENT);
         authenticate(actor);
 
         // when & then
-        assertThat(cell(view(null), "DESIGN").path("canEdit").path("allowed").asBoolean()).isFalse();
-        save(List.of(change(scenario.projectId(), "DESIGN", 2))).andExpect(status().isForbidden());
-        legacyPut(List.of(Map.of("part", "DESIGN", "quota", 1))).andExpect(status().isForbidden());
+        assertThat(cell(view(null), "DESIGN").path("canEdit").path("allowed").asBoolean()).isTrue();
+        save(List.of(change(scenario.projectId(), "DESIGN", 2))).andExpect(status().isOk());
+        legacyPut(List.of(Map.of("part", "DESIGN", "quota", 1))).andExpect(status().isOk());
     }
 
     @ParameterizedTest
@@ -344,6 +343,48 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
         save(List.of(change(scenario.projectId(), "DESIGN", 2))).andExpect(status().isForbidden());
     }
 
+    @ParameterizedTest
+    @EnumSource(value = ChallengerRoleType.class, names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT"})
+    void 총괄단은_소속기수_타지부에_저장하지만_다른기수는_거부한다(ChallengerRoleType role) throws Exception {
+        // given
+        Scenario foreign = projects.다른_지부(scenario);
+        Scenario otherGisu = projects.다른_기수();
+        fixture.확정인원(foreign, 3, 2, 2, 1);
+        Long actor = permissionFixture.역할_회원(scenario, role, ChallengerPart.DESIGN);
+        authenticate(actor);
+
+        // when & then
+        for (Scenario target : List.of(foreign, otherGisu)) {
+            boolean sameGisu = target.gisuId().equals(scenario.gisuId());
+            mockMvc.perform(patch(PATH).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(Map.of("gisuId", target.gisuId(),
+                    "chapterId", target.chapterId(), "projects", List.of(change(target.projectId(), "DESIGN", 2))))))
+                .andExpect(status().is(sameGisu ? 200 : 403));
+            mockMvc.perform(put("/api/v1/projects/{id}/part-quotas", target.projectId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(Map.of("entries", List.of(Map.of("part", "DESIGN", "quota", 1))))))
+                .andExpect(status().is(sameGisu ? 200 : 403));
+        }
+    }
+
+    @Test
+    void 최고관리자는_다른기수의_TO도_저장한다() throws Exception {
+        // given
+        Scenario other = projects.다른_기수();
+        fixture.확정인원(other, 3, 2, 2, 1);
+        permissionFixture.최고관리자(scenario.staffId());
+        authenticate(scenario.staffId());
+
+        // when & then
+        mockMvc.perform(patch(PATH).contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(Map.of("gisuId", other.gisuId(), "chapterId", other.chapterId(),
+                "projects", List.of(change(other.projectId(), "DESIGN", 2)))))).andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/projects/{id}/part-quotas", other.projectId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(Map.of("entries", List.of(Map.of("part", "DESIGN", "quota", 1))))))
+            .andExpect(status().isOk());
+    }
+
     @Test
     void 지부장은_소속기수_전지부를_조회하고_총괄단과_최고관리자는_정해진_범위를_조회한다() throws Exception {
         // given
@@ -370,13 +411,14 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
         // given
         Scenario own = projects.다른_지부(scenario);
         Scenario otherGisu = projects.다른_기수();
+        fixture.확정인원(own, 3, 2, 2, 1);
         authenticate(own.staffId());
 
         // when & then
         JsonNode defaults = view(null);
         assertThat(defaults.path("chapterId").asLong()).isEqualTo(own.chapterId());
         assertThat(defaults.path("chapters").size()).isEqualTo(2);
-        assertThat(cell(defaults, "DESIGN").path("canEdit").path("allowed").asBoolean()).isFalse();
+        assertThat(cell(defaults, "DESIGN").path("canEdit").path("allowed").asBoolean()).isTrue();
         String body = mockMvc.perform(get(PATH).param("gisuId", scenario.gisuId().toString())
                 .param("chapterId", scenario.chapterId().toString())).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
@@ -402,11 +444,11 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(patch(PATH).contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsBytes(Map.of("gisuId", own.gisuId(), "chapterId", own.chapterId(),
-                "projects", List.of(change(own.projectId(), "DESIGN", 0)))))).andExpect(status().isForbidden());
+                "projects", List.of(change(own.projectId(), "DESIGN", 0)))))).andExpect(status().isOk());
         mockMvc.perform(put("/api/v1/projects/{id}/part-quotas", own.projectId())
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsBytes(Map.of("entries", List.of(Map.of("part", "DESIGN", "quota", 1))))))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk());
 
         mockMvc.perform(get(PATH).param("gisuId", otherGisu.gisuId().toString())
             .param("chapterId", otherGisu.chapterId().toString())).andExpect(status().isForbidden());
@@ -503,6 +545,7 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
     @Test
     void 슈퍼어드민도_잠긴_파트를_수정할_수_없다() throws Exception {
         // given
+        permissionFixture.최고관리자(scenario.staffId());
         authenticate(scenario.staffId());
         schedule(MatchingType.PLAN_DESIGN, -7200, 3600);
 

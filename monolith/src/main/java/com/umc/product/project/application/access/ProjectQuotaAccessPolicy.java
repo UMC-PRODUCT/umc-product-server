@@ -40,7 +40,8 @@ public class ProjectQuotaAccessPolicy {
     }
 
     public boolean canManage(AuthoritySnapshot authority, Long gisuId, Long chapterId) {
-        return authority.isSuperAdmin();
+        return authority.isCentralCoreInGisu(gisuId)
+            || authority.isChapterPresidentInGisu(gisuId, chapterId);
     }
 
     public boolean canManage(Long memberId, Long gisuId, Long chapterId) {

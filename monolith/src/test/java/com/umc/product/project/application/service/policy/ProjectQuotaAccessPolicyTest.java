@@ -22,11 +22,38 @@ class ProjectQuotaAccessPolicyTest {
     @ParameterizedTest
     @EnumSource(value = ChallengerRoleType.class,
         names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT", "CHAPTER_PRESIDENT"})
-    void 총괄단과_지부장_역할만으로는_TO를_수정하지_못한다(ChallengerRoleType role) {
+    void 총괄단과_지부장은_소속_범위의_TO를_수정한다(ChallengerRoleType role) {
         // given
         var authority = AuthoritySnapshot.of(1L, 2L, List.of(),
-            List.of(new RoleAttribute(role, OrganizationType.CHAPTER, 3L, null, 4L)), Set.of());
+            List.of(new RoleAttribute(role, role.organizationType(), 3L, null, 4L)), Set.of());
         // when & then
+        assertThat(sut.canManage(authority, 4L, 3L)).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChallengerRoleType.class,
+        names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT", "CHAPTER_PRESIDENT"})
+    void 다른_기수_TO는_수정할_수_없다(ChallengerRoleType role) {
+        var authority = AuthoritySnapshot.of(1L, 2L, List.of(),
+            List.of(new RoleAttribute(role, role.organizationType(), 3L, null, 4L)), Set.of());
+        assertThat(sut.canManage(authority, 5L, 3L)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChallengerRoleType.class,
+        names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT", "CHAPTER_PRESIDENT"})
+    void 총괄단만_소속_기수의_다른_지부_TO를_수정한다(ChallengerRoleType role) {
+        var authority = AuthoritySnapshot.of(1L, 2L, List.of(),
+            List.of(new RoleAttribute(role, role.organizationType(), 3L, null, 4L)), Set.of());
+        assertThat(sut.canManage(authority, 4L, 9L)).isEqualTo(role != ChallengerRoleType.CHAPTER_PRESIDENT);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChallengerRoleType.class,
+        names = {"CENTRAL_OPERATING_TEAM_MEMBER", "CENTRAL_EDUCATION_TEAM_MEMBER"})
+    void 중앙_일반_운영진은_TO를_수정할_수_없다(ChallengerRoleType role) {
+        var authority = AuthoritySnapshot.of(1L, 2L, List.of(),
+            List.of(new RoleAttribute(role, OrganizationType.CENTRAL, 3L, null, 4L)), Set.of());
         assertThat(sut.canManage(authority, 4L, 3L)).isFalse();
     }
 

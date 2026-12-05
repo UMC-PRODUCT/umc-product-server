@@ -8,12 +8,13 @@ import com.umc.product.project.domain.enums.ProjectStatus;
 
 @Component
 public class ProjectDraftQuotaPolicy {
-    /** 슈퍼어드민만 초안의 공개 준비에 필요한 TO를 설정할 수 있다. */
+    /** 기수·지부 운영 권한에 따라 초안의 TO를 설정할 수 있다. */
     public boolean canEdit(Project project, SubjectAttributes subject) {
         if (project.getStatus() != ProjectStatus.DRAFT) {
             return false;
         }
         var authority = subject.toAuthoritySnapshot();
-        return authority.isSuperAdmin();
+        return authority.isCentralCoreInGisu(project.getGisuId())
+            || authority.isChapterPresidentInGisu(project.getGisuId(), project.getChapterId());
     }
 }
