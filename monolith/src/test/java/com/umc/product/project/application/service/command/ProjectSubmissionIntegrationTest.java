@@ -65,7 +65,8 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         Long id = prepare(actor, scenario.ownerId());
         quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         mockMvc.perform(get("/api/v1/projects/permissions").param("ids", id.toString()))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.result.projects[0].partQuota.canEdit.allowed").value(false));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.projects[0].partQuota.canEdit.allowed").value(false))
+            .andExpect(jsonPath("$.result.projects[0].status.canRequestReview.allowed").value(true));
 
         // when
         submit(id).andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("IN_PROGRESS"));

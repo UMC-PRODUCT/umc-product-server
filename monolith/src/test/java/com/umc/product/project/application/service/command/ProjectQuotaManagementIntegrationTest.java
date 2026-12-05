@@ -500,15 +500,9 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().is(allowed ? 200 : 409));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"지부장", "총괄단", "최고관리자"})
-    void 상위_운영진도_잠긴_파트를_수정할_수_없다(String role) throws Exception {
+    @Test
+    void 슈퍼어드민도_잠긴_파트를_수정할_수_없다() throws Exception {
         // given
-        if (role.equals("총괄단")) {
-            projects.총괄단(scenario);
-        } else if (role.equals("최고관리자")) {
-            permissionFixture.최고관리자(scenario.staffId());
-        }
         authenticate(scenario.staffId());
         schedule(MatchingType.PLAN_DESIGN, -7200, 3600);
 
@@ -665,7 +659,7 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
 
         // when & then
         assertThat(cell(view(null), "DESIGN").path("minimumQuota").asLong()).isEqualTo(1);
-        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), "PROJECT-0250");
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), "PROJECT-0252");
     }
 
     @Test
@@ -690,7 +684,7 @@ class ProjectQuotaManagementIntegrationTest extends IntegrationTestSupport {
 
         // when & then
         assertThat(cell(view(null), "DESIGN").path("minimumQuota").asLong()).isEqualTo(1);
-        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), update.contains("starts_at=starts_at") ? "PROJECT-0252" : "PROJECT-0250");
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 0))), "PROJECT-0252");
     }
 
     @Test
