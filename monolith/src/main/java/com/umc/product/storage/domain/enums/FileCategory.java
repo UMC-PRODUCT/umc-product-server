@@ -43,7 +43,7 @@ public enum FileCategory {
     /**
      * 학교 로고 이미지
      */
-    SCHOOL_LOGO("public/school-logo", 5 * 1024 * 1024, new String[]{"jpg", "jpeg", "png", "webp"}),
+    SCHOOL_LOGO("public/school-logo", 5 * 1024 * 1024, new String[]{"jpg", "jpeg", "png", "webp", "svg"}),
 
     /**
      * PDF 포트폴리오 파일; Web에서 지원서 작성 시 활용합니다.

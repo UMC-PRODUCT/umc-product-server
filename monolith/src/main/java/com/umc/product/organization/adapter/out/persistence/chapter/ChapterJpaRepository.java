@@ -4,13 +4,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import com.umc.product.organization.domain.Chapter;
 
-public interface ChapterJpaRepository extends Repository<Chapter, Long> {
+public interface ChapterJpaRepository extends JpaRepository<Chapter, Long> {
 
     boolean existsById(Long chapterId);
 
@@ -20,8 +20,6 @@ public interface ChapterJpaRepository extends Repository<Chapter, Long> {
         "JOIN FETCH c.gisu " +
         "WHERE c.id = :chapterId")
     Optional<Chapter> findByIdWithGisu(@Param("chapterId") Long chapterId);
-
-    Chapter save(Chapter chapter);
 
     List<Chapter> findAll();
 
