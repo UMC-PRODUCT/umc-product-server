@@ -2,6 +2,8 @@ package com.umc.product.curriculum.domain;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.umc.product.common.BaseEntity;
 import com.umc.product.curriculum.domain.enums.OriginalWorkbookStatus;
 import com.umc.product.curriculum.domain.enums.OriginalWorkbookType;
@@ -25,6 +27,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
+@DynamicUpdate
 @Table(name = "original_workbook")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -56,6 +59,9 @@ public class OriginalWorkbook extends BaseEntity {
 
     @Column(name = "content", columnDefinition = "TEXT")
     private String content;
+
+    @Column(name = "settings_order")
+    private Integer settingsOrder;
 
     private Instant releasedAt;
     private Long releasedMemberId;
@@ -137,6 +143,10 @@ public class OriginalWorkbook extends BaseEntity {
         if (content != null) {
             this.content = content;
         }
+    }
+
+    public void reorderInSettings(int order) {
+        this.settingsOrder = order;
     }
 
     /**
