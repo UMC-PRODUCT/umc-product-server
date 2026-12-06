@@ -21,10 +21,10 @@ public record RecruitingQuotaSaveV2Request(
     @Schema(description = "학교별 TO 입력")
     public record SchoolQuotaEntry(
         @NotNull Long schoolId,
-        @Min(0) int plan,
-        @Min(0) int design,
-        @Min(0) int webPe,
-        @Min(0) int mobilePe
+        @NotNull @Min(0) Integer plan,
+        @NotNull @Min(0) Integer design,
+        @NotNull @Min(0) Integer webPe,
+        @NotNull @Min(0) Integer mobilePe
     ) {}
 
     public SaveRecruitingQuotaV2Command toCommand(Long gisuId, Long requesterMemberId) {
