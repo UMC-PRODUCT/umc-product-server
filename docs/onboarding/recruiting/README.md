@@ -225,6 +225,25 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 기존 학교의 로고 업로드 준비와 확인에는 `schoolId` 쿼리 값을 함께 전달한다. 신규 학교용 로고를 업로드할 때는 생략한다. 로고 준비 요청은 PNG·SVG와 최대 5 MiB를 지원한다. SVG는 응답의 업로드 헤더에 포함된 `Content-Disposition` 값을 그대로 전달한다. 학교 수정 요청의 `logoFileId`로 교체하고 `removeLogo: true`로 제거한다.
 
+### V2 지원자 공고 조회
+
+지원자 API는 로그인 회원의 학교(`Member.schoolId`)와 오늘 날짜의 기수(`GetGisuUseCase.findGisuByDate`)로 범위를 정한다. 학교가 없는 회원은 `400 MEMBER-0009`, 미로그인은 `401`이다. 공고 ID(`noticeId`)는 회차(Round) ID이고, 공고 제목은 회차 제목이다.
+
+| operationId | API | 응답 |
+|---|---|---|
+| `RECRUITING-NOTICE-201` | `GET /api/v2/recruiting/notices/open` | 지금 서류를 접수하는 공고 하나. 여러 건이면 먼저 만든 공고(경고 로그). 없으면 `notice`가 `null`이다. |
+| `RECRUITING-NOTICE-202` | `GET /api/v2/recruiting/notices/closed` | 마감된 공고 목록(`notices[]`). 정규 모집 → 추가 모집 1차 → 2차 순이고, 없으면 빈 배열이다. |
+| `RECRUITING-NOTICE-203` | `GET /api/v2/recruiting/notices/{noticeId}` | 공고 본문(`RecruitingNoticeDetailV2Response`). 진행 중·마감 탭에 보이는 공고만 볼 수 있다. 진행 중 공고는 `/notices/open`이 보여주는 공고뿐이다. |
+
+- 기수 사이 공백기에는 `generation`이 `null`이고 공고는 비어 있다.
+- 마감은 `RecruitingRound.isClosedAt(now)`가 판정한다. 회차 상태가 `CLOSED`이거나 서류 접수 종료 시각이 지났으면 마감이다. v1 공개 목록의 마감 필터도 같은 메서드를 쓴다.
+- 표시 순서는 `RecruitingRound.DISPLAY_ORDER`(정규 먼저 → 차수 번호 → ID)다. v1 공개 목록도 학교·시즌 정렬 뒤에 이 비교자를 쓴다.
+- 초안(회차 `DRAFT`, 지원 양식이 없거나 `DRAFT`)은 목록과 본문에서 모두 제외한다.
+- 본문은 다른 학교 공고, 지난 기수 공고, 기수 사이 공백기, 초안, 접수 시작 전 공고, 진행 중이지만 `/notices/open`이 고르지 않은 공고, 없는 공고에 모두 `404 RECRUITING-0002`를 반환한다. 존재 여부를 숨기려고 사유를 나누지 않는다.
+- 목록 카드는 학교 이름·로고, 모집 파트, 서류 접수 기간을 보여 준다. 마감 공고가 한 건이면 화면이 본문 API를 바로 호출한다. 서버는 건수와 무관하게 목록만 준다.
+
+`RecruitingNoticeV2Controller`가 `GetRecruitingNoticeV2UseCase`를 호출하고, `RecruitingNoticeV2QueryService`가 학교·기수 범위와 공개 조건을 확인한다. 응답 스키마는 `RecruitingOpenNoticeV2Response`, `RecruitingClosedNoticesV2Response`, `RecruitingNoticeDetailV2Response`다.
+
 ### V2 후속 작업
 
 | 담당 | 범위 |
