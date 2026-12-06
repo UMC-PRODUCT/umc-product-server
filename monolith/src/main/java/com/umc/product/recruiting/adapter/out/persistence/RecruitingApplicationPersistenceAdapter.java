@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
+import com.umc.product.global.persistence.ConstraintViolationInspector;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.dto.RecruitingApplicantLockTarget;
@@ -26,6 +28,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RecruitingApplicationPersistenceAdapter
     implements LoadRecruitingApplicationPort, SaveRecruitingApplicationPort {
+
+    private static final String ROUND_MEMBER_CONSTRAINT = "uk_recruiting_application_round_member";
+    private static final String ROUND_EMAIL_CONSTRAINT = "uk_recruiting_application_round_email";
 
     private final RecruitingApplicationJpaRepository recruitingApplicationJpaRepository;
     private final RecruitingApplicationQueryRepository recruitingApplicationQueryRepository;
@@ -277,6 +282,19 @@ public class RecruitingApplicationPersistenceAdapter
     @Override
     public RecruitingApplication save(RecruitingApplication application) {
         return recruitingApplicationJpaRepository.save(application);
+    }
+
+    @Override
+    public RecruitingApplication saveNew(RecruitingApplication application) {
+        try {
+            return recruitingApplicationJpaRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException exception) {
+            if (ConstraintViolationInspector.matches(exception, ROUND_MEMBER_CONSTRAINT)
+                || ConstraintViolationInspector.matches(exception, ROUND_EMAIL_CONSTRAINT)) {
+                throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_ALREADY_EXISTS);
+            }
+            throw exception;
+        }
     }
 
     @Override
