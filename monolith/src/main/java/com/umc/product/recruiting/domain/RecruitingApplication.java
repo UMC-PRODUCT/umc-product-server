@@ -287,6 +287,26 @@ public class RecruitingApplication extends BaseEntity {
         return status.blocksReapplication();
     }
 
+    /**
+     * 지금 이 지원서가 같은 기수의 다른 지원을 막는지 본다.
+     * 서류·최종 불합격은 그 결과의 발표 전까지 막고(결과를 짐작하지 못하게),
+     * 접수가 끝난 회차에 남은 작성 중 지원서는 막지 않는다(v2에는 철회가 없어 풀 방법이 없으므로).
+     */
+    public boolean blocksReapplicationAt(Instant currentTime) {
+        return switch (status) {
+            case DRAFT -> !round.isClosedAt(currentTime);
+            case DOCUMENT_FAILED -> !round.isDocumentResultPublishedAt(currentTime);
+            case FINAL_FAILED -> !round.isFinalResultPublishedAt(currentTime);
+            default -> status.blocksReapplication();
+        };
+    }
+
+    public boolean isMemberDraftOf(Long memberId) {
+        return status == RecruitingApplicationStatus.DRAFT
+            && memberId != null
+            && memberId.equals(applicantMemberId);
+    }
+
     private static void validateRequired(
         RecruitingApplicationForm applicationForm,
         Long formResponseId,
