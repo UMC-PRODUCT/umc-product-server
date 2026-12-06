@@ -42,7 +42,7 @@ public class RecruitingQuotaV2Controller {
 
     @GetMapping("/{gisuId}/quotas")
     @Operation(
-        operationId = "RECRUITING-ADMIN-301",
+        operationId = "RECRUITING-ADMIN-211",
         summary = "기수 TO 조회",
         description = "대상 기수의 학교별 트랙 TO(모집 인원)를 조회합니다."
     )
@@ -59,7 +59,7 @@ public class RecruitingQuotaV2Controller {
     @PatchMapping("/{gisuId}/quotas")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
-        operationId = "RECRUITING-ADMIN-302",
+        operationId = "RECRUITING-ADMIN-212",
         summary = "기수 TO 일괄 저장",
         description = "대상 기수의 학교별 트랙 TO(모집 인원)를 일괄 저장합니다."
     )
@@ -73,7 +73,7 @@ public class RecruitingQuotaV2Controller {
 
     @PostMapping("/{gisuId}/quota-previews")
     @Operation(
-        operationId = "RECRUITING-ADMIN-303",
+        operationId = "RECRUITING-ADMIN-213",
         summary = "자동 배정안 계산",
         description = "지원자 비율을 기반으로 PM:Design:PE=1:1:5 비율의 TO 자동 배정안을 계산합니다. 저장하지 않습니다."
     )
