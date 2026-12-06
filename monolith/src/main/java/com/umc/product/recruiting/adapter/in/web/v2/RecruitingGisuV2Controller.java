@@ -99,9 +99,10 @@ public class RecruitingGisuV2Controller {
         description = "권한이 있는 기수를 최신 기수부터 조회합니다."
     )
     public List<RecruitingGisuV2Response> listGisus(
-        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
+        @RequestParam(required = false) @Positive Long challengerRoleId
     ) {
-        return listRecruitingGisuV2UseCase.list(memberPrincipal.getMemberId()).stream()
+        return listRecruitingGisuV2UseCase.list(memberPrincipal.getMemberId(), challengerRoleId).stream()
             .map(RecruitingGisuV2Response::from)
             .toList();
     }

@@ -1,6 +1,5 @@
 package com.umc.product.recruiting.application.service;
 
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -30,20 +29,24 @@ public class RecruitingSettingsRoleSelection {
         return selected;
     }
 
+    public SelectedRole selectForGlobalSettings(Long memberId, Long challengerRoleId) {
+        return select(memberId, null, challengerRoleId);
+    }
+
     public SelectedRole select(Long memberId, Long gisuId, Long challengerRoleId) {
         if (challengerRoleId == null) {
             require(authority.isSuperAdmin(memberId));
-            return new SelectedRole(null, null, true);
+            return new SelectedRole(null, null, null, true);
         }
         require(members.existsById(memberId));
         var role = roles.listByMemberId(memberId).stream()
             .filter(candidate -> challengerRoleId.equals(candidate.id()))
             .findFirst()
             .orElseThrow(RecruitingSettingsRoleSelection::denied);
-        boolean withinGisu = Objects.equals(gisuId, role.gisuId())
+        boolean withinGisu = gisuId != null && (gisuId.equals(role.gisuId())
             || (role.roleType().isAtLeastCentralCore()
-                && initializers.filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent());
-        return new SelectedRole(role.roleType(), role.organizationId(), withinGisu);
+                && initializers.filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent()));
+        return new SelectedRole(role.roleType(), role.organizationId(), role.gisuId(), withinGisu);
     }
 
     public static void require(boolean allowed) {
@@ -56,7 +59,7 @@ public class RecruitingSettingsRoleSelection {
         return new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
     }
 
-    public record SelectedRole(ChallengerRoleType type, Long organizationId, boolean withinGisu) {
+    public record SelectedRole(ChallengerRoleType type, Long organizationId, Long gisuId, boolean withinGisu) {
 
         public boolean centralCore() {
             return type == null || type.isAtLeastCentralCore();

@@ -34,7 +34,8 @@ import com.umc.product.support.fixture.MemberFixture;
 @DisplayName("리크루팅 V2 관리자 기수 상세 조회")
 class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
 
-    private static final String PATH = "/api/v2/recruiting/admin/gisus/{gisuId}";
+    private static final String LIST_PATH = "/api/v2/recruiting/admin/gisus";
+    private static final String PATH = LIST_PATH + "/{gisuId}";
     private static final String TOKEN = "recruiting-gisu-token";
 
     @Autowired
@@ -105,15 +106,21 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         Long memberId = memberFixture.일반("other-gisu-lead").getId();
         Long challengerId = registerChallenger(memberId, otherGisu);
         var role = challengerRoleFixture.중앙운영사무국_총괄(challengerId, otherGisu.getId());
+        var schoolRole = challengerRoleFixture.학교_회장(registerChallenger(memberId, gisu), 1L, gisu.getId());
 
         // when & then
         getAsMember(memberId, gisu.getId(), role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canEdit").value(false))
             .andExpect(jsonPath("$.result.canDelete").value(false));
-        mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        listAsMember(memberId, role.getId())
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.result[*].generation").value(hasItem(gisu.getGeneration().toString())));
+            .andExpect(jsonPath("$.result[*].generation").value(hasItem(gisu.getGeneration().toString())))
+            .andExpect(jsonPath("$.result[*].generation").value(hasItem(otherGisu.getGeneration().toString())));
+        listAsMember(memberId, schoolRole.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.length()").value(1))
+            .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
         mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                 .param("challengerRoleId", role.getId().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
@@ -161,19 +168,50 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("기수 목록에서 중앙 구성원에게 허용된 기수만 반환한다")
-    void listsOnlyVisibleGisus() throws Exception {
+    @DisplayName("중앙 운영국원이 여러 기수에 직책이 있어도 선택한 직책의 기수만 조회한다")
+    void 중앙_운영국원은_선택한_직책의_기수만_조회한다() throws Exception {
         // given
-        gisuFixture.비활성_기수(1623L);
+        Gisu otherGisu = gisuFixture.비활성_기수(1623L);
         Long memberId = memberFixture.일반("gisu-list-staff").getId();
-        challengerRoleFixture.중앙운영사무국_일반_운영진(registerChallenger(memberId, gisu), gisu.getId());
+        var role = challengerRoleFixture.중앙운영사무국_일반_운영진(registerChallenger(memberId, gisu), gisu.getId());
+        challengerRoleFixture.중앙운영사무국_일반_운영진(registerChallenger(memberId, otherGisu), otherGisu.getId());
 
         // when & then
-        authenticate(memberId);
-        mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        listAsMember(memberId, role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.length()").value(1))
             .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
+    }
+
+    @Test
+    @DisplayName("슈퍼 관리자는 직책 ID 없이 전체 기수를 조회한다")
+    void 슈퍼_관리자는_직책_ID_없이_전체_기수를_조회한다() throws Exception {
+        // given
+        Gisu otherGisu = gisuFixture.비활성_기수(1623L);
+        Long memberId = registerSuperAdmin();
+
+        // when & then
+        listAsMember(memberId, null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result[*].generation").value(hasItem(gisu.getGeneration().toString())))
+            .andExpect(jsonPath("$.result[*].generation").value(hasItem(otherGisu.getGeneration().toString())));
+    }
+
+    @Test
+    @DisplayName("일반 운영진이 본인의 유효한 직책을 선택하지 않으면 기수 목록 조회를 거부한다")
+    void 본인의_유효한_직책이_아니면_기수_목록_조회를_거부한다() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("gisu-list-owner").getId();
+        Long otherMemberId = memberFixture.일반("list-other-owner").getId();
+        challengerRoleFixture.중앙운영사무국_총괄(registerChallenger(memberId, gisu), gisu.getId());
+        var otherRole = challengerRoleFixture.학교_회장(registerChallenger(otherMemberId, gisu), 1L, gisu.getId());
+
+        // when & then
+        listAsMember(memberId, null)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+        listAsMember(memberId, otherRole.getId()).andExpect(status().isForbidden());
+        listAsMember(memberId, Long.MAX_VALUE).andExpect(status().isForbidden());
     }
 
     @Test
@@ -213,7 +251,7 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         getAsMember(memberId, gisu.getId(), role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canEdit").value(false));
-        mockMvc.perform(get("/api/v2/recruiting/admin/gisus").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        listAsMember(memberId, role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
         mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
@@ -278,6 +316,15 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         createAsMember(memberId)
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+    }
+
+    private ResultActions listAsMember(Long memberId, Long challengerRoleId) throws Exception {
+        authenticate(memberId);
+        var request = get(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN);
+        if (challengerRoleId != null) {
+            request.param("challengerRoleId", challengerRoleId.toString());
+        }
+        return mockMvc.perform(request);
     }
 
     private ResultActions createAsMember(Long memberId) throws Exception {
