@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingClosedNoticesV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingOpenNoticeV2Response;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingNoticeV2UseCase;
 
@@ -35,6 +36,23 @@ public class RecruitingNoticeV2Controller {
     ) {
         return RecruitingOpenNoticeV2Response.from(
             getRecruitingNoticeV2UseCase.getOpenNotice(memberPrincipal.getMemberId())
+        );
+    }
+
+    @GetMapping("/closed")
+    @Operation(
+        operationId = "RECRUITING-NOTICE-202",
+        summary = "마감된 모집 공고 목록 조회",
+        description = "로그인한 회원의 학교가 오늘 날짜의 기수에 올린 공고 중 마감된 공고를 "
+            + "정규 모집 → 추가 모집 1차 → 2차 순으로 조회합니다. 초안은 제외합니다. "
+            + "마감된 공고가 없으면 notices가 빈 배열이고, 기수 사이 공백기면 generation도 null입니다. "
+            + "회원에게 학교가 없으면 MEMBER-0009를 응답합니다."
+    )
+    public RecruitingClosedNoticesV2Response getClosedNotices(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal
+    ) {
+        return RecruitingClosedNoticesV2Response.from(
+            getRecruitingNoticeV2UseCase.getClosedNotices(memberPrincipal.getMemberId())
         );
     }
 }

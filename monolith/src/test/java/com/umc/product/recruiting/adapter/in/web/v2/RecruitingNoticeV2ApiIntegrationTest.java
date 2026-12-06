@@ -37,10 +37,11 @@ import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.SchoolFixture;
 
-@DisplayName("리크루팅 V2 진행 중인 모집 공고 조회")
+@DisplayName("리크루팅 V2 지원자 모집 공고 조회")
 class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private static final String PATH = "/api/v2/recruiting/notices/open";
+    private static final String CLOSED_PATH = "/api/v2/recruiting/notices/closed";
     private static final String TOKEN = "recruiting-notice-token";
     private static final ChallengerTrack TRACK = ChallengerTrack.WEB_PRODUCT_ENGINEER;
 
@@ -143,10 +144,51 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("로그인하지 않으면 401을 응답한다")
+    @DisplayName("로그인하지 않으면 진행 중 공고와 마감 목록 모두 401을 응답한다")
     void anonymousRequestIsUnauthorized() throws Exception {
         // when & then
         mockMvc.perform(get(PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(CLOSED_PATH)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("마감 목록은 운영진이 닫은 내 학교 공고를 카드 필드와 함께 응답한다")
+    void returnsClosedNoticesOfMySchool() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        RecruitingRound closed = saveClosedRound(RecruitingRound.createRegular(
+            season, "11기 본모집", configuration(now.minus(Duration.ofDays(30)))
+        ));
+
+        // when & then
+        getAs(CLOSED_PATH, memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.generation").value(gisu.getGeneration()))
+            .andExpect(jsonPath("$.result.notices.length()").value(1))
+            .andExpect(jsonPath("$.result.notices[0].noticeId").value(closed.getId()))
+            .andExpect(jsonPath("$.result.notices[0].title").value("11기 본모집"))
+            .andExpect(jsonPath("$.result.notices[0].schoolName").value("UMC대학교"))
+            .andExpect(jsonPath("$.result.notices[0].recruitableTracks[0]").value(TRACK.name()))
+            .andExpect(jsonPath("$.result.notices[0].documentStartAt")
+                .value(now.minus(Duration.ofDays(30)).toString()))
+            .andExpect(jsonPath("$.result.notices[0].documentEndAt")
+                .value(now.minus(Duration.ofDays(23)).toString()));
+    }
+
+    @Test
+    @DisplayName("마감된 공고가 없으면 notices를 빈 배열로 응답한다")
+    void returnsEmptyClosedNotices() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        savePublishedRound(RecruitingRound.createRegular(season, configuration(now.minus(Duration.ofDays(1)))));
+
+        // when & then
+        getAs(CLOSED_PATH, memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.generation").value(gisu.getGeneration()))
+            .andExpect(jsonPath("$.result.notices.length()").value(0));
     }
 
     private Long memberOf(Long schoolId) {
@@ -180,10 +222,25 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
         );
     }
 
+    private RecruitingRound saveClosedRound(RecruitingRound round) {
+        round.open();
+        RecruitingRound saved = saveRoundPort.save(round);
+        RecruitingApplicationForm form = RecruitingApplicationForm.create(saved, 1L);
+        form.publish(List.of(TRACK));
+        form.close();
+        saveApplicationFormPort.save(form);
+        saved.close();
+        return saveRoundPort.save(saved);
+    }
+
     private ResultActions getAsMember(Long memberId) throws Exception {
+        return getAs(PATH, memberId);
+    }
+
+    private ResultActions getAs(String path, Long memberId) throws Exception {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
-        return mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
+        return mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
     }
 }

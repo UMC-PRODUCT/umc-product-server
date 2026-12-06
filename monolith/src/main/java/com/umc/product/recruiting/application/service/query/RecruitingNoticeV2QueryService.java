@@ -16,7 +16,10 @@ import com.umc.product.member.application.port.in.query.dto.MemberInfo;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
+import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingNoticeV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticeV2Info;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticesV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNoticeV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingOpenNoticeV2Info;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
@@ -26,6 +29,7 @@ import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
+import com.umc.product.recruiting.domain.enums.RecruitingRoundStatus;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,6 +72,59 @@ public class RecruitingNoticeV2QueryService implements GetRecruitingNoticeV2UseC
             .orElseGet(() -> RecruitingOpenNoticeV2Info.withoutNotice(gisu));
     }
 
+    @Override
+    public RecruitingClosedNoticesV2Info getClosedNotices(Long memberId) {
+        Instant now = Instant.now(clock);
+        Long schoolId = getApplicantSchoolId(memberId);
+        Optional<GisuInfo> currentGisu = getGisuUseCase.findGisuByDate(now);
+        if (currentGisu.isEmpty()) {
+            return RecruitingClosedNoticesV2Info.withoutGisu();
+        }
+
+        GisuInfo gisu = currentGisu.get();
+        List<RecruitingRound> closedRounds = loadSeasonPort.findByGisuIdAndSchoolId(gisu.gisuId(), schoolId)
+            .map(season -> findClosedRounds(season, now))
+            .orElseGet(List::of);
+        if (closedRounds.isEmpty()) {
+            return RecruitingClosedNoticesV2Info.of(gisu, List.of());
+        }
+
+        SchoolDetailInfo school = getSchoolUseCase.getSchoolDetail(schoolId);
+        return RecruitingClosedNoticesV2Info.of(
+            gisu,
+            closedRounds.stream().map(round -> RecruitingClosedNoticeV2Info.of(round, school)).toList()
+        );
+    }
+
+    /**
+     * 초안이 아니다: 회차와 지원 양식이 모두 있고 둘 다 DRAFT가 아니다(v1 공개 목록과 같은 기준).
+     */
+    private static boolean isPublished(RecruitingRound round, RecruitingApplicationFormStatus formStatus) {
+        return round.getStatus() != RecruitingRoundStatus.DRAFT
+            && formStatus != null
+            && formStatus != RecruitingApplicationFormStatus.DRAFT;
+    }
+
+    private List<RecruitingRound> findClosedRounds(RecruitingSeason season, Instant now) {
+        List<RecruitingRound> rounds = loadRoundPort.listBySeasonId(season.getId());
+        if (rounds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = formStatusByRoundId(rounds);
+        return rounds.stream()
+            .filter(round -> isPublished(round, formStatusByRoundId.get(round.getId())))
+            .filter(round -> round.isClosedAt(now))
+            .sorted(RecruitingRound.DISPLAY_ORDER)
+            .toList();
+    }
+
+    private Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId(List<RecruitingRound> rounds) {
+        return loadApplicationFormPort
+            .listByRoundIds(rounds.stream().map(RecruitingRound::getId).toList())
+            .stream()
+            .collect(Collectors.toMap(form -> form.getRound().getId(), RecruitingApplicationForm::getStatus));
+    }
+
     private Long getApplicantSchoolId(Long memberId) {
         MemberInfo member = getMemberUseCase.getById(memberId);
         member.validateHasSchool();
@@ -80,10 +137,7 @@ public class RecruitingNoticeV2QueryService implements GetRecruitingNoticeV2UseC
             return Optional.empty();
         }
 
-        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = loadApplicationFormPort
-            .listByRoundIds(rounds.stream().map(RecruitingRound::getId).toList())
-            .stream()
-            .collect(Collectors.toMap(form -> form.getRound().getId(), RecruitingApplicationForm::getStatus));
+        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = formStatusByRoundId(rounds);
         List<RecruitingRound> openRounds = rounds.stream()
             .filter(round -> round.isLocalApplicationPeriodOpenAt(now, formStatusByRoundId.get(round.getId())))
             .sorted(EARLIEST_CREATED)
