@@ -73,13 +73,18 @@ public enum ProjectErrorCode implements BaseCode {
     PROJECT_PART_QUOTA_DUPLICATE(HttpStatus.BAD_REQUEST, "PROJECT-0203", "동일한 파트가 중복됐어요. 파트별 정원을 확인해주세요."),
 
     PROJECT_PART_QUOTA_MATCHING_LOCKED(HttpStatus.CONFLICT, "PROJECT-0250",
-        "전체 첫 매칭 시작 이후에는 TO를 수정할 수 없어요."),
+        "지원 기간 또는 TO 수정 가능 기간 밖에서는 TO를 수정할 수 없어요."),
     PROJECT_PART_QUOTA_BELOW_ASSIGNED(HttpStatus.CONFLICT, "PROJECT-0252",
-        "이미 배정된 인원보다 TO를 줄일 수 없어요. 발표 대기 인원도 포함됩니다."),
+        "매칭 완료 인원과 현재 차수 합격 처리 인원의 합계보다 TO를 적게 설정할 수 없어요. 필요 시 매칭 또는 합격 처리를 취소한 후 다시 시도해 주세요."),
     PROJECT_PART_QUOTA_READ_ONLY(HttpStatus.BAD_REQUEST, "PROJECT-0253",
         "이 파트는 TO를 직접 수정할 수 없어요."),
     PROJECT_PART_QUOTA_INVALID_REQUEST(HttpStatus.BAD_REQUEST, "PROJECT-0254",
         "TO 수정 대상이나 입력값이 올바르지 않아요. 중복 항목과 지부·프로젝트를 확인해주세요."),
+
+    PROJECT_MATCHING_POPULATION_NOT_CONFIGURED(HttpStatus.CONFLICT, "PROJECT-0256",
+        "중앙 확정 참여 인원이 등록되지 않았어요. BE에 등록을 요청해주세요."),
+    PROJECT_PART_QUOTA_CAPACITY_EXCEEDED(HttpStatus.CONFLICT, "PROJECT-0257",
+        "지부·파트별 TO 합계는 중앙 확정 참여 인원을 초과할 수 없어요."),
 
     PROJECT_DEVELOPER_PART_QUOTA_CONFLICT(HttpStatus.BAD_REQUEST, "PROJECT-0255",
         "Web PE와 Mobile PE는 동시에 모집할 수 없어요. 기존 파트 TO를 0명으로 변경한 뒤 다른 파트를 설정해주세요."),

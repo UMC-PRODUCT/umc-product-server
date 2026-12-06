@@ -334,7 +334,7 @@ class ProjectPermissionQueryServiceTest {
         assertThat(result.canTransferOwnership().allowed()).isTrue();
         assertThat(result.canDelete().allowed()).isTrue();
         assertThat(result.applicationForm().canEdit().allowed()).isTrue();
-        assertThat(result.partQuota().canEdit().allowed()).isTrue();
+        assertThat(result.partQuota().canEdit().allowed()).isFalse();
         assertThat(result.status().canAbort().allowed()).isTrue();
         assertThat(result.status().canComplete().allowed()).isTrue();
         assertThat(result.application().canReadList().allowed()).isTrue();

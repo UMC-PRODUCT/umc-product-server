@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.application.port.in.command.dto.CreateGisuCommand;
+import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
 import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadChapterPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
@@ -27,6 +28,7 @@ public class GisuService implements ManageGisuUseCase {
 
     @Override
     public Long create(CreateGisuCommand command) {
+        loadGisuPort.lockGenerationChanges();
         validateGenerationNotDuplicated(command);
 
         Gisu gisu = Gisu.create(
@@ -38,12 +40,38 @@ public class GisuService implements ManageGisuUseCase {
 
 
     @Override
+    public void update(Long gisuId, ReviseGisuCommand command) {
+        loadGisuPort.lockGenerationChanges();
+        Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        if (gisu.isActive()) {
+            throw new OrganizationDomainException(OrganizationErrorCode.ACTIVE_GISU_UPDATE_FORBIDDEN);
+        }
+        Long generation = Optional.ofNullable(command.generation()).orElse(gisu.getGeneration());
+        if (!generation.equals(gisu.getGeneration()) && loadGisuPort.existsByGeneration(generation)) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_ALREADY_EXISTS);
+        }
+        gisu.revise(generation, Optional.ofNullable(command.startAt()).orElse(gisu.getStartAt()),
+            Optional.ofNullable(command.endAt()).orElse(gisu.getEndAt()));
+    }
+
+    @Override
     public void deleteGisu(Long gisuId) {
         Gisu gisu = loadGisuPort.getById(gisuId);
+        validateNoChapters(gisuId);
+        saveGisuPort.delete(gisu);
+    }
+
+    @Override
+    public void deleteGisuForSettings(Long gisuId) {
+        Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        validateNoChapters(gisuId);
+        saveGisuPort.deleteForSettings(gisu);
+    }
+
+    private void validateNoChapters(Long gisuId) {
         if (loadChapterPort.existsByGisuId(gisuId)) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS);
         }
-        saveGisuPort.delete(gisu);
     }
 
     @Override

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,23 +28,13 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.project.adapter.out.scheduler.MatchingRoundDeadlineScheduler;
 import com.umc.product.project.application.port.in.command.AutoDecideProjectMatchingRoundUseCase;
-import com.umc.product.project.application.port.in.command.PublishProjectUseCase;
-import com.umc.product.project.application.port.in.command.UpdatePartQuotasUseCase;
-import com.umc.product.project.application.port.in.command.UpdateProjectMatchingRoundUseCase;
-import com.umc.product.project.application.port.in.command.dto.CreateProjectMatchingRoundCommand;
-import com.umc.product.project.application.port.in.command.dto.PublishProjectCommand;
-import com.umc.product.project.application.port.in.command.dto.UpdatePartQuotasCommand;
 import com.umc.product.project.application.port.in.query.GetMyMatchingAffiliationUseCase;
-import com.umc.product.project.application.port.in.query.dto.ProjectMatchingRoundInfo;
-import com.umc.product.project.domain.enums.MatchingPhase;
-import com.umc.product.project.domain.enums.MatchingType;
 import com.umc.product.support.IntegrationTestSupport;
-import com.umc.product.test.domain.roster.QaAccountPlan;
+import com.umc.product.support.fixture.ProjectMatchingPopulationFixture;
 import com.umc.product.test.domain.roster.QaTransfers;
 import com.umc.product.test.domain.roster.QaTransfers.QaTransfer;
 
@@ -60,30 +51,30 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
 
     private static final String QUOKKA = "쿼카";
     private static final Duration DEADLINE_BUFFER = Duration.ofMinutes(1);
-    private static final String SUPERADMIN = QaAccountPlan.aliasEmail(QaAccountPlan.SUPERADMIN);
 
     @Autowired private GetMemberUseCase getMemberUseCase;
     @Autowired private GetGisuUseCase getGisuUseCase;
     @Autowired private GetMyMatchingAffiliationUseCase getMyMatchingAffiliationUseCase;
-    @Autowired private UpdatePartQuotasUseCase updatePartQuotasUseCase;
-    @Autowired private PublishProjectUseCase publishProjectUseCase;
-    @Autowired private UpdateProjectMatchingRoundUseCase updateProjectMatchingRoundUseCase;
     @Autowired private AutoDecideProjectMatchingRoundUseCase autoDecideProjectMatchingRoundUseCase;
     @Autowired private MatchingRoundDeadlineScheduler scheduler;
+    @Autowired private ProjectMatchingPopulationFixture populationFixture;
 
     @Test
-    @DisplayName("빈 DB에서 QA 계정과 출발선을 만들고 쿼카 1차 개발을 발표까지 넘긴 뒤, 프로젝트를 지우고 출발선을 다시 만들어도 같은 모양이고 계정·지부 이동은 남는다")
+    @DisplayName("빈 DB에서 QA 계정과 출발선을 만들고 출발선이 등록한 쿼카 1차 개발을 발표까지 넘긴 뒤, 프로젝트를 지우고 출발선을 다시 만들어도 같은 모양이고 계정·지부 이동은 남는다")
     void rehearsesFirstRoundAndRebuildsStartingLine() throws Exception {
         // given
         JsonNode qa = ok(post("/test/seed/qa")).path("steps");
         assertThat(qa.findValuesAsText("status")).as(qa.toPrettyString()).doesNotContain("FAILED", "NOT_RUN");
+        populationFixture.리허설_확정인원();
         JsonNode line = ok(post("/test/seed/projects/starting-line"));
         assertThat(line.path("failed").asInt()).as(line.toPrettyString()).isZero();
         Map<String, Long> projectsAfterLine = countByChapterAndStatus();
 
-        Long superadmin = getMemberUseCase.findIdsByEmails(Set.of(SUPERADMIN)).get(SUPERADMIN);
-        publishQaProjects(QUOKKA, superadmin);
-        List<Long> rounds = registerDeveloperRounds(QUOKKA, superadmin);
+        List<Long> rounds = ids("""
+            SELECT r.id FROM project_matching_round r JOIN chapter c ON c.id = r.chapter_id
+            WHERE c.name = '%s' AND r.type = 'PLAN_DEVELOPER' ORDER BY r.starts_at
+            """.formatted(QUOKKA));
+        assertThat(rounds).hasSize(4);
         Long first = rounds.get(0);
         Long second = rounds.get(1);
 
@@ -146,14 +137,15 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"gisuId\": " + gisuId + "}"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.result.deletedProjectMatchingRounds").value(4));
+            .andExpect(jsonPath("$.result.deletedProjectMatchingRounds").value(5 * 8));
         JsonNode rebuilt = ok(post("/test/seed/projects/starting-line"));
 
         // then
         assertThat(rounds).noneMatch(scheduler::isScheduled);
         assertThat(rebuilt.path("failed").asInt()).as(rebuilt.toPrettyString()).isZero();
+        assertThat(rebuilt.path("failedChapters").asInt()).as(rebuilt.path("chapters").toPrettyString()).isZero();
         assertThat(rebuilt.path("applied").asInt()).isEqualTo(59);
-        assertThat(rebuilt.path("chapters")).isEqualTo(line.path("chapters"));
+        assertThat(shape(rebuilt.path("chapters"))).isEqualTo(shape(line.path("chapters")));
         assertThat(countByChapterAndStatus()).isEqualTo(projectsAfterLine);
         assertThat(getMemberUseCase.countAll()).isEqualTo(597);
         Map<String, Long> memberIds = getMemberUseCase.findIdsByEmails(Set.copyOf(
@@ -164,42 +156,16 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
         }
     }
 
-    private void publishQaProjects(String chapter, Long superadmin) {
-        List<Long> projectIds = ids("""
-            SELECT p.id FROM project p JOIN chapter c ON c.id = p.chapter_id
-            WHERE c.name = '%s' AND p.status = 'PENDING_REVIEW' ORDER BY p.id
-            """.formatted(chapter));
-        assertThat(projectIds).hasSize(2);
-        List<ChallengerPart> parts = List.of(
-            ChallengerPart.WEB_PRODUCT_ENGINEER, ChallengerPart.MOBILE_PRODUCT_ENGINEER);
-        for (int index = 0; index < projectIds.size(); index++) {
-            Long projectId = projectIds.get(index);
-            updatePartQuotasUseCase.update(UpdatePartQuotasCommand.builder().projectId(projectId)
-                .requesterMemberId(superadmin)
-                .entries(List.of(UpdatePartQuotasCommand.Entry.builder().part(parts.get(index)).quota(3L).build()))
-                .build());
-            publishProjectUseCase.publish(PublishProjectCommand.builder().projectId(projectId)
-                .requesterMemberId(superadmin).build());
+    private static List<String> shape(JsonNode chapters) {
+        List<String> shapes = new ArrayList<>();
+        for (JsonNode chapter : chapters) {
+            shapes.add(String.join("|", chapter.path("chapter").asText(), chapter.path("quotaTotals").toString(),
+                chapter.path("designers").toString(),
+                chapter.path("designRounds").findValuesAsText("phase").toString(),
+                chapter.path("developerRounds").findValuesAsText("startsAt").toString(),
+                chapter.path("applied").toString()));
         }
-    }
-
-    private List<Long> registerDeveloperRounds(String chapter, Long superadmin) {
-        Long chapterId = ids("SELECT id FROM chapter WHERE name = '%s'".formatted(chapter)).getFirst();
-        Instant base = Instant.now().plus(Duration.ofDays(3));
-        List<CreateProjectMatchingRoundCommand> commands = List.of(MatchingPhase.values()).stream()
-            .map(phase -> {
-                Instant startsAt = base.plus(Duration.ofDays(2L * phase.ordinal()));
-                Instant endsAt = startsAt.plus(Duration.ofDays(1));
-                Instant decisionDeadline = phase == MatchingPhase.RANDOM_MATCHING
-                    ? endsAt : endsAt.plus(Duration.ofHours(2));
-                return CreateProjectMatchingRoundCommand.builder().requesterMemberId(superadmin)
-                    .name(chapter + " " + phase.name()).type(MatchingType.PLAN_DEVELOPER).phase(phase)
-                    .chapterId(chapterId).startsAt(startsAt).endsAt(endsAt).decisionDeadline(decisionDeadline)
-                    .resultPublishAt(decisionDeadline.plus(Duration.ofHours(1))).build();
-            })
-            .toList();
-        return updateProjectMatchingRoundUseCase.saveAll(commands).stream()
-            .map(ProjectMatchingRoundInfo::id).toList();
+        return shapes;
     }
 
     private JsonNode advance(Long roundId, String step) throws Exception {

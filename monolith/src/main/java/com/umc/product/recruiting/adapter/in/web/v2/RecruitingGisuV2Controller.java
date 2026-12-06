@@ -1,19 +1,34 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.request.CreateRecruitingGisuV2Request;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.request.UpdateRecruitingGisuV2Request;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailV2Response;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuV2Response;
+import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.ListRecruitingGisuV2UseCase;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 
@@ -21,23 +36,93 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/v2/recruiting/admin/gisus")
 @Validated
 @RequiredArgsConstructor
-@Tag(name = "Recruiting V2 | 기수 설정", description = "리크루팅 관리자용 기수 설정을 조회합니다.")
+@Tag(name = "Recruiting V2 | 기수 설정", description = "리크루팅 관리자용 기수 목록과 상세를 조회하고 기수를 생성·수정·삭제합니다.")
 public class RecruitingGisuV2Controller {
 
     private final GetRecruitingGisuDetailV2UseCase getRecruitingGisuDetailV2UseCase;
+
+    private final ListRecruitingGisuV2UseCase listRecruitingGisuV2UseCase;
+
+    private final ManageRecruitingGisuV2UseCase manageRecruitingGisuV2UseCase;
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(
+        operationId = "RECRUITING-ADMIN-203",
+        summary = "리크루팅 관리자 기수 생성",
+        description = "기존 기수의 총괄·부총괄 직책을 선택한 운영진과 슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
+    )
+    public RecruitingGisuV2Response createGisu(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
+        @Parameter(description = "선택한 본인 직책 ID입니다. 슈퍼 관리자 모드는 생략합니다.")
+        @RequestParam(required = false) @Positive Long challengerRoleId,
+        @RequestBody @Valid CreateRecruitingGisuV2Request request
+    ) {
+        return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.create(member.getMemberId(),
+            challengerRoleId, request.toCommand()));
+    }
+
+    @PatchMapping("/{gisuId}")
+    @Operation(
+        operationId = "RECRUITING-ADMIN-204",
+        summary = "리크루팅 관리자 기수 정보 수정",
+        description = "대상 기수 관리자가 기수 번호 또는 활동 기간을 변경합니다."
+    )
+    public RecruitingGisuV2Response updateGisu(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
+        @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
+        @RequestBody @Valid UpdateRecruitingGisuV2Request request
+    ) {
+        return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.update(member.getMemberId(), gisuId,
+            challengerRoleId,
+            request.toCommand()));
+    }
+
+    @DeleteMapping("/{gisuId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(
+        operationId = "RECRUITING-ADMIN-205",
+        summary = "리크루팅 관리자 기수 삭제",
+        description = "대상 기수 관리자가 연결된 데이터가 없는 기수를 삭제합니다."
+    )
+    public void deleteGisu(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
+        @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId
+    ) {
+        manageRecruitingGisuV2UseCase.delete(member.getMemberId(), gisuId, challengerRoleId);
+    }
+
+    @GetMapping
+    @Operation(
+        operationId = "RECRUITING-ADMIN-202",
+        summary = "리크루팅 관리자 기수 목록 조회",
+        description = "총괄·부총괄과 슈퍼 관리자는 전체 기수를, 그 외 운영진은 선택한 직책이 속한 기수를 조회합니다."
+    )
+    public List<RecruitingGisuV2Response> listGisus(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
+        @Parameter(description = "선택한 본인 직책 ID입니다. 슈퍼 관리자 모드는 생략합니다.")
+        @RequestParam(required = false) @Positive Long challengerRoleId
+    ) {
+        return listRecruitingGisuV2UseCase.list(memberPrincipal.getMemberId(), challengerRoleId).stream()
+            .map(RecruitingGisuV2Response::from)
+            .toList();
+    }
 
     @GetMapping("/{gisuId}")
     @Operation(
         operationId = "RECRUITING-ADMIN-201",
         summary = "리크루팅 관리자 기수 상세 조회",
-        description = "대상 기수의 중앙운영사무국 구성원과 SUPER_ADMIN이 기수 정보와 편집·삭제 권한을 조회합니다."
+        description = "총괄단과 슈퍼 관리자는 모든 기수, 그 외 운영진은 직책이 있는 기수를 조회합니다."
     )
     public RecruitingGisuDetailV2Response getGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
-        @PathVariable @Positive Long gisuId
+        @PathVariable @Positive Long gisuId,
+        @RequestParam(required = false) @Positive Long challengerRoleId
     ) {
         return RecruitingGisuDetailV2Response.from(
-            getRecruitingGisuDetailV2UseCase.getById(gisuId, memberPrincipal.getMemberId())
+            getRecruitingGisuDetailV2UseCase.getById(gisuId, memberPrincipal.getMemberId(), challengerRoleId)
         );
     }
 }

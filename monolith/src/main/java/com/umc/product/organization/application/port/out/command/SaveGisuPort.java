@@ -7,4 +7,6 @@ public interface SaveGisuPort {
     Gisu save(Gisu gisu);
 
     void delete(Gisu gisu);
+
+    void deleteForSettings(Gisu gisu);
 }
