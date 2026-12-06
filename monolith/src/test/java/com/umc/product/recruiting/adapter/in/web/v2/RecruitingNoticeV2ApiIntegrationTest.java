@@ -42,6 +42,7 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private static final String PATH = "/api/v2/recruiting/notices/open";
     private static final String CLOSED_PATH = "/api/v2/recruiting/notices/closed";
+    private static final String NOTICE_PATH = "/api/v2/recruiting/notices/{noticeId}";
     private static final String TOKEN = "recruiting-notice-token";
     private static final ChallengerTrack TRACK = ChallengerTrack.WEB_PRODUCT_ENGINEER;
 
@@ -144,11 +145,12 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("로그인하지 않으면 진행 중 공고와 마감 목록 모두 401을 응답한다")
+    @DisplayName("로그인하지 않으면 세 API 모두 401을 응답한다")
     void anonymousRequestIsUnauthorized() throws Exception {
         // when & then
         mockMvc.perform(get(PATH)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(CLOSED_PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(NOTICE_PATH, 1L)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -189,6 +191,41 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.generation").value(gisu.getGeneration()))
             .andExpect(jsonPath("$.result.notices.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("공고 본문은 운영진이 닫은 내 학교 공고를 응답한다")
+    void returnsNoticeDetailOfClosedNotice() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        RecruitingRound closed = saveClosedRound(RecruitingRound.createRegular(
+            season, "11기 본모집", configuration(now.minus(Duration.ofDays(30)))
+        ));
+
+        // when & then
+        getNotice(memberId, closed.getId())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.noticeId").value(closed.getId()))
+            .andExpect(jsonPath("$.result.title").value("11기 본모집"))
+            .andExpect(jsonPath("$.result.announcement").value("공고 본문"));
+    }
+
+    @Test
+    @DisplayName("공고 본문은 볼 수 없는 공고에 404 RECRUITING-0002를 응답한다")
+    void noticeDetailIsNotFoundForUnavailableNotice() throws Exception {
+        // given
+        School otherSchool = schoolFixture.학교("다른대학교");
+        Long memberId = memberOf(school.getId());
+        RecruitingSeason otherSeason = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), otherSchool.getId()));
+        RecruitingRound otherSchoolRound = savePublishedRound(RecruitingRound.createRegular(
+            otherSeason, configuration(now.minus(Duration.ofDays(1)))
+        ));
+
+        // when & then
+        getNotice(memberId, otherSchoolRound.getId())
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0002"));
     }
 
     private Long memberOf(Long schoolId) {
@@ -235,6 +272,10 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private ResultActions getAsMember(Long memberId) throws Exception {
         return getAs(PATH, memberId);
+    }
+
+    private ResultActions getNotice(Long memberId, Long noticeId) throws Exception {
+        return getAs(NOTICE_PATH.replace("{noticeId}", String.valueOf(noticeId)), memberId);
     }
 
     private ResultActions getAs(String path, Long memberId) throws Exception {

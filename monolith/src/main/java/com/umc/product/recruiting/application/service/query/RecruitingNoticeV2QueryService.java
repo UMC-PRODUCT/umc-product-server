@@ -30,6 +30,8 @@ import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
 import com.umc.product.recruiting.domain.enums.RecruitingRoundStatus;
+import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
+import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -94,6 +96,47 @@ public class RecruitingNoticeV2QueryService implements GetRecruitingNoticeV2UseC
             gisu,
             closedRounds.stream().map(round -> RecruitingClosedNoticeV2Info.of(round, school)).toList()
         );
+    }
+
+    @Override
+    public RecruitingNoticeV2Info getNotice(Long memberId, Long noticeId) {
+        Instant now = Instant.now(clock);
+        Long schoolId = getApplicantSchoolId(memberId);
+        Long gisuId = getGisuUseCase.findGisuByDate(now)
+            .map(GisuInfo::gisuId)
+            .orElseThrow(RecruitingNoticeV2QueryService::noticeNotFound);
+        RecruitingRound round = loadRoundPort.findById(noticeId)
+            .filter(found -> isInApplicantScope(found.getSeason(), schoolId, gisuId))
+            .orElseThrow(RecruitingNoticeV2QueryService::noticeNotFound);
+        RecruitingApplicationFormStatus formStatus = loadApplicationFormPort.findByRoundId(noticeId)
+            .map(RecruitingApplicationForm::getStatus)
+            .orElseThrow(RecruitingNoticeV2QueryService::noticeNotFound);
+        boolean visible = isPublished(round, formStatus)
+            && (round.isClosedAt(now) || isShownAsOpenNotice(round, now));
+        if (!visible) {
+            throw noticeNotFound();
+        }
+        return RecruitingNoticeV2Info.of(round, getSchoolUseCase.getSchoolDetail(schoolId));
+    }
+
+    /**
+     * 진행 중 공고는 /open이 보여주는 공고일 때만 본문을 연다. 진행 중이 여러 건이면 고르지 않은 공고는 탭에 없으므로 숨긴다.
+     */
+    private boolean isShownAsOpenNotice(RecruitingRound round, Instant now) {
+        return findOpenRound(round.getSeason(), now)
+            .map(openRound -> openRound.getId().equals(round.getId()))
+            .orElse(false);
+    }
+
+    /**
+     * 목록과 같은 범위: 내 학교의 오늘 기수 공고만 본문을 보여준다.
+     */
+    private static boolean isInApplicantScope(RecruitingSeason season, Long schoolId, Long gisuId) {
+        return season.getSchoolId().equals(schoolId) && season.getGisuId().equals(gisuId);
+    }
+
+    private static RecruitingDomainException noticeNotFound() {
+        return new RecruitingDomainException(RecruitingErrorCode.RECRUITING_ROUND_NOT_FOUND);
     }
 
     /**

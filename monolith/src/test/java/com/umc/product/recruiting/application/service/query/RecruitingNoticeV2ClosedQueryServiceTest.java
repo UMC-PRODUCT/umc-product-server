@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.application.service.query;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -33,6 +34,7 @@ import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticesV2Info;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNoticeV2Info;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
@@ -41,9 +43,11 @@ import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingRoundConfiguration;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingRoundStatus;
+import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
+import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("RecruitingNoticeV2QueryService 마감 공고 목록 조회")
+@DisplayName("RecruitingNoticeV2QueryService 마감 공고 목록과 공고 본문 조회")
 class RecruitingNoticeV2ClosedQueryServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-05T03:00:00Z");
@@ -206,6 +210,174 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
         then(loadSeasonPort).should(never()).findByGisuIdAndSchoolId(any(), any());
     }
 
+    @Test
+    @DisplayName("본문: 진행 중인 내 학교 공고를 돌려준다")
+    void returnsOpenNoticeDetail() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingRound round = published(regularLike(OPEN_WINDOW, 200L, 1));
+        givenRoundWithForm(round);
+        givenSeasonRounds(round);
+        given(getSchoolUseCase.getSchoolDetail(SCHOOL_ID)).willReturn(school());
+
+        // when
+        RecruitingNoticeV2Info result = service.getNotice(MEMBER_ID, 200L);
+
+        // then
+        assertThat(result.noticeId()).isEqualTo(200L);
+    }
+
+    @Test
+    @DisplayName("본문: 진행 중 공고가 여러 건이면 /open이 고르지 않은 공고는 404다")
+    void rejectsOpenNoticeNotShownInOpenTab() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingRound shown = published(regularLike(OPEN_WINDOW, 200L, 1));
+        RecruitingRound hidden = published(regularLike(OPEN_WINDOW, 201L, 2));
+        givenRoundWithForm(hidden);
+        givenSeasonRounds(shown, hidden);
+
+        // when & then
+        assertNotFound(201L);
+    }
+
+    @Test
+    @DisplayName("본문: 운영진이 닫아 회차와 지원 양식이 모두 CLOSED인 내 학교 공고도 돌려준다")
+    void returnsClosedNoticeDetail() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        givenRoundWithForm(closedByOperator(regular(200L)));
+        given(getSchoolUseCase.getSchoolDetail(SCHOOL_ID)).willReturn(school());
+
+        // when
+        RecruitingNoticeV2Info result = service.getNotice(MEMBER_ID, 200L);
+
+        // then
+        assertThat(result.noticeId()).isEqualTo(200L);
+    }
+
+    @Test
+    @DisplayName("본문: 다른 학교 공고는 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsNoticeOfOtherSchool() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingSeason otherSeason = RecruitingSeason.create(GISU_ID, 99L);
+        ReflectionTestUtils.setField(otherSeason, "id", 101L);
+        RecruitingRound round = RecruitingRound.createRegular(otherSeason, configuration(OPEN_WINDOW));
+        round.open();
+        ReflectionTestUtils.setField(round, "id", 200L);
+        given(loadRoundPort.findById(200L)).willReturn(Optional.of(round));
+
+        // when & then
+        assertNotFound(200L);
+        then(getSchoolUseCase).should(never()).getSchoolDetail(any());
+    }
+
+    @Test
+    @DisplayName("본문: 초안 회차는 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsDraftRound() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingRound round = regularLike(CLOSED_WINDOW, 200L, 1);
+        givenRoundWithForm(round, RecruitingApplicationForm.create(round, 900L));
+
+        // when & then
+        assertNotFound(200L);
+    }
+
+    @Test
+    @DisplayName("본문: 지원 양식이 초안이면 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsDraftForm() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingRound round = openedRound(regularLike(OPEN_WINDOW, 200L, 1));
+        givenRoundWithForm(round, RecruitingApplicationForm.create(round, 900L));
+
+        // when & then
+        assertNotFound(200L);
+    }
+
+    @Test
+    @DisplayName("본문: 지원 양식이 없으면 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsRoundWithoutForm() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingRound round = openedRound(regularLike(OPEN_WINDOW, 200L, 1));
+        given(loadRoundPort.findById(200L)).willReturn(Optional.of(round));
+        given(loadApplicationFormPort.findByRoundId(200L)).willReturn(Optional.empty());
+
+        // when & then
+        assertNotFound(200L);
+    }
+
+    @Test
+    @DisplayName("본문: 접수 시작 전 공고는 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsUpcomingNotice() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        givenRoundWithForm(published(regularLike(UPCOMING_WINDOW, 200L, 1)));
+
+        // when & then
+        assertNotFound(200L);
+    }
+
+    @Test
+    @DisplayName("본문: 없는 공고는 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsMissingNotice() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        given(loadRoundPort.findById(999L)).willReturn(Optional.empty());
+
+        // when & then
+        assertNotFound(999L);
+    }
+
+    @Test
+    @DisplayName("본문: 지난 기수의 내 학교 공고는 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsNoticeOfPastGisu() {
+        // given
+        givenMemberWithSchool();
+        givenCurrentGisu();
+        RecruitingSeason pastSeason = RecruitingSeason.create(10L, SCHOOL_ID);
+        ReflectionTestUtils.setField(pastSeason, "id", 102L);
+        RecruitingRound round = RecruitingRound.createRegular(pastSeason, configuration(CLOSED_WINDOW));
+        round.open();
+        ReflectionTestUtils.setField(round, "id", 200L);
+        given(loadRoundPort.findById(200L)).willReturn(Optional.of(round));
+
+        // when & then
+        assertNotFound(200L);
+        then(getSchoolUseCase).should(never()).getSchoolDetail(any());
+    }
+
+    @Test
+    @DisplayName("본문: 기수 사이 공백기에는 RECRUITING_ROUND_NOT_FOUND")
+    void rejectsNoticeDuringGisuGap() {
+        // given
+        givenMemberWithSchool();
+        given(clock.instant()).willReturn(NOW);
+        given(getGisuUseCase.findGisuByDate(NOW)).willReturn(Optional.empty());
+
+        // when & then
+        assertNotFound(200L);
+        then(loadRoundPort).should(never()).findById(any());
+    }
+
+    private void assertNotFound(Long noticeId) {
+        assertThatThrownBy(() -> service.getNotice(MEMBER_ID, noticeId))
+            .isInstanceOf(RecruitingDomainException.class)
+            .hasFieldOrPropertyWithValue("baseCode", RecruitingErrorCode.RECRUITING_ROUND_NOT_FOUND);
+    }
+
     private void givenMemberWithSchool() {
         given(getMemberUseCase.getById(MEMBER_ID))
             .willReturn(MemberInfo.builder().id(MEMBER_ID).schoolId(SCHOOL_ID).build());
@@ -229,6 +401,22 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
         given(loadApplicationFormPort.listByRoundIds(roundIds)).willReturn(
             Arrays.stream(rounds).map(this::formOf).toList()
         );
+    }
+
+    /** 본문 조회가 /open과 같은 선택 함수로 진행 중 공고를 고를 때 읽는 시즌의 회차와 양식. */
+    private void givenSeasonRounds(RecruitingRound... rounds) {
+        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(rounds));
+        given(loadApplicationFormPort.listByRoundIds(Arrays.stream(rounds).map(RecruitingRound::getId).toList()))
+            .willReturn(Arrays.stream(rounds).map(this::formOf).toList());
+    }
+
+    private void givenRoundWithForm(RecruitingRound round) {
+        givenRoundWithForm(round, formOf(round));
+    }
+
+    private void givenRoundWithForm(RecruitingRound round, RecruitingApplicationForm form) {
+        given(loadRoundPort.findById(round.getId())).willReturn(Optional.of(round));
+        given(loadApplicationFormPort.findByRoundId(round.getId())).willReturn(Optional.of(form));
     }
 
     private RecruitingApplicationForm formOf(RecruitingRound round) {
