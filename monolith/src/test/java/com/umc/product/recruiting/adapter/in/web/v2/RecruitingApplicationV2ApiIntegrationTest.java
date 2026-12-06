@@ -51,6 +51,8 @@ import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.organization.domain.Gisu;
 import com.umc.product.organization.domain.School;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationInterviewAvailabilityUseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingInterviewAvailabilityInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
@@ -117,6 +119,8 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     private LoadRecruitingApplicationPort loadApplicationPort;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private GetRecruitingApplicationInterviewAvailabilityUseCase interviewAvailabilityUseCase;
     @Autowired
     private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
 
@@ -241,6 +245,31 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
                 fixture.scheduleQuestionId(),
                 fixture.trackQuestionId()
             );
+    }
+
+    @Test
+    @DisplayName("제출한 지원서의 면접 가능 시간을 면접 쪽 조회 포트로 그대로 읽는다")
+    void interviewAvailabilityPortReadsSubmittedTimes() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        Instant secondSlot = fixture.firstInterviewSlot().plus(Duration.ofMinutes(30));
+        String body = perform(submitRequest(fixture, List.of(
+            answer(fixture.commonQuestionId(), "자기소개 답", null),
+            answer(fixture.scheduleQuestionId(), null, List.of(fixture.firstInterviewSlot(), secondSlot)),
+            answer(fixture.trackQuestionId(), "웹 경험 답", null)
+        )), memberId)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+
+        // when
+        RecruitingInterviewAvailabilityInfo availability =
+            interviewAvailabilityUseCase.getByApplicationId(applicationId);
+
+        // then
+        assertThat(availability.roundId()).isEqualTo(fixture.noticeId());
+        assertThat(availability.availableTimes()).containsExactly(fixture.firstInterviewSlot(), secondSlot);
     }
 
     @Test
