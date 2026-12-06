@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -7,7 +8,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -296,6 +302,64 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
             patchQuotas(memberId, gisu.getId(), body)
                 .andExpect(status().isForbidden());
         }
+
+        @Test
+        @DisplayName("같은 revision으로 동시에 저장하면 한 건만 성공하고 다른 한 건은 409를 받는다")
+        void concurrentSaveWithSameRevisionOnlyOneSucceeds() throws Exception {
+            Long memberId = memberFixture.일반().getId();
+            Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
+            challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
+            recruitingSeasonFixture.TO설정(gisu.getId(), school.getId(), 2, 2, 5, 5);
+
+            String revision = extractRevision(
+                getQuotas(memberId, gisu.getId(), null)
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString()
+            );
+
+            String body = """
+                {
+                  "revision": "%s",
+                  "schools": [{"schoolId": %d, "plan": 3, "design": 3, "webPe": 7, "mobilePe": 7}]
+                }
+                """.formatted(revision, school.getId());
+
+            mockToken(memberId);
+
+            CountDownLatch startLatch = new CountDownLatch(1);
+            CountDownLatch doneLatch = new CountDownLatch(2);
+            int[] statuses = new int[2];
+
+            ExecutorService executor = Executors.newFixedThreadPool(2);
+            for (int i = 0; i < 2; i++) {
+                final int idx = i;
+                executor.submit(() -> {
+                    try {
+                        startLatch.await();
+                        statuses[idx] = mockMvc.perform(
+                            patch(QUOTA_PATH, gisu.getId())
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body)
+                        ).andReturn().getResponse().getStatus();
+                    } catch (Exception e) {
+                        statuses[idx] = 500;
+                    } finally {
+                        doneLatch.countDown();
+                    }
+                });
+            }
+
+            startLatch.countDown();
+            assertThat(doneLatch.await(10, TimeUnit.SECONDS)).isTrue();
+            executor.shutdown();
+
+            long successCount = Arrays.stream(statuses).filter(s -> s == 204).count();
+            long conflictCount = Arrays.stream(statuses).filter(s -> s == 409).count();
+
+            assertThat(successCount).isEqualTo(1);
+            assertThat(conflictCount).isEqualTo(1);
+        }
     }
 
     // =========================================================================
@@ -389,5 +453,9 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    private String extractRevision(String responseBody) throws Exception {
+        return objectMapper.readTree(responseBody).at("/result/revision").asText();
     }
 }

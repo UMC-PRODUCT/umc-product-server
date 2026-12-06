@@ -18,6 +18,7 @@ import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.common.domain.enums.ChallengerTrack;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.application.port.in.query.dto.chapter.ChapterWithSchoolsInfo;
+import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.recruiting.application.port.in.command.SaveRecruitingQuotaV2UseCase;
 import com.umc.product.recruiting.application.port.in.command.dto.SaveRecruitingQuotaV2Command;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingChapterQuotaPort;
@@ -48,6 +49,7 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
 
     private final CheckChallengerAuthorityUseCase auth;
     private final GetChapterUseCase getChapterUseCase;
+    private final LoadGisuPort loadGisuPort;
     private final LoadRecruitingSeasonPort loadSeasonPort;
     private final SaveRecruitingSeasonPort saveSeasonPort;
     private final LoadRecruitingSeasonTrackQuotaPort loadQuotaPort;
@@ -57,6 +59,8 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
 
     @Override
     public void save(SaveRecruitingQuotaV2Command command) {
+        loadGisuPort.getByIdForUpdate(command.gisuId());
+
         List<ChapterWithSchoolsInfo> allChapters =
             getChapterUseCase.getChaptersWithSchoolsByGisuId(command.gisuId());
 
