@@ -306,6 +306,20 @@ public class RecruitingRound extends BaseEntity {
             || (documentEndAt != null && !currentTime.isBefore(documentEndAt));
     }
 
+    /**
+     * 서류 결과가 발표됐는지 본다. 발표 시각부터(그 시각 포함) 발표 후이고, 발표 시각이 없으면 발표 전이다.
+     */
+    public boolean isDocumentResultPublishedAt(Instant currentTime) {
+        return hasReached(documentResultPublishedAt, currentTime);
+    }
+
+    /**
+     * 최종 결과가 발표됐는지 본다. 발표 시각부터(그 시각 포함) 발표 후이고, 발표 시각이 없으면 발표 전이다.
+     */
+    public boolean isFinalResultPublishedAt(Instant currentTime) {
+        return hasReached(finalResultPublishedAt, currentTime);
+    }
+
     public boolean isRecruitableTrack(ChallengerTrack track) {
         return track != null
             && track != ChallengerTrack.INFRA_PLUS
@@ -360,6 +374,10 @@ public class RecruitingRound extends BaseEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    private static boolean hasReached(Instant time, Instant currentTime) {
+        return time != null && !currentTime.isBefore(time);
     }
 
     private static void validateRoundNo(Integer roundNo) {
