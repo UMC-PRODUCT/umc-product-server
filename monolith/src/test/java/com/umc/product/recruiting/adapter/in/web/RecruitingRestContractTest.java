@@ -70,7 +70,7 @@ class RecruitingRestContractTest {
         assertThat(operationIds)
             .doesNotHaveDuplicates()
             .allMatch(operationId -> operationId.matches(
-                "RECRUITING-(PUBLIC|APPLICATION|SCHEDULE|EVALUATION|ADMIN)-\\d{3}"
+                "RECRUITING-(PUBLIC|APPLICATION|SCHEDULE|EVALUATION|ADMIN|NOTICE)-\\d{3}"
             ));
         assertThat(operationIds)
             .filteredOn(operationId -> operationId.startsWith("RECRUITING-ADMIN-0"))
