@@ -222,17 +222,22 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT submitted_at IS NULL FROM project WHERE id=?", Boolean.class, id)).isTrue();
     }
 
-    @Test
-    void 다른_PM이나_운영진은_작성자가_아닌_초안을_제출하거나_TO를_설정할_수_없다() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = ChallengerRoleType.class,
+        names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT", "CHAPTER_PRESIDENT"})
+    void 운영진은_관리범위의_초안_TO를_설정해도_작성자_대신_제출할_수_없다(ChallengerRoleType role) throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
         authenticate(scenario.ownerId());
-        submit(id).andExpect(status().isForbidden());
-        authenticate(permissions.역할_회원(scenario, ChallengerRoleType.CENTRAL_PRESIDENT, ChallengerPart.DESIGN));
-
-        // when & then
         quota(id, 1).andExpect(status().isForbidden());
         submit(id).andExpect(status().isForbidden());
+        authenticate(permissions.역할_회원(scenario, role, ChallengerPart.DESIGN));
+
+        // when & then
+        quota(id, 1).andExpect(status().isOk());
+        submit(id).andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT quota FROM project_part_quota WHERE project_id=? AND part='DESIGN'",
+            Long.class, id)).isEqualTo(1L);
         assertDraft(id);
     }
 
