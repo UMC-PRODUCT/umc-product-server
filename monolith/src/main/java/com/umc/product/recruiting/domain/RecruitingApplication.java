@@ -213,9 +213,16 @@ public class RecruitingApplication extends BaseEntity {
     }
 
     public void submit(Long memberId) {
+        submit(memberId, Instant.now());
+    }
+
+    /**
+     * 요청에서 한 번 잡은 시각을 제출 시각으로 남긴다.
+     */
+    public void submit(Long memberId, Instant submittedAt) {
         validateApplicant(memberId);
         transitionTo(RecruitingApplicationStatus.SUBMITTED, memberId, null);
-        this.submittedAt = Instant.now();
+        this.submittedAt = submittedAt;
     }
 
     public void submitAnonymous(String credentialEmail) {

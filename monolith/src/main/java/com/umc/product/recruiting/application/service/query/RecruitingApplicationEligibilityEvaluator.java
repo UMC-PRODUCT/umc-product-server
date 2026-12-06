@@ -29,12 +29,12 @@ public class RecruitingApplicationEligibilityEvaluator {
     private final LoadRecruitingApplicationPort loadApplicationPort;
 
     /**
-     * 학교가 있는 회원만 지원자가 된다. 지원서 이메일은 회원 계정 이메일이다.
+     * 학교가 있는 회원만 지원자가 된다. 지원서 이름·이메일은 회원 이름·계정 이메일이다.
      */
     public RecruitingApplicant getApplicant(Long memberId) {
         MemberInfo member = getMemberUseCase.getById(memberId);
         member.validateHasSchool();
-        return RecruitingApplicant.of(member.id(), member.schoolId(), member.email());
+        return RecruitingApplicant.of(member.id(), member.schoolId(), member.name(), member.email());
     }
 
     /**

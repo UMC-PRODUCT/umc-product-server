@@ -16,6 +16,7 @@ public final class RecruitingApplicationFixtures {
     public static final Long GISU_ID = 1L;
     public static final Long APPLICANT_MEMBER_ID = 7L;
     public static final String APPLICANT_EMAIL = "applicant@example.com";
+    public static final String APPLICANT_NAME = "지원자";
 
     public static final Instant DOCUMENT_START = Instant.parse("2026-08-01T00:00:00Z");
     public static final Instant DURING_APPLICATION = Instant.parse("2026-08-03T00:00:00Z");
@@ -57,7 +58,7 @@ public final class RecruitingApplicationFixtures {
     }
 
     public static RecruitingApplicant applicant(Long schoolId) {
-        return RecruitingApplicant.of(APPLICANT_MEMBER_ID, schoolId, APPLICANT_EMAIL);
+        return RecruitingApplicant.of(APPLICANT_MEMBER_ID, schoolId, APPLICANT_NAME, APPLICANT_EMAIL);
     }
 
     /**
