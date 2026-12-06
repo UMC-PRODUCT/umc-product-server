@@ -220,13 +220,12 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         // given
         authenticate(registerSuperAdmin());
         String authorization = "Bearer " + TOKEN;
-        String listPath = "/api/v2/recruiting/admin/gisus";
         String createBody = """
             {"generation":1624,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
             """;
 
         // when
-        var result = mockMvc.perform(post(listPath).header(HttpHeaders.AUTHORIZATION, authorization)
+        var result = mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON).content(createBody))
             .andExpect(status().isCreated())
             .andReturn();
@@ -269,7 +268,7 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         var creatorRole = challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
         // when & then
-        var created = createAsMember(memberId)
+        var created = createAsMember(memberId, creatorRole.getId())
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.result.generation").value(1634))
             .andReturn();
@@ -296,10 +295,10 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         // given
         Long memberId = memberFixture.일반("gisu-create-vice-president").getId();
         Long challengerId = registerChallenger(memberId, gisu);
-        challengerRoleFixture.중앙운영사무국_부총괄(challengerId, gisu.getId());
+        var role = challengerRoleFixture.중앙운영사무국_부총괄(challengerId, gisu.getId());
 
         // when & then
-        createAsMember(memberId)
+        createAsMember(memberId, role.getId())
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.result.generation").value(1634));
     }
@@ -310,12 +309,33 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         // given
         Long memberId = memberFixture.일반("gisu-create-staff").getId();
         Long challengerId = registerChallenger(memberId, gisu);
-        challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
+        var role = challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
 
         // when & then
-        createAsMember(memberId)
+        createAsMember(memberId, role.getId())
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+    }
+
+    @Test
+    @DisplayName("총괄과 학교 회장을 겸임하는 회원은 자신의 총괄 직책을 선택해야 기수를 생성할 수 있다")
+    void 겸임_회원은_자신의_총괄_직책을_선택해야_기수를_생성한다() throws Exception {
+        // given
+        Gisu otherGisu = gisuFixture.비활성_기수(1623L);
+        Long memberId = memberFixture.일반("gisu-create-dual-role").getId();
+        Long otherMemberId = memberFixture.일반("create-other-core").getId();
+        var presidentRole = challengerRoleFixture.중앙운영사무국_총괄(registerChallenger(memberId, gisu), gisu.getId());
+        var schoolRole = challengerRoleFixture.학교_회장(registerChallenger(memberId, otherGisu), 1L, otherGisu.getId());
+        var otherRole = challengerRoleFixture.중앙운영사무국_부총괄(registerChallenger(otherMemberId, gisu), gisu.getId());
+
+        // when & then
+        createAsMember(memberId, schoolRole.getId())
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+        createAsMember(memberId, otherRole.getId()).andExpect(status().isForbidden());
+        createAsMember(memberId, Long.MAX_VALUE).andExpect(status().isForbidden());
+        createAsMember(memberId, null).andExpect(status().isForbidden());
+        createAsMember(memberId, presidentRole.getId()).andExpect(status().isCreated());
     }
 
     private ResultActions listAsMember(Long memberId, Long challengerRoleId) throws Exception {
@@ -327,14 +347,18 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         return mockMvc.perform(request);
     }
 
-    private ResultActions createAsMember(Long memberId) throws Exception {
+    private ResultActions createAsMember(Long memberId, Long challengerRoleId) throws Exception {
         authenticate(memberId);
-        return mockMvc.perform(post("/api/v2/recruiting/admin/gisus")
+        var request = post(LIST_PATH)
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
                 {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
-                """));
+                """);
+        if (challengerRoleId != null) {
+            request.param("challengerRoleId", challengerRoleId.toString());
+        }
+        return mockMvc.perform(request);
     }
 
     private Long registerChallenger(Long memberId, Gisu targetGisu) {
