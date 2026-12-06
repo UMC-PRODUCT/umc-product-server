@@ -2,6 +2,7 @@ package com.umc.product.recruiting.application.service.command;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,13 +22,16 @@ import com.umc.product.organization.application.port.in.query.dto.chapter.Chapte
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.recruiting.application.port.in.command.SaveRecruitingQuotaV2UseCase;
 import com.umc.product.recruiting.application.port.in.command.dto.SaveRecruitingQuotaV2Command;
+import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingChapterQuotaPort;
+import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonTrackQuotaPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingChapterQuotaPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingSeasonPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingSeasonTrackQuotaPort;
 import com.umc.product.recruiting.domain.RecruitingChapterQuota;
+import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.RecruitingSeasonTrackQuota;
 import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
@@ -54,6 +58,8 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
     private final SaveRecruitingSeasonPort saveSeasonPort;
     private final LoadRecruitingSeasonTrackQuotaPort loadQuotaPort;
     private final SaveRecruitingSeasonTrackQuotaPort saveQuotaPort;
+    private final LoadRecruitingRoundPort loadRoundPort;
+    private final LoadRecruitingApplicationPort loadApplicationPort;
     private final LoadRecruitingChapterQuotaPort loadChapterQuotaPort;
     private final SaveRecruitingChapterQuotaPort saveChapterQuotaPort;
 
@@ -74,10 +80,18 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
             .collect(Collectors.toMap(RecruitingSeason::getSchoolId, s -> s));
 
         for (SaveRecruitingQuotaV2Command.SchoolQuotaEntry entry : command.schools()) {
-            RecruitingSeason season = seasonBySchoolId.computeIfAbsent(
-                entry.schoolId(),
-                schoolId -> saveSeasonPort.save(RecruitingSeason.create(command.gisuId(), schoolId))
-            );
+            RecruitingSeason season = seasonBySchoolId.get(entry.schoolId());
+            if (season != null) {
+                List<RecruitingSeasonTrackQuota> currentQuotas =
+                    loadQuotaPort.listBySeasonIdForUpdate(season.getId());
+                if (!currentQuotas.isEmpty()) {
+                    validateQuotaTracksCoverRounds(season.getId(), entry);
+                    validateTargetsNotBelowUsage(season.getId(), currentQuotas, entry);
+                }
+            } else {
+                season = saveSeasonPort.save(RecruitingSeason.create(command.gisuId(), entry.schoolId()));
+                seasonBySchoolId.put(entry.schoolId(), season);
+            }
             saveQuotaPort.deleteAllBySeasonId(season.getId());
             saveQuotaPort.saveAll(buildQuotas(season, entry));
         }
@@ -163,6 +177,47 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
                 .map(q -> e.getKey() + ":" + q.getTrack().name() + ":" + q.getTargetCount()))
             .collect(Collectors.joining(","));
         return DigestUtils.md5DigestAsHex(source.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void validateQuotaTracksCoverRounds(
+        Long seasonId,
+        SaveRecruitingQuotaV2Command.SchoolQuotaEntry entry
+    ) {
+        Set<ChallengerTrack> quotaTracks = new HashSet<>();
+        if (entry.plan() > 0) quotaTracks.add(ChallengerTrack.PLAN);
+        if (entry.design() > 0) quotaTracks.add(ChallengerTrack.DESIGN);
+        if (entry.webPe() > 0) quotaTracks.add(ChallengerTrack.WEB_PRODUCT_ENGINEER);
+        if (entry.mobilePe() > 0) quotaTracks.add(ChallengerTrack.MOBILE_PRODUCT_ENGINEER);
+
+        boolean unsupportedRoundExists = loadRoundPort.listBySeasonId(seasonId).stream()
+            .map(RecruitingRound::getRecruitableTracks)
+            .anyMatch(tracks -> !quotaTracks.containsAll(tracks));
+        if (unsupportedRoundExists) {
+            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_ROUND_TRACK_NOT_IN_SEASON);
+        }
+    }
+
+    private void validateTargetsNotBelowUsage(
+        Long seasonId,
+        List<RecruitingSeasonTrackQuota> currentQuotas,
+        SaveRecruitingQuotaV2Command.SchoolQuotaEntry entry
+    ) {
+        Map<ChallengerTrack, Integer> targetByTrack = Map.of(
+            ChallengerTrack.PLAN, entry.plan(),
+            ChallengerTrack.DESIGN, entry.design(),
+            ChallengerTrack.WEB_PRODUCT_ENGINEER, entry.webPe(),
+            ChallengerTrack.MOBILE_PRODUCT_ENGINEER, entry.mobilePe()
+        );
+        for (RecruitingSeasonTrackQuota currentQuota : currentQuotas) {
+            long usedCount = loadApplicationPort.countReservedOrRegisteredBySeasonIdAndTrack(
+                seasonId,
+                currentQuota.getTrack()
+            );
+            int targetCount = targetByTrack.getOrDefault(currentQuota.getTrack(), 0);
+            if (targetCount < usedCount) {
+                throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_QUOTA_BELOW_RESERVED);
+            }
+        }
     }
 
     private List<RecruitingSeasonTrackQuota> buildQuotas(
