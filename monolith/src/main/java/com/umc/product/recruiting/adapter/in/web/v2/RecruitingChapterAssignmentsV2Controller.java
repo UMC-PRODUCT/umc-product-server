@@ -18,6 +18,7 @@ import com.umc.product.recruiting.application.port.in.query.GetRecruitingChapter
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v2/recruiting/admin/gisus/{gisuId}/chapter-assignments")
+@Tag(name = "Recruiting V2 | 지부·학교 배정", description = "기수별 지부와 학교 배정을 조회하고 한 번에 저장합니다.")
 public class RecruitingChapterAssignmentsV2Controller {
 
     private final GetRecruitingChapterAssignmentsV2UseCase getAssignments;

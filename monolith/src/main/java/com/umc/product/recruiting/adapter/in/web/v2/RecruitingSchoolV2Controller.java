@@ -32,6 +32,7 @@ import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
@@ -42,6 +43,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v2/recruiting/admin/gisus/{gisuId}")
+@Tag(name = "Recruiting V2 | 학교 관리", description = "기수별 학교 참여와 학교 정보, 로고를 관리합니다.")
 public class RecruitingSchoolV2Controller {
 
     private final RecruitingSchoolV2QueryUseCase schools;
