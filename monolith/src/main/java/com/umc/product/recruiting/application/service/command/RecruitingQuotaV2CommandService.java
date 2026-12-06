@@ -13,7 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 
-import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
+import com.umc.product.authorization.application.port.in.CheckPermissionUseCase;
+import com.umc.product.authorization.domain.AuthoritySnapshot;
 import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.common.domain.enums.ChallengerTrack;
@@ -51,7 +52,7 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
         ChallengerTrack.MOBILE_PRODUCT_ENGINEER
     );
 
-    private final CheckChallengerAuthorityUseCase auth;
+    private final CheckPermissionUseCase checkPermissionUseCase;
     private final GetChapterUseCase getChapterUseCase;
     private final LoadGisuPort loadGisuPort;
     private final LoadRecruitingSeasonPort loadSeasonPort;
@@ -70,7 +71,8 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
         List<ChapterWithSchoolsInfo> allChapters =
             getChapterUseCase.getChaptersWithSchoolsByGisuId(command.gisuId());
 
-        Set<Long> editableSchoolIds = resolveEditableSchoolIds(command, allChapters);
+        AuthoritySnapshot authority = checkPermissionUseCase.loadSubject(command.requesterMemberId()).toAuthoritySnapshot();
+        Set<Long> editableSchoolIds = resolveEditableSchoolIds(command.gisuId(), allChapters, authority);
 
         validateAllSchoolsEditable(command.schools(), editableSchoolIds);
         checkRevision(command);
@@ -100,26 +102,24 @@ public class RecruitingQuotaV2CommandService implements SaveRecruitingQuotaV2Use
     }
 
     private Set<Long> resolveEditableSchoolIds(
-        SaveRecruitingQuotaV2Command command,
-        List<ChapterWithSchoolsInfo> allChapters
+        Long gisuId,
+        List<ChapterWithSchoolsInfo> allChapters,
+        AuthoritySnapshot authority
     ) {
-        Long memberId = command.requesterMemberId();
-        Long gisuId = command.gisuId();
-
-        if (auth.isSuperAdmin(memberId) || auth.isCentralCoreInGisu(memberId, gisuId)) {
+        if (authority.isCentralCoreInGisu(gisuId)) {
             return allChapters.stream()
                 .flatMap(ch -> ch.schools().stream())
                 .map(ChapterWithSchoolsInfo.SchoolInfo::schoolId)
                 .collect(Collectors.toSet());
         }
 
-        java.util.Set<Long> editable = new java.util.HashSet<>();
+        Set<Long> editable = new HashSet<>();
         for (ChapterWithSchoolsInfo chapter : allChapters) {
-            if (auth.isChapterPresidentInGisu(memberId, gisuId, chapter.chapterId())) {
+            if (authority.isChapterPresidentInGisu(gisuId, chapter.chapterId())) {
                 chapter.schools().forEach(s -> editable.add(s.schoolId()));
             } else {
                 chapter.schools().forEach(s -> {
-                    if (auth.isSchoolAdminInGisu(memberId, gisuId, s.schoolId())) {
+                    if (authority.isSchoolAdminInGisu(gisuId, s.schoolId())) {
                         editable.add(s.schoolId());
                     }
                 });

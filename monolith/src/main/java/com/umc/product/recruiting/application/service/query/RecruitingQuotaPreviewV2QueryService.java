@@ -6,7 +6,8 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
+import com.umc.product.authorization.application.port.in.CheckPermissionUseCase;
+import com.umc.product.authorization.domain.AuthoritySnapshot;
 import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.common.domain.enums.ChallengerTrack;
@@ -23,22 +24,20 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RecruitingQuotaPreviewV2QueryService implements GetRecruitingQuotaPreviewV2UseCase {
 
-    private final CheckChallengerAuthorityUseCase auth;
+    private final CheckPermissionUseCase checkPermissionUseCase;
     private final GetChapterUseCase getChapterUseCase;
     private final LoadRecruitingApplicantCountV2Port loadApplicantCountPort;
 
     @Override
     public RecruitingQuotaPreviewV2Info computePreview(Long gisuId, Long chapterId, Long requesterMemberId) {
-        checkAccess(requesterMemberId, gisuId);
-
         List<ChapterWithSchoolsInfo> allChapters = getChapterUseCase.getChaptersWithSchoolsByGisuId(gisuId);
+        AuthoritySnapshot authority = checkPermissionUseCase.loadSubject(requesterMemberId).toAuthoritySnapshot();
+
         Map<Long, Map<ChallengerTrack, Long>> applicantCountBySchool =
             loadApplicantCountPort.countSubmittedGroupBySchoolAndFirstChoice(gisuId);
 
         // SCHOOL_ADMIN/SCHOOL_STAFF는 본인 지부만 조회 가능
-        List<ChapterWithSchoolsInfo> viewableChapters = resolveViewableChapters(
-            requesterMemberId, gisuId, allChapters
-        );
+        List<ChapterWithSchoolsInfo> viewableChapters = resolveViewableChapters(gisuId, authority, allChapters);
 
         List<ChapterWithSchoolsInfo> filteredChapters = chapterId != null
             ? viewableChapters.stream().filter(ch -> ch.chapterId().equals(chapterId)).toList()
@@ -51,41 +50,28 @@ public class RecruitingQuotaPreviewV2QueryService implements GetRecruitingQuotaP
         return new RecruitingQuotaPreviewV2Info(chapterInfos);
     }
 
-    private void checkAccess(Long memberId, Long gisuId) {
-        if (auth.isSuperAdmin(memberId) || auth.isCentralMemberInGisu(memberId, gisuId)) {
-            return;
-        }
-
-        List<ChapterWithSchoolsInfo> chapters = getChapterUseCase.getChaptersWithSchoolsByGisuId(gisuId);
-        boolean hasRole = chapters.stream().anyMatch(ch -> {
-            if (auth.isChapterPresidentInGisu(memberId, gisuId, ch.chapterId())) return true;
-            return ch.schools().stream()
-                .anyMatch(s -> auth.isSchoolAdminInGisu(memberId, gisuId, s.schoolId()));
-        });
-
-        if (!hasRole) {
-            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
-        }
-    }
-
     private List<ChapterWithSchoolsInfo> resolveViewableChapters(
-        Long memberId,
         Long gisuId,
+        AuthoritySnapshot authority,
         List<ChapterWithSchoolsInfo> allChapters
     ) {
-        if (auth.isSuperAdmin(memberId) || auth.isCentralMemberInGisu(memberId, gisuId)) {
+        if (authority.isCentralMemberInGisu(gisuId)) {
             return allChapters;
         }
         boolean hasChapterRole = allChapters.stream()
-            .anyMatch(ch -> auth.isChapterPresidentInGisu(memberId, gisuId, ch.chapterId()));
+            .anyMatch(ch -> authority.isChapterPresidentInGisu(gisuId, ch.chapterId()));
         if (hasChapterRole) {
             return allChapters;
         }
         // SCHOOL_ADMIN/SCHOOL_STAFF: 본인 지부만
-        return allChapters.stream()
+        List<ChapterWithSchoolsInfo> viewable = allChapters.stream()
             .filter(ch -> ch.schools().stream()
-                .anyMatch(s -> auth.isSchoolAdminInGisu(memberId, gisuId, s.schoolId())))
+                .anyMatch(s -> authority.isSchoolAdminInGisu(gisuId, s.schoolId())))
             .toList();
+        if (viewable.isEmpty()) {
+            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
+        }
+        return viewable;
     }
 
     private RecruitingQuotaPreviewV2Info.ChapterPreviewInfo buildChapterPreview(

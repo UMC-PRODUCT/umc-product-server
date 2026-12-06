@@ -16,7 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 
-import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
+import com.umc.product.authorization.application.port.in.CheckPermissionUseCase;
+import com.umc.product.authorization.domain.AuthoritySnapshot;
 import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.common.domain.enums.ChallengerTrack;
@@ -37,7 +38,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RecruitingQuotaV2QueryService implements GetRecruitingQuotaV2UseCase {
 
-    private final CheckChallengerAuthorityUseCase auth;
+    private final CheckPermissionUseCase checkPermissionUseCase;
     private final GetChapterUseCase getChapterUseCase;
     private final LoadRecruitingSeasonPort loadSeasonPort;
     private final LoadRecruitingSeasonTrackQuotaPort loadQuotaPort;
@@ -48,26 +49,26 @@ public class RecruitingQuotaV2QueryService implements GetRecruitingQuotaV2UseCas
     public RecruitingQuotaV2Info get(Long gisuId, Long chapterId, Long requesterMemberId) {
         List<ChapterWithSchoolsInfo> allChapters = getChapterUseCase.getChaptersWithSchoolsByGisuId(gisuId);
 
-        boolean isSuperAdmin = auth.isSuperAdmin(requesterMemberId);
-        boolean isCentralCore = auth.isCentralCoreInGisu(requesterMemberId, gisuId);
-        boolean isCentralMember = !isCentralCore && auth.isCentralMemberInGisu(requesterMemberId, gisuId);
+        AuthoritySnapshot authority = checkPermissionUseCase.loadSubject(requesterMemberId).toAuthoritySnapshot();
+        boolean isCentralCore = authority.isCentralCoreInGisu(gisuId);
+        boolean isCentralMember = !isCentralCore && authority.isCentralMemberInGisu(gisuId);
 
         List<Long> editableSchoolIds = new ArrayList<>();
         List<Long> autoAssignableChapterIds = new ArrayList<>();
 
-        if (isSuperAdmin || isCentralCore) {
+        if (isCentralCore) {
             allChapters.forEach(ch -> {
                 ch.schools().forEach(s -> editableSchoolIds.add(s.schoolId()));
                 autoAssignableChapterIds.add(ch.chapterId());
             });
         } else if (!isCentralMember) {
             for (ChapterWithSchoolsInfo chapter : allChapters) {
-                if (auth.isChapterPresidentInGisu(requesterMemberId, gisuId, chapter.chapterId())) {
+                if (authority.isChapterPresidentInGisu(gisuId, chapter.chapterId())) {
                     chapter.schools().forEach(s -> editableSchoolIds.add(s.schoolId()));
                     autoAssignableChapterIds.add(chapter.chapterId());
                 } else {
                     for (ChapterWithSchoolsInfo.SchoolInfo school : chapter.schools()) {
-                        if (auth.isSchoolAdminInGisu(requesterMemberId, gisuId, school.schoolId())) {
+                        if (authority.isSchoolAdminInGisu(gisuId, school.schoolId())) {
                             editableSchoolIds.add(school.schoolId());
                         }
                     }
@@ -95,7 +96,7 @@ public class RecruitingQuotaV2QueryService implements GetRecruitingQuotaV2UseCas
             loadApplicantCountPort.countSubmittedGroupBySchoolAndFirstChoice(gisuId);
 
         // SCHOOL_ADMIN/SCHOOL_STAFF는 본인 지부만 조회 가능
-        boolean isSchoolRoleOnly = !isSuperAdmin && !isCentralCore && !isCentralMember
+        boolean isSchoolRoleOnly = !isCentralCore && !isCentralMember
             && autoAssignableChapterIds.isEmpty() && !editableSchoolIds.isEmpty();
 
         List<ChapterWithSchoolsInfo> viewableChapters;
