@@ -24,6 +24,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.umc.product.authorization.application.port.in.command.EvictAuthoritySnapshotCacheUseCase;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.domain.Chapter;
@@ -53,6 +54,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired private ChallengerRoleFixture challengerRoleFixture;
     @Autowired private RecruitingSeasonFixture recruitingSeasonFixture;
     @Autowired private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+    @Autowired private EvictAuthoritySnapshotCacheUseCase evictAuthoritySnapshotCacheUseCase;
 
     private Gisu gisu;
     private Chapter chapter;
@@ -450,6 +452,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     private void mockToken(Long memberId) {
+        evictAuthoritySnapshotCacheUseCase.evictByMemberId(memberId);
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
