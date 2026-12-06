@@ -14,6 +14,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -212,6 +214,29 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
         listAsMember(memberId, otherRole.getId()).andExpect(status().isForbidden());
         listAsMember(memberId, Long.MAX_VALUE).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "invalid"})
+    @DisplayName("직책 ID 형식이 잘못되면 기수 목록 조회와 생성에서 400을 반환한다")
+    void 직책_ID_형식이_잘못되면_목록과_생성에서_400을_반환한다(String challengerRoleId) throws Exception {
+        // given
+        Long memberId = memberFixture.일반("bad-role-id").getId();
+        authenticate(memberId);
+
+        // when & then
+        mockMvc.perform(get(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", challengerRoleId))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("COMMON-400"));
+        mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", challengerRoleId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("COMMON-400"));
     }
 
     @Test
