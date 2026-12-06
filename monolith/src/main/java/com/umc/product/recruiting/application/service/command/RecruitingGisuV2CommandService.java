@@ -3,7 +3,6 @@ package com.umc.product.recruiting.application.service.command;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.application.port.in.command.dto.CreateGisuCommand;
 import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
@@ -23,7 +22,6 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2UseCase {
 
-    private final CheckChallengerAuthorityUseCase authority;
     private final ManageGisuUseCase manageGisu;
     private final GetGisuUseCase getGisu;
     private final LoadRecruitingSeasonPort seasons;
@@ -31,10 +29,11 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     private final RecruitingSettingsRoleSelection roleSelection;
 
     @Override
-    public GisuInfo create(Long memberId, CreateGisuCommand command) {
-        RecruitingSettingsRoleSelection.require(authority.isCentralCoreInAnyGisu(memberId));
+    public GisuInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command) {
+        var role = roleSelection.selectForGlobalSettings(memberId, challengerRoleId);
+        RecruitingSettingsRoleSelection.require(role.centralCore());
         Long gisuId = manageGisu.create(command);
-        if (!authority.isSuperAdmin(memberId)) {
+        if (challengerRoleId != null) {
             initializers.save(gisuId, memberId);
         }
         return getGisu.getById(gisuId);
