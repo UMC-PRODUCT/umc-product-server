@@ -50,10 +50,11 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-203",
         summary = "리크루팅 관리자 기수 생성",
-        description = "중앙 총괄·부총괄과 슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
+        description = "기존 기수의 총괄·부총괄 직책을 선택한 운영진과 슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
     )
     public RecruitingGisuV2Response createGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
+        @Parameter(description = "선택한 본인 직책 ID입니다. 슈퍼 관리자 모드는 생략합니다.")
         @RequestParam(required = false) @Positive Long challengerRoleId,
         @RequestBody @Valid CreateRecruitingGisuV2Request request
     ) {
@@ -97,10 +98,11 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-202",
         summary = "리크루팅 관리자 기수 목록 조회",
-        description = "권한이 있는 기수를 최신 기수부터 조회합니다."
+        description = "총괄·부총괄과 슈퍼 관리자는 전체 기수를, 그 외 운영진은 선택한 직책이 속한 기수를 조회합니다."
     )
     public List<RecruitingGisuV2Response> listGisus(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
+        @Parameter(description = "선택한 본인 직책 ID입니다. 슈퍼 관리자 모드는 생략합니다.")
         @RequestParam(required = false) @Positive Long challengerRoleId
     ) {
         return listRecruitingGisuV2UseCase.list(memberPrincipal.getMemberId(), challengerRoleId).stream()
