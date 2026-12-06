@@ -42,6 +42,7 @@ public enum RecruitingErrorCode implements BaseCode {
     RECRUITING_ROUND_UNPUBLISH_CONFLICT(HttpStatus.CONFLICT, "RECRUITING-0118", "지원서 또는 Form 응답이 있는 모집은 비공개할 수 없어요."),
     RECRUITING_ROUND_NOT_DELETED(HttpStatus.CONFLICT, "RECRUITING-0120", "삭제된 모집만 복구할 수 있어요."),
     RECRUITING_ROUND_RESTORE_CONFLICT(HttpStatus.CONFLICT, "RECRUITING-0121", "같은 번호나 제목의 모집이 이미 있어 복구할 수 없어요."),
+    RECRUITING_QUOTA_REVISION_CONFLICT(HttpStatus.CONFLICT, "RECRUITING-0122", "다른 사용자가 TO를 수정했어요. 화면을 새로고침 후 다시 시도해주세요."),
     RECRUITING_APPLICATION_FORM_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0200", "지원 폼 정보가 올바르지 않아요."),
     RECRUITING_APPLICATION_FORM_INVALID_TRANSITION(HttpStatus.BAD_REQUEST, "RECRUITING-0201", "현재 지원 폼 상태에서는 할 수 없는 작업이에요."),
     RECRUITING_APPLICATION_FORM_ALREADY_EXISTS(HttpStatus.CONFLICT, "RECRUITING-0202", "이미 해당 모집 차수에 연결된 지원 폼이에요."),
