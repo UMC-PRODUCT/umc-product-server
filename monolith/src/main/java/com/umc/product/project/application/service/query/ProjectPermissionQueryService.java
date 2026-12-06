@@ -233,8 +233,7 @@ public class ProjectPermissionQueryService implements GetProjectPermissionsUseCa
     private PartQuotaPermissions partQuotaPermissions(SubjectAttributes subject, ProjectCapabilityContext context) {
         boolean canEdit = context.project().getStatus() == ProjectStatus.DRAFT
             ? draftQuotaPolicy.canEdit(context.project(), subject)
-            : context.projectPermission(PermissionType.MANAGE)
-                || quotaAccessPolicy.canManage(subject.toAuthoritySnapshot(), context.project().getGisuId(),
+            : quotaAccessPolicy.canManage(subject.toAuthoritySnapshot(), context.project().getGisuId(),
                     context.project().getChapterId());
         return new PartQuotaPermissions(requirePermission(
             canEdit,
@@ -270,7 +269,9 @@ public class ProjectPermissionQueryService implements GetProjectPermissionsUseCa
             if (!context.hasForm()) {
                 return denied(ProjectPermissionReason.APPLICATION_FORM_NOT_FOUND);
             }
-            boolean admin = draftQuotaPolicy.canEdit(project, subject);
+            var authority = subject.toAuthoritySnapshot();
+            boolean admin = authority.isCentralCoreInGisu(project.getGisuId())
+                || authority.isChapterPresidentInGisu(project.getGisuId(), project.getChapterId());
             if (!admin && !project.isOwner(subject.memberId())) {
                 return denied(ProjectPermissionReason.PERMISSION_DENIED);
             }

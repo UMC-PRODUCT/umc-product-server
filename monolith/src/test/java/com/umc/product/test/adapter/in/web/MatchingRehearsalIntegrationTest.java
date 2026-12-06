@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.umc.product.project.adapter.out.scheduler.MatchingRoundDeadlineScheduler;
 import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.ProjectMatchingPopulationFixture;
 
 /**
  * 테스트가 끝나면 골격까지 지워지므로, 클래스 시작 전에 컨텍스트를 버려 새 DB를 받고 시나리오를 한 테스트에 담는다.
@@ -34,6 +35,7 @@ import com.umc.product.support.IntegrationTestSupport;
 class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
 
     @Autowired private MatchingRoundDeadlineScheduler scheduler;
+    @Autowired private ProjectMatchingPopulationFixture populationFixture;
     @Autowired private TransactionTemplate transactionTemplate;
 
     private static final String QUOKKA = "쿼카";
@@ -47,6 +49,7 @@ class MatchingRehearsalIntegrationTest extends IntegrationTestSupport {
         // given
         JsonNode qa = post("/test/seed/qa").path("steps");
         assertThat(qa.findValuesAsText("status")).as(qa.toPrettyString()).doesNotContain("FAILED", "NOT_RUN");
+        populationFixture.리허설_확정인원();
 
         // when
         JsonNode line = post("/test/seed/projects/starting-line");

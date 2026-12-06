@@ -39,6 +39,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     @Autowired ProjectManualMatchingFixture projects;
     @Autowired ProjectManagementPermissionFixture permissions;
     @Autowired ProjectDraftFixture drafts;
+    @Autowired com.umc.product.support.fixture.ProjectQuotaManagementFixture quotaFixture;
     @Autowired EvictAuthoritySnapshotCacheUseCase evictAuthoritySnapshotCacheUseCase;
     @Autowired JdbcTemplate jdbc;
     private Scenario scenario;
@@ -46,6 +47,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void 등록할_지부와_인원을_준비한다() {
         scenario = projects.준비();
+        quotaFixture.확정인원(scenario, 3, 2, 2, 1);
     }
 
     @AfterEach
@@ -61,9 +63,10 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         // given
         Long actor = permissions.역할_회원(scenario, role, ChallengerPart.DESIGN);
         Long id = prepare(actor, scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         mockMvc.perform(get("/api/v1/projects/permissions").param("ids", id.toString()))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.result.projects[0].partQuota.canEdit.allowed").value(true));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.projects[0].partQuota.canEdit.allowed").value(true))
+            .andExpect(jsonPath("$.result.projects[0].status.canRequestReview.allowed").value(true));
 
         // when
         submit(id).andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("IN_PROGRESS"));
@@ -84,7 +87,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         Scenario other = projects.다른_기수();
         permissions.최고관리자(other.ownerId());
         Long id = prepare(other.ownerId(), scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
 
         // when & then
         submit(id).andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("IN_PROGRESS"));
@@ -120,7 +123,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     void 운영진이_본인을_PM으로_등록해도_관리_권한이_있으면_즉시_공개한다() throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.staffId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
 
         // when & then
         submit(id).andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("IN_PROGRESS"));
@@ -130,7 +133,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     void 제출_전에_운영진_권한이_사라지면_대리_등록을_완료할_수_없다() throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         jdbc.update("DELETE FROM challenger_role WHERE challenger_id IN (SELECT id FROM challenger WHERE member_id=?)", scenario.staffId());
         authenticate(scenario.staffId());
 
@@ -147,7 +150,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         // given
         Scenario other = projects.다른_지부(scenario);
         Long id = prepare(scenario.staffId(), scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         jdbc.update("UPDATE challenger_role SET organization_id=? WHERE challenger_id IN (SELECT id FROM challenger WHERE member_id=?)",
             other.chapterId(), scenario.staffId());
         authenticate(scenario.staffId());
@@ -187,10 +190,10 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 공개되는_프로젝트까지_합친_TO가_지부_파트_인원을_넘어도_공개한다() throws Exception {
+    void 공개되는_프로젝트까지_합친_TO가_확정인원을_넘으면_롤백한다() throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
-        quota(id, 2).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 2);
         Long designMembers = jdbc.queryForObject(
             "SELECT count(*) FROM challenger WHERE gisu_id=? AND part='DESIGN'", Long.class, scenario.gisuId());
         Long designQuota = jdbc.queryForObject(
@@ -199,18 +202,18 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         assertThat(designMembers).isLessThan(designQuota);
 
         // when
-        submit(id).andExpect(status().isOk()).andExpect(jsonPath("$.result.status").value("IN_PROGRESS"));
+        submit(id).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PROJECT-0257"));
 
         // then
-        assertThat(projectStatus(id)).isEqualTo("IN_PROGRESS");
-        assertThat(formStatus(id)).isEqualTo("PUBLISHED");
+        assertThat(projectStatus(id)).isEqualTo("DRAFT");
+        assertThat(formStatus(id)).isEqualTo("DRAFT");
     }
 
     @Test
     void 지원폼_공개가_실패해도_프로젝트_상태와_제출시각을_롤백한다() throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         jdbc.update("UPDATE form SET status='PUBLISHED' WHERE id=(SELECT form_id FROM project_application_form WHERE project_id=?)", id);
 
         // when & then
@@ -219,17 +222,22 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT submitted_at IS NULL FROM project WHERE id=?", Boolean.class, id)).isTrue();
     }
 
-    @Test
-    void 다른_PM이나_운영진은_작성자가_아닌_초안을_제출하거나_TO를_설정할_수_없다() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = ChallengerRoleType.class,
+        names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT", "CHAPTER_PRESIDENT"})
+    void 운영진은_관리범위의_초안_TO를_설정해도_작성자_대신_제출할_수_없다(ChallengerRoleType role) throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
         authenticate(scenario.ownerId());
-        submit(id).andExpect(status().isForbidden());
-        authenticate(permissions.역할_회원(scenario, ChallengerRoleType.CENTRAL_PRESIDENT, ChallengerPart.DESIGN));
-
-        // when & then
         quota(id, 1).andExpect(status().isForbidden());
         submit(id).andExpect(status().isForbidden());
+        authenticate(permissions.역할_회원(scenario, role, ChallengerPart.DESIGN));
+
+        // when & then
+        quota(id, 1).andExpect(status().isOk());
+        submit(id).andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT quota FROM project_part_quota WHERE project_id=? AND part='DESIGN'",
+            Long.class, id)).isEqualTo(1L);
         assertDraft(id);
     }
 
@@ -237,7 +245,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     void 이미_등록한_프로젝트를_다시_제출할_수_없다() throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         submit(id).andExpect(status().isOk());
 
         // when & then
@@ -261,7 +269,7 @@ class ProjectSubmissionIntegrationTest extends IntegrationTestSupport {
     void 프로젝트명이_없으면_운영진도_등록할_수_없다() throws Exception {
         // given
         Long id = prepare(scenario.staffId(), scenario.ownerId());
-        quota(id, 1).andExpect(status().isOk());
+        quotaFixture.정원(id, ChallengerPart.DESIGN, 1);
         jdbc.update("UPDATE project SET name=NULL WHERE id=?", id);
 
         // when & then

@@ -44,6 +44,7 @@ import com.umc.product.project.application.port.out.LoadProjectPort;
 import com.umc.product.project.application.port.out.LockProjectMatchingPort;
 import com.umc.product.project.application.port.out.SaveProjectMemberPort;
 import com.umc.product.project.application.port.out.SaveProjectPort;
+import com.umc.product.project.application.service.policy.ProjectQuotaCapacityPolicy;
 import com.umc.product.project.domain.Project;
 import com.umc.product.project.domain.ProjectApplication;
 import com.umc.product.project.domain.ProjectApplicationForm;
@@ -71,6 +72,7 @@ public class ProjectCommandService implements
     private final LockProjectMatchingPort lockProjectMatchingPort;
     private final SaveProjectPort saveProjectPort;
     private final LoadProjectApplicationFormPort loadProjectApplicationFormPort;
+    private final ProjectQuotaCapacityPolicy quotaCapacityPolicy;
     private final LoadProjectPartQuotaPort loadProjectPartQuotaPort;
     private final LoadProjectMemberPort loadProjectMemberPort;
     private final LoadProjectApplicationPort loadProjectApplicationPort;
@@ -196,6 +198,7 @@ public class ProjectCommandService implements
     )
     @Override
     public ProjectStatus publish(PublishProjectCommand command) {
+        lockProjectMatchingPort.lockByProjectId(command.projectId());
         Project project = loadProjectPort.getById(command.projectId());
 
         List<ProjectPartQuota> quotas = loadProjectPartQuotaPort.listByProjectId(project.getId());
@@ -207,6 +210,7 @@ public class ProjectCommandService implements
             .orElseThrow(() -> new ProjectDomainException(ProjectErrorCode.APPLICATION_FORM_NOT_FOUND));
 
         project.publish();
+        quotaCapacityPolicy.validate(project.getGisuId(), project.getChapterId());
 
         manageFormUseCase.publishForm(PublishFormCommand.builder()
             .formId(form.getFormId())

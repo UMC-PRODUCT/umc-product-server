@@ -34,6 +34,7 @@ import com.umc.product.project.adapter.out.scheduler.MatchingRoundDeadlineSchedu
 import com.umc.product.project.application.port.in.command.AutoDecideProjectMatchingRoundUseCase;
 import com.umc.product.project.application.port.in.query.GetMyMatchingAffiliationUseCase;
 import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.ProjectMatchingPopulationFixture;
 import com.umc.product.test.domain.roster.QaTransfers;
 import com.umc.product.test.domain.roster.QaTransfers.QaTransfer;
 
@@ -56,6 +57,7 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
     @Autowired private GetMyMatchingAffiliationUseCase getMyMatchingAffiliationUseCase;
     @Autowired private AutoDecideProjectMatchingRoundUseCase autoDecideProjectMatchingRoundUseCase;
     @Autowired private MatchingRoundDeadlineScheduler scheduler;
+    @Autowired private ProjectMatchingPopulationFixture populationFixture;
 
     @Test
     @DisplayName("빈 DB에서 QA 계정과 출발선을 만들고 출발선이 등록한 쿼카 1차 개발을 발표까지 넘긴 뒤, 프로젝트를 지우고 출발선을 다시 만들어도 같은 모양이고 계정·지부 이동은 남는다")
@@ -63,6 +65,7 @@ class MatchingRehearsalFlowIntegrationTest extends IntegrationTestSupport {
         // given
         JsonNode qa = ok(post("/test/seed/qa")).path("steps");
         assertThat(qa.findValuesAsText("status")).as(qa.toPrettyString()).doesNotContain("FAILED", "NOT_RUN");
+        populationFixture.리허설_확정인원();
         JsonNode line = ok(post("/test/seed/projects/starting-line"));
         assertThat(line.path("failed").asInt()).as(line.toPrettyString()).isZero();
         Map<String, Long> projectsAfterLine = countByChapterAndStatus();
