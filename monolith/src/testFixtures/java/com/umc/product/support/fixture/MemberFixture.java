@@ -37,6 +37,18 @@ public class MemberFixture extends FixtureSupport {
         return 일반(fixtureString("member", 10));
     }
 
+    public Member 학교_소속_일반(Long schoolId) {
+        String fixtureName = fixtureString("member", 10);
+        Member member = MONKEY.giveMeBuilder(Member.class)
+            .set("name", fixtureName)
+            .set("nickname", fixtureName)
+            .set("email", fixtureName + "@test.com")
+            .set("schoolId", schoolId)
+            .set("profileImageId", null)
+            .sample();
+        return saveMemberPort.save(member);
+    }
+
     public void 시스템_역할_부여(Long memberId, MemberSystemRoleType roleType) {
         memberSystemRoleJpaRepository.save(MemberSystemRole.create(memberId, roleType));
     }

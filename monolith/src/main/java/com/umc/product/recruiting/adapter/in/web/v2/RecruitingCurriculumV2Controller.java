@@ -23,6 +23,7 @@ import com.umc.product.recruiting.application.port.in.query.GetRecruitingCurricu
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v2/recruiting/admin/gisus/{gisuId}/curriculums")
+@Tag(name = "Recruiting V2 | 커리큘럼·워크북", description = "기수별 커리큘럼과 워크북을 조회하고 파트별 설정을 한 번에 저장합니다.")
 public class RecruitingCurriculumV2Controller {
 
     private final GetRecruitingCurriculumV2UseCase curriculums;

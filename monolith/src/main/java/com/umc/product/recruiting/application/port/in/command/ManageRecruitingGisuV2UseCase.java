@@ -6,7 +6,7 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 
 public interface ManageRecruitingGisuV2UseCase {
 
-    GisuInfo create(Long memberId, CreateGisuCommand command);
+    GisuInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command);
 
     GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command);
 
