@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -15,6 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -59,6 +61,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
     private Gisu gisu;
     private Chapter chapter;
     private School school;
+    private final List<Long> usedMemberIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -66,6 +69,12 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         gisu = gisuFixture.비활성_기수();
         chapter = chapterFixture.지부(gisu);
         school = schoolFixture.지부에_소속된_학교(chapter);
+    }
+
+    @AfterEach
+    void tearDown() {
+        evictAuthoritySnapshotCacheUseCase.evictByMemberIds(usedMemberIds);
+        usedMemberIds.clear();
     }
 
     // =========================================================================
@@ -452,6 +461,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     private void mockToken(Long memberId) {
+        usedMemberIds.add(memberId);
         evictAuthoritySnapshotCacheUseCase.evictByMemberId(memberId);
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
