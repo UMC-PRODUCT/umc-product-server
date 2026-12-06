@@ -36,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/v2/recruiting/admin/gisus")
 @Validated
 @RequiredArgsConstructor
-@Tag(name = "Recruiting V2 | 기수 설정", description = "리크루팅 관리자용 기수 설정을 조회합니다.")
+@Tag(name = "Recruiting V2 | 기수 설정", description = "리크루팅 관리자용 기수 목록과 상세를 조회하고 기수를 생성·수정·삭제합니다.")
 public class RecruitingGisuV2Controller {
 
     private final GetRecruitingGisuDetailV2UseCase getRecruitingGisuDetailV2UseCase;

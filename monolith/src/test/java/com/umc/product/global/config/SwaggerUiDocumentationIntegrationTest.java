@@ -69,7 +69,10 @@ class SwaggerUiDocumentationIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.url").value("/docs-json"));
         mockMvc.perform(get("/docs-json"))
-            .andExpect(status().isOk());
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tags[*].name").value(Matchers.hasItems(
+                "Recruiting V2 | 기수 설정", "Recruiting V2 | 학교 관리",
+                "Recruiting V2 | 지부·학교 배정", "Recruiting V2 | 커리큘럼·워크북")));
     }
 
     @ParameterizedTest
