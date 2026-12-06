@@ -62,6 +62,26 @@ public class RecruitingApplicationQueryRepository {
             .fetch();
     }
 
+    /**
+     * 같은 기수에 있는 한 사람(회원 ID 또는 이메일)의 지원서를 상태와 관계없이 회차·시즌과 함께 조회한다.
+     */
+    public List<RecruitingApplication> listByGisuIdAndApplicant(
+        Long gisuId,
+        Long applicantMemberId,
+        String applicantEmail
+    ) {
+        return queryFactory
+            .selectFrom(recruitingApplication)
+            .innerJoin(recruitingApplication.round, recruitingRound).fetchJoin()
+            .innerJoin(recruitingRound.season, recruitingSeason).fetchJoin()
+            .where(
+                recruitingSeason.gisuId.eq(gisuId),
+                applicantEq(applicantMemberId, applicantEmail)
+            )
+            .orderBy(recruitingApplication.id.asc())
+            .fetch();
+    }
+
     public Optional<RecruitingApplication> findByIdForUpdate(Long id) {
         RecruitingApplication result = queryFactory
             .selectFrom(recruitingApplication)

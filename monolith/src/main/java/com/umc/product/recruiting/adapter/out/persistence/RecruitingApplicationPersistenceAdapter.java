@@ -80,6 +80,15 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
+    public List<RecruitingApplication> listByGisuIdAndApplicant(
+        Long gisuId,
+        Long applicantMemberId,
+        String applicantEmail
+    ) {
+        return recruitingApplicationQueryRepository.listByGisuIdAndApplicant(gisuId, applicantMemberId, applicantEmail);
+    }
+
+    @Override
     public RecruitingApplicantLockTarget getApplicantLockTarget(Long id) {
         return recruitingApplicationQueryRepository.findApplicantLockTarget(id)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND));

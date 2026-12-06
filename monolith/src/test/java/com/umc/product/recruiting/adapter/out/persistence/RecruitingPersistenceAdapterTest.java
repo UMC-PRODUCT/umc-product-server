@@ -271,6 +271,42 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
     }
 
     @Test
+    @DisplayName("같은 기수 지원자 지원서는 회원 ID나 이메일이 같으면 상태·학교와 관계없이 모두 조회한다")
+    void listByGisuIdAndApplicantMatchesMemberIdOrEmail() {
+        RecruitingGraph sameEmail = persistApplicationGraph(
+            1L,
+            10L,
+            1,
+            "gisu:mine",
+            RecruitingApplicationStatus.DOCUMENT_FAILED
+        );
+        RecruitingGraph sameMember = persistApplicationGraph(
+            1L,
+            11L,
+            1,
+            "gisu:renamed",
+            RecruitingApplicationStatus.DRAFT
+        );
+        persistApplicationGraph(1L, 10L, 2, "gisu:other", RecruitingApplicationStatus.SUBMITTED);
+        persistApplicationGraph(2L, 10L, 1, "gisu:mine", RecruitingApplicationStatus.SUBMITTED);
+        em.flush();
+        em.clear();
+
+        List<RecruitingApplication> result = applicationAdapter.listByGisuIdAndApplicant(
+            1L,
+            sameMember.application().getApplicantMemberId(),
+            "gisu.mine@example.com"
+        );
+
+        assertThat(result)
+            .extracting(RecruitingApplication::getId)
+            .containsExactly(sameEmail.application().getId(), sameMember.application().getId());
+        assertThat(result)
+            .extracting(application -> application.getRound().getSeason().getSchoolId())
+            .containsExactly(10L, 11L);
+    }
+
+    @Test
     @DisplayName("쿼터 사용량은 Season 전체 차수의 READY와 REGISTERED를 합산한다")
     void countQuotaUsageAcrossAllRoundsInSeason() {
         RecruitingGraph ready = persistApplicationGraph(
