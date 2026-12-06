@@ -5,6 +5,7 @@ import static com.umc.product.recruiting.domain.QRecruitingApplicationForm.recru
 import static com.umc.product.recruiting.domain.QRecruitingRound.recruitingRound;
 import static com.umc.product.recruiting.domain.QRecruitingSeason.recruitingSeason;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -33,13 +34,9 @@ public class RecruitingApplicationQueryRepository {
 
     private static final int LOCK_TIMEOUT_MILLIS = 3_000;
 
-    private static final List<RecruitingApplicationStatus> BLOCKING_STATUSES = List.of(
-        RecruitingApplicationStatus.DRAFT,
-        RecruitingApplicationStatus.SUBMITTED,
-        RecruitingApplicationStatus.INTERVIEW_ASSIGNED,
-        RecruitingApplicationStatus.INTERVIEW_SKIPPED,
-        RecruitingApplicationStatus.FINAL_PASSED
-    );
+    private static final List<RecruitingApplicationStatus> BLOCKING_STATUSES = Arrays.stream(
+        RecruitingApplicationStatus.values()
+    ).filter(RecruitingApplicationStatus::blocksReapplication).toList();
 
     private final JPAQueryFactory queryFactory;
 

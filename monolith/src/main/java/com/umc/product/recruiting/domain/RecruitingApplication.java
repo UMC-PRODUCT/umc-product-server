@@ -280,11 +280,11 @@ public class RecruitingApplication extends BaseEntity {
     }
 
     public boolean allowsReapplication() {
-        return RecruitingApplicationLifecyclePolicy.allowsReapplication(status);
+        return !blocksReapplication();
     }
 
     public boolean blocksReapplication() {
-        return !allowsReapplication();
+        return status.blocksReapplication();
     }
 
     private static void validateRequired(

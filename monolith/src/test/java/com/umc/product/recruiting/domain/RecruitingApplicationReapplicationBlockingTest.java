@@ -25,7 +25,7 @@ class RecruitingApplicationReapplicationBlockingTest {
     @DisplayName("작성 중·진행 중·합격 상태만 같은 기수 재지원을 막는다")
     void blocksOnlyDraftInProgressAndPassedStatuses(RecruitingApplicationStatus status, boolean blocks) {
         // when
-        boolean blocked = !RecruitingApplicationLifecyclePolicy.allowsReapplication(status);
+        boolean blocked = status.blocksReapplication();
 
         // then
         assertThat(blocked).isEqualTo(blocks);
