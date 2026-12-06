@@ -54,6 +54,13 @@ public class RecruitingRound extends BaseEntity {
         .thenComparing(RecruitingRound::getRoundNo)
         .thenComparing(RecruitingRound::getId);
 
+    /**
+     * 진행 중인 회차는 하나여야 하지만, 여러 건이면 먼저 만든 회차를 고른다. 만든 시각이 같으면 ID 순.
+     */
+    public static final Comparator<RecruitingRound> EARLIEST_CREATED = Comparator
+        .comparing(RecruitingRound::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(RecruitingRound::getId);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
