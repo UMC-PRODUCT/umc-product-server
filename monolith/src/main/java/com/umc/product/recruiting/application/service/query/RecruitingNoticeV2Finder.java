@@ -25,7 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 지원자 탭에 보이는 공고를 찾는다: 진행 중 1건 고르기, 마감 목록, 공고 하나가 탭에 보이는지.
- * 학교 범위는 부르는 쪽이 본다(공고 조회는 404, 지원하기는 NOT_MY_SCHOOL 사유).
+ * 학교 범위: 공고 본문·양식 조회는 {@link #getVisibleNoticeOfSchool}로 404, 지원 가능 여부·제출은 정책의 NOT_MY_SCHOOL 사유.
  */
 @Slf4j
 @Component
@@ -98,6 +98,19 @@ public class RecruitingNoticeV2Finder {
             throw noticeNotFound();
         }
         return form;
+    }
+
+    /**
+     * 이 학교 회원에게 보이는 공고의 지원 양식(회차 포함). 다른 학교 공고는 보이지 않는 공고처럼 404다.
+     *
+     * @throws RecruitingDomainException 보이지 않거나 다른 학교 공고면 404 RECRUITING_ROUND_NOT_FOUND
+     */
+    public RecruitingApplicationForm getVisibleNoticeOfSchool(Long noticeId, Long schoolId, Instant now) {
+        RecruitingApplicationForm notice = getVisibleNotice(noticeId, now);
+        if (!notice.getRound().getSeason().getSchoolId().equals(schoolId)) {
+            throw noticeNotFound();
+        }
+        return notice;
     }
 
     /**

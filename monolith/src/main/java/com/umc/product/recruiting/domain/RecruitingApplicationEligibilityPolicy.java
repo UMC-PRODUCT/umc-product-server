@@ -55,7 +55,7 @@ public final class RecruitingApplicationEligibilityPolicy {
         if (!Objects.equals(schoolIdOf(round), applicant.schoolId())) {
             reasons.add(RecruitingIneligibleReason.NOT_MY_SCHOOL);
         }
-        if (!round.isLocalApplicationPeriodOpenAt(currentTime, notice.getStatus())) {
+        if (!notice.isAcceptingAt(currentTime)) {
             reasons.add(RecruitingIneligibleReason.APPLICATION_CLOSED);
         }
         if (!sameRound.isEmpty()) {

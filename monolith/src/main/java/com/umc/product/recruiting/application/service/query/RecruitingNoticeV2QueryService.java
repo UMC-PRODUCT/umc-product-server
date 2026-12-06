@@ -21,8 +21,6 @@ import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNotice
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingOpenNoticeV2Info;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.domain.RecruitingRound;
-import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
-import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -83,10 +81,7 @@ public class RecruitingNoticeV2QueryService implements GetRecruitingNoticeV2UseC
     public RecruitingNoticeV2Info getNotice(Long memberId, Long noticeId) {
         Instant now = Instant.now(clock);
         Long schoolId = getApplicantSchoolId(memberId);
-        RecruitingRound round = noticeFinder.getVisibleNotice(noticeId, now).getRound();
-        if (!round.getSeason().getSchoolId().equals(schoolId)) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_ROUND_NOT_FOUND);
-        }
+        RecruitingRound round = noticeFinder.getVisibleNoticeOfSchool(noticeId, schoolId, now).getRound();
         return RecruitingNoticeV2Info.of(round, getSchoolUseCase.getSchoolDetail(schoolId));
     }
 
