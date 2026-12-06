@@ -92,7 +92,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("중앙 총괄은 전체 지부 TO를 편집 가능으로 조회한다")
         void centralLeadGetsEditableQuotas() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
             recruitingSeasonFixture.TO설정(gisu.getId(), school.getId(), 2, 2, 5, 5);
@@ -108,7 +108,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("중앙 운영진(HQ_ADMIN)은 editableSchoolIds가 비어있다")
         void centralMemberHasNoEditableSchools() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
 
@@ -123,7 +123,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @DisplayName("지부장은 본인 지부를 autoAssignable로, 전체 지부 목록을 조회한다")
         void chapterLeadGetsAllChaptersWithOwnEditable() throws Exception {
             Chapter otherChapter = chapterFixture.지부(gisu);
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.지부장(challengerId, chapter.getId(), gisu.getId());
 
@@ -138,7 +138,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @DisplayName("교내 회장은 본인 지부 데이터만 조회된다")
         void schoolPresidentSeesOnlyOwnChapter() throws Exception {
             chapterFixture.지부(gisu); // 타 지부
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.학교_회장(challengerId, school.getId(), gisu.getId());
 
@@ -191,7 +191,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("중앙 총괄은 TO 없는 첫 저장 시 revision null로 성공한다")
         void centralLeadSavesFirstTime() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
@@ -209,7 +209,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("저장 후 GET으로 조회하면 저장된 TO 값이 반환된다")
         void savedQuotaIsReturnedOnGet() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
@@ -234,7 +234,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("교내 회장은 본인 학교 TO를 저장할 수 있다")
         void schoolPresidentSavesOwnSchool() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.학교_회장(challengerId, school.getId(), gisu.getId());
 
@@ -253,7 +253,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @DisplayName("교내 회장이 타 학교 TO를 저장하면 403을 받는다")
         void schoolPresidentCannotSaveOtherSchool() throws Exception {
             School other = schoolFixture.지부에_소속된_학교(chapter);
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.학교_회장(challengerId, school.getId(), gisu.getId());
 
@@ -273,7 +273,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         void revisionConflictReturns409() throws Exception {
             recruitingSeasonFixture.TO설정(gisu.getId(), school.getId(), 2, 2, 5, 5);
 
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
@@ -308,7 +308,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("같은 revision으로 동시에 저장하면 한 건만 성공하고 다른 한 건은 409를 받는다")
         void concurrentSaveWithSameRevisionOnlyOneSucceeds() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
             recruitingSeasonFixture.TO설정(gisu.getId(), school.getId(), 2, 2, 5, 5);
@@ -375,7 +375,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("중앙 총괄은 전체 지부 자동 배정안을 계산할 수 있다")
         void centralLeadGetsPreview() throws Exception {
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.중앙운영사무국_총괄(challengerId, gisu.getId());
 
@@ -389,7 +389,7 @@ class RecruitingQuotaV2ApiIntegrationTest extends IntegrationTestSupport {
         @DisplayName("교내 회장은 본인 지부 자동 배정안만 조회된다")
         void schoolPresidentSeesOnlyOwnChapter() throws Exception {
             chapterFixture.지부(gisu); // 타 지부
-            Long memberId = memberFixture.일반().getId();
+            Long memberId = memberFixture.학교_소속_일반(school.getId()).getId();
             Long challengerId = challengerFixture.수강_없는_소속(memberId, gisu.getId()).getId();
             challengerRoleFixture.학교_회장(challengerId, school.getId(), gisu.getId());
 
