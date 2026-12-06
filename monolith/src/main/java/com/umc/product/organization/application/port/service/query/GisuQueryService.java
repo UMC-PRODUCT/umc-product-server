@@ -113,6 +113,11 @@ public class GisuQueryService implements GetGisuUseCase {
         );
     }
 
+    @Override
+    public Optional<GisuInfo> findGisuByDate(Instant targetDate) {
+        return loadGisuPort.findGisuByDate(targetDate).map(GisuInfo::from);
+    }
+
     private List<Long> unique(List<Long> values) {
         if (values == null) {
             return List.of();
