@@ -13,10 +13,16 @@ class RecruitingApplicationEligibilityV2ResponseTest {
 
     @ParameterizedTest
     @EnumSource(RecruitingIneligibleReason.class)
-    @DisplayName("사유마다 제출 때 나는 오류 코드와 메시지를 설명에 적는다")
+    @DisplayName("사유마다 제출 때 나는 오류 코드와 메시지를 표의 같은 행에 적는다")
     void describesSubmitErrorOfEachReason(RecruitingIneligibleReason reason) {
-        assertThat(RecruitingApplicationEligibilityV2Response.REASONS_DESCRIPTION).contains(
-            reason.name() + ": " + reason.getErrorCode().getCode() + " '" + reason.getErrorCode().getMessage() + "'"
-        );
+        String row = RecruitingApplicationEligibilityV2Response.REASONS_DESCRIPTION.lines()
+            .filter(line -> line.contains("| `" + reason.name() + "` |"))
+            .findFirst()
+            .orElseThrow();
+
+        assertThat(row)
+            .startsWith("| " + (reason.ordinal() + 1) + " |")
+            .contains("| `" + reason.getErrorCode().getCode() + "` |")
+            .contains("| " + reason.getErrorCode().getMessage() + " |");
     }
 }

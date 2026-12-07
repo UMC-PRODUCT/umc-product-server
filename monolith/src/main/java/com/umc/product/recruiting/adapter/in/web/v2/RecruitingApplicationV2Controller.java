@@ -37,9 +37,21 @@ public class RecruitingApplicationV2Controller {
     @Operation(
         operationId = "RECRUITING-APPLICATION-201",
         summary = "공고 지원 가능 여부 조회",
-        description = "로그인한 회원이 공고에 지금 지원할 수 있는지와 지원할 수 없는 사유를 모두 조회합니다. 공고 ID는 회차 ID입니다. "
-            + "진행 중·마감 탭에 보이지 않는 공고는 RECRUITING-0002(404)를 응답합니다. "
-            + "다른 학교 공고는 404가 아니라 NOT_MY_SCHOOL 사유로 응답합니다. 회원에게 학교가 없으면 MEMBER-0009를 응답합니다."
+        description = """
+            로그인한 회원이 공고에 지금 지원할 수 있는지와 지원할 수 없는 사유를 모두 조회합니다.
+
+            - 공고 ID는 회차 ID입니다.
+            - 다른 학교 공고는 404가 아니라 `NOT_MY_SCHOOL` 사유로 응답합니다.
+            - 사유별 판정 순서와 제출 때 나는 오류 코드는 응답 `reasons` 설명에 있습니다.
+
+            | 상황 | 상태 | 오류 코드 |
+            |---|---|---|
+            | 지금 지원할 수 있음 | 200 (`canApply: true`, `reasons: []`) | - |
+            | 지원할 수 없음 | 200 (`canApply: false`, `reasons`에 사유) | - |
+            | 진행 중·마감 탭에 보이지 않는 공고 | 404 | `RECRUITING-0002` |
+            | 회원에게 학교가 없음 | 400 | `MEMBER-0009` |
+            | 로그인하지 않음 | 401 | `SECURITY-0001` 등 인증 오류 |
+            """
     )
     public RecruitingApplicationEligibilityV2Response getEligibility(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
@@ -55,12 +67,35 @@ public class RecruitingApplicationV2Controller {
     @Operation(
         operationId = "RECRUITING-APPLICATION-202",
         summary = "지원서 제출",
-        description = "로그인한 회원이 내 학교 공고에 지원서를 한 번에 제출합니다. 임시저장은 없습니다. "
-            + "지원서 이메일은 회원 계정 이메일이고, 2지망은 없습니다. 지원할 수 없으면 첫 사유의 409를 응답합니다: "
-            + "RECRUITING-0331(내 학교 공고 아님) · 0332(마감) · 0301(이미 지원) · 0302(같은 기수 다른 학교 지원) · "
-            + "0303(같은 기수 진행 중 지원). 희망 파트 밖 문항에 답하면 RECRUITING-0324, 면접 칸 밖 시각은 RECRUITING-0333, "
-            + "필수 문항을 빠뜨리면 FORM-0010(400)이고, 이때 아무것도 저장하지 않습니다. "
-            + "탭에 보이지 않는 공고는 RECRUITING-0002(404)입니다."
+        description = """
+            로그인한 회원이 내 학교 공고에 지원서를 한 번에 제출합니다.
+
+            - 임시저장은 없습니다.
+            - 지원서 이메일은 회원 계정 이메일이고, 2지망은 없습니다.
+            - 체크박스 문항에 같은 선택지 ID를 두 번 보내면 한 번만 저장합니다.
+            - 실패하면 지원서·form 응답·답변을 하나도 남기지 않습니다.
+
+            | 상황 | 상태 | 오류 코드 |
+            |---|---|---|
+            | 제출함 | 201 | - |
+            | 내 학교 공고가 아님 | 409 | `RECRUITING-0331` |
+            | 마감된 공고 (제출 중 운영진이 마감한 경우 포함) | 409 | `RECRUITING-0332` |
+            | 이 공고에 이미 지원서가 있음 | 409 | `RECRUITING-0301` |
+            | 같은 기수 다른 학교에 진행 중인 지원서가 있음 | 409 | `RECRUITING-0302` |
+            | 같은 기수에 진행 중인 지원서가 있음 | 409 | `RECRUITING-0303` |
+            | 같은 회원이 동시에 두 번 제출 (나중 요청) | 409 | `RECRUITING-0301` 또는 `RECRUITING-0322` |
+            | 답변 목록(`selectedOptionIds`·`fileIds`·`times`)에 빈 값 | 400 | `COMMON-400` |
+            | 희망 파트 밖 문항에 답함 | 400 | `RECRUITING-0324` |
+            | 면접 가능 시간 칸 밖의 시각 | 400 | `RECRUITING-0333` |
+            | 본인 포트폴리오 파일이 아님 | 403 | `STORAGE-0016` |
+            | 필수 문항을 빠뜨림 | 400 | `FORM-0010` |
+            | 하나만 고르는 문항에 선택지를 여러 개 보냄 (같은 ID 중복 포함) | 400 | `FORM-0023` |
+            | 진행 중·마감 탭에 보이지 않는 공고 | 404 | `RECRUITING-0002` |
+            | 회원에게 학교가 없음 | 400 | `MEMBER-0009` |
+            | 로그인하지 않음 | 401 | `SECURITY-0001` 등 인증 오류 |
+
+            지원할 수 없는 사유가 여러 개면 판정 순서의 첫 사유 오류 하나만 응답합니다. 순서는 지원 가능 여부 조회의 `reasons` 설명을 봅니다.
+            """
     )
     public RecruitingApplicationSubmittedV2Response submit(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
