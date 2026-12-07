@@ -2,6 +2,7 @@ package com.umc.product.recruiting.domain;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -44,6 +45,14 @@ import lombok.NoArgsConstructor;
 public class RecruitingRound extends BaseEntity {
 
     private static final int MAX_TITLE_LENGTH = 100;
+
+    /**
+     * 같은 시즌 안에서 회차를 보여주는 순서: 정규 모집 먼저, 그다음 차수 번호, 같으면 ID 순.
+     */
+    public static final Comparator<RecruitingRound> DISPLAY_ORDER = Comparator
+        .comparingInt((RecruitingRound round) -> round.getType() == RecruitingRoundType.REGULAR ? 0 : 1)
+        .thenComparing(RecruitingRound::getRoundNo)
+        .thenComparing(RecruitingRound::getId);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -286,6 +295,15 @@ public class RecruitingRound extends BaseEntity {
             && localApplicationFormStatus == RecruitingApplicationFormStatus.PUBLISHED
             && !currentTime.isBefore(documentStartAt)
             && currentTime.isBefore(documentEndAt);
+    }
+
+    /**
+     * 회차가 마감됐는지 본다. 회차 상태가 CLOSED이거나 서류 접수 종료 시각이 지났으면 마감이다.
+     * 공개 여부(초안 제외)는 판단하지 않는다.
+     */
+    public boolean isClosedAt(Instant currentTime) {
+        return status == RecruitingRoundStatus.CLOSED
+            || (documentEndAt != null && !currentTime.isBefore(documentEndAt));
     }
 
     public boolean isRecruitableTrack(ChallengerTrack track) {
