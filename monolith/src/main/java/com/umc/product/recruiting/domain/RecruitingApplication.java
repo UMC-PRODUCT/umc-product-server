@@ -1,11 +1,14 @@
 package com.umc.product.recruiting.domain;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import com.umc.product.common.BaseEntity;
 import com.umc.product.common.domain.enums.ChallengerTrack;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationRegistrationStatus;
+import com.umc.product.recruiting.domain.enums.RecruitingApplicationState;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
 import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
@@ -51,6 +54,13 @@ import lombok.NoArgsConstructor;
 public class RecruitingApplication extends BaseEntity {
 
     private static final Pattern APPLICATION_KEY_PATTERN = Pattern.compile("[A-Z0-9]{6}");
+
+    /**
+     * 내 지원서 목록 순서. 제출 시각이 늦은 것 먼저, 같으면 ID가 큰 것 먼저, 제출 시각이 없으면 맨 뒤다.
+     */
+    public static final Comparator<RecruitingApplication> NEWEST_SUBMITTED_FIRST = Comparator
+        .comparing(RecruitingApplication::getSubmittedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+        .thenComparing(RecruitingApplication::getId, Comparator.reverseOrder());
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -312,6 +322,26 @@ public class RecruitingApplication extends BaseEntity {
         return status == RecruitingApplicationStatus.DRAFT
             && memberId != null
             && memberId.equals(applicantMemberId);
+    }
+
+    /**
+     * 내 지원서 화면에 보이는지 본다. 본인이 제출한 지원서이고 회차가 지워지지 않았을 때만 보인다.
+     * 작성 중·철회 지원서는 지원자에게 없는 것으로 본다({@link RecruitingApplicationState#from}).
+     */
+    public boolean isShownToApplicant(Long memberId) {
+        return memberId != null
+            && memberId.equals(applicantMemberId)
+            && RecruitingApplicationState.from(status) == RecruitingApplicationState.SUBMITTED
+            && !round.isDeleted();
+    }
+
+    /**
+     * 이 지원서에 연결된 form 응답인지 본다. 응답 ID·폼 ID·응답자가 모두 같아야 한다.
+     */
+    public boolean isAnsweredBy(Long answeredFormResponseId, Long answeredFormId, Long respondentMemberId) {
+        return Objects.equals(formResponseId, answeredFormResponseId)
+            && Objects.equals(applicationForm.getFormId(), answeredFormId)
+            && Objects.equals(applicantMemberId, respondentMemberId);
     }
 
     private static void validateRequired(
