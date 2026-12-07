@@ -9,6 +9,8 @@ import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingAppliedNoticeV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingMyApplicationsV2Response;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingSubmittedAnswersV2Response;
+import com.umc.product.recruiting.application.port.in.query.GetMyRecruitingApplicationAnswersV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.GetMyRecruitingApplicationV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.ListMyRecruitingApplicationsV2UseCase;
 
@@ -25,6 +27,7 @@ public class RecruitingMyApplicationV2Controller {
 
     private final ListMyRecruitingApplicationsV2UseCase listMyApplicationsUseCase;
     private final GetMyRecruitingApplicationV2UseCase getMyApplicationUseCase;
+    private final GetMyRecruitingApplicationAnswersV2UseCase getMyApplicationAnswersUseCase;
 
     @GetMapping
     @Operation(
@@ -84,6 +87,39 @@ public class RecruitingMyApplicationV2Controller {
     ) {
         return RecruitingAppliedNoticeV2Response.from(
             getMyApplicationUseCase.getMyApplication(memberPrincipal.getMemberId(), applicationId)
+        );
+    }
+
+    @GetMapping("/{applicationId}/answers")
+    @Operation(
+        operationId = "RECRUITING-APPLICATION-205",
+        summary = "제출한 답변 조회",
+        description = """
+            내 지원서에 제출한 답변을 지원서 양식 조회와 같은 섹션·문항 모양으로 조회합니다.
+
+            - 섹션은 공통 섹션과 지원한 파트(v1 지원서는 1·2지망)의 섹션만 줍니다.
+            - 문항은 지금 활성 문항이 아니라 내가 답한 문항입니다. 비워 둔 선택 문항도 빈 답으로 보입니다.
+            - 지워진 선택지는 답할 때의 내용과 `optionId: null`로, 제출 뒤 지운 첨부 파일은 `deleted: true`(이름·주소 null)로 줍니다.
+            - 면접 칸(`interviewSlots`)은 지금 회차 기준이고, 고른 시각(`answer.times`)은 칸 밖이어도 모두 줍니다.
+            - 첨부 파일 주소는 60분 동안 쓸 수 있습니다.
+
+            | 상황 | 상태 | 오류 코드 |
+            |---|---|---|
+            | 내 지원서 | 200 | - |
+            | 지원한 학교 자체가 지워짐 | 200 (`schoolName`·`schoolLogoImageUrl` null) | - |
+            | 없는·남의·작성 중·철회·지워진 회차의 지원서 | 404 | `RECRUITING-0004` |
+            | 지원서에 연결된 form 응답이 없거나 이 지원서 것이 아님 | 404 | `RECRUITING-0004` |
+            | `applicationId`가 정수가 아님 | 400 | `COMMON-400` |
+            | 첨부 파일·학교 로고 열람 주소를 만들지 못함 | 500 | `STORAGE-0009` |
+            | 로그인하지 않음 | 401 | `SECURITY-0001` 등 인증 오류 |
+            """
+    )
+    public RecruitingSubmittedAnswersV2Response getMyApplicationAnswers(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
+        @PathVariable Long applicationId
+    ) {
+        return RecruitingSubmittedAnswersV2Response.from(
+            getMyApplicationAnswersUseCase.getMyApplicationAnswers(memberPrincipal.getMemberId(), applicationId)
         );
     }
 }

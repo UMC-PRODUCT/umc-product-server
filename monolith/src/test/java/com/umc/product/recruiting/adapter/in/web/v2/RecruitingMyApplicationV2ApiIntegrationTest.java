@@ -27,6 +27,18 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
+import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
+import com.umc.product.form.application.port.in.command.ManageFormSectionUseCase;
+import com.umc.product.form.application.port.in.command.ManageFormUseCase;
+import com.umc.product.form.application.port.in.command.ManageQuestionUseCase;
+import com.umc.product.form.application.port.in.command.dto.AnswerCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateDraftFormCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateDraftFormResponseCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateFormSectionCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateQuestionCommand;
+import com.umc.product.form.application.port.in.command.dto.PublishFormCommand;
+import com.umc.product.form.application.port.in.command.dto.UpdateDraftFormResponseCommand;
+import com.umc.product.form.domain.enums.QuestionType;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.application.port.out.SaveMemberPort;
 import com.umc.product.member.domain.Member;
@@ -39,12 +51,14 @@ import com.umc.product.organization.domain.Gisu;
 import com.umc.product.organization.domain.School;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
+import com.umc.product.recruiting.application.port.out.SaveRecruitingFormSectionPolicyPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingSeasonPort;
 import com.umc.product.recruiting.domain.RecruitingApplicantEmail;
 import com.umc.product.recruiting.domain.RecruitingApplicantProfile;
 import com.umc.product.recruiting.domain.RecruitingApplication;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
+import com.umc.product.recruiting.domain.RecruitingFormSectionPolicy;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingRoundConfiguration;
 import com.umc.product.recruiting.domain.RecruitingSeason;
@@ -61,8 +75,10 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
 
     private static final String LIST_PATH = "/api/v2/recruiting/applications";
     private static final String DETAIL_PATH = "/api/v2/recruiting/applications/{applicationId}";
+    private static final String ANSWERS_PATH = "/api/v2/recruiting/applications/{applicationId}/answers";
     private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
     private static final String TOKEN = "recruiting-my-application-token";
+    private static final Long FORM_OWNER_ID = 9001L;
     private static final Long OPERATOR_ID = 9002L;
     private static final Long MISSING_SCHOOL_ID = 987_654_321L;
     private static final ChallengerTrack TRACK = ChallengerTrack.WEB_PRODUCT_ENGINEER;
@@ -96,6 +112,16 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     @Autowired
     private SaveRecruitingApplicationPort saveApplicationPort;
     @Autowired
+    private SaveRecruitingFormSectionPolicyPort saveSectionPolicyPort;
+    @Autowired
+    private ManageFormUseCase manageFormUseCase;
+    @Autowired
+    private ManageFormSectionUseCase manageFormSectionUseCase;
+    @Autowired
+    private ManageQuestionUseCase manageQuestionUseCase;
+    @Autowired
+    private ManageFormResponseUseCase manageFormResponseUseCase;
+    @Autowired
     private SaveFileMetadataPort saveFileMetadataPort;
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -124,6 +150,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     void requiresLogin() throws Exception {
         mockMvc.perform(get(LIST_PATH)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(DETAIL_PATH, 1L)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(ANSWERS_PATH, 1L)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -230,6 +257,49 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     }
 
     @Test
+    @DisplayName("답변은 공통·지원 파트 섹션의 답한 문항만, 첨부 파일 이름·주소와 고른 면접 시각, 지금 회차 면접 칸을 준다")
+    void showsSubmittedAnswersOfAppliedSections() throws Exception {
+        // given
+        Long memberId = memberOf("me@test.com", null);
+        School releasedSchool = participationReleasedSchool("참여 해제 대학교");
+        AnswerNotice fixture = saveAnswerNotice(releasedSchool.getId(), now.minus(Duration.ofDays(1)));
+        String fileId = saveUploadedFile(memberId, "portfolio.pdf", "https://example.com/portfolio.pdf");
+        Instant firstSlot = fixture.firstInterviewSlot();
+        Instant laterSlot = firstSlot.plus(Duration.ofHours(1));
+        Long formResponseId = saveFormResponse(fixture.notice().getFormId(), memberId, List.of(
+            AnswerCommand.builder().questionId(fixture.nameQuestionId()).textValue("김지원").build(),
+            AnswerCommand.builder().questionId(fixture.scheduleQuestionId())
+                .times(List.of(laterSlot, firstSlot)).build(),
+            AnswerCommand.builder().questionId(fixture.trackQuestionId()).textValue("웹 경험 답").build(),
+            AnswerCommand.builder().questionId(fixture.fileQuestionId()).fileIds(List.of(fileId)).build(),
+            AnswerCommand.builder().questionId(fixture.otherTrackQuestionId()).textValue("다른 파트 답").build()
+        ));
+        RecruitingApplication application = saveApplication(
+            submitted(fixture.notice(), memberId, formResponseId, now.minus(Duration.ofHours(1))));
+
+        // when & then
+        perform(get(ANSWERS_PATH, application.getId()), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.applicationId").value(String.valueOf(application.getId())))
+            .andExpect(jsonPath("$.result.schoolName").value("참여 해제 대학교"))
+            .andExpect(jsonPath("$.result.schoolLogoImageUrl").value(LOGO_URL))
+            .andExpect(jsonPath("$.result.appliedTrack").value(TRACK.name()))
+            .andExpect(jsonPath("$.result.interviewSlots[0]").value(firstSlot.toString()))
+            .andExpect(jsonPath("$.result.sections.length()").value(2))
+            .andExpect(jsonPath("$.result.sections[0].type").value("COMMON"))
+            .andExpect(jsonPath("$.result.sections[0].questions[0].answer.text").value("김지원"))
+            .andExpect(jsonPath("$.result.sections[0].questions[1].answer.times[0]").value(firstSlot.toString()))
+            .andExpect(jsonPath("$.result.sections[0].questions[1].answer.times[1]").value(laterSlot.toString()))
+            .andExpect(jsonPath("$.result.sections[1].track").value(TRACK.name()))
+            .andExpect(jsonPath("$.result.sections[1].questions[0].answer.text").value("웹 경험 답"))
+            .andExpect(jsonPath("$.result.sections[1].questions[1].answer.files[0].fileId").value(fileId))
+            .andExpect(jsonPath("$.result.sections[1].questions[1].answer.files[0].fileName").value("portfolio.pdf"))
+            .andExpect(jsonPath("$.result.sections[1].questions[1].answer.files[0].fileUrl")
+                .value("https://example.com/portfolio.pdf"))
+            .andExpect(jsonPath("$.result.sections[1].questions[1].answer.files[0].deleted").value(false));
+    }
+
+    @Test
     @DisplayName("지원한 학교의 행 자체가 없으면 학교 이름·로고만 null로 두고 목록과 상세를 200으로 준다")
     void keepsApplicationWhenSchoolRowIsGone() throws Exception {
         // given
@@ -332,6 +402,76 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
         return LocalDate.ofInstant(documentEndAt, KOREA_ZONE).plusDays(3);
     }
 
+    /**
+     * 실제 폼으로 만든 공고: 공통 섹션(이름 + 면접 가능 시간), 지원 파트 섹션(경험 + 포트폴리오 파일), 다른 파트 섹션.
+     */
+    private AnswerNotice saveAnswerNotice(Long schoolId, Instant documentStartAt) {
+        Long formId = manageFormUseCase.createDraft(CreateDraftFormCommand.builder()
+            .createdMemberId(FORM_OWNER_ID)
+            .title("지원서")
+            .isAnonymous(false)
+            .allowDuplicateResponses(false)
+            .build());
+        Long commonSectionId = section(formId, "공통");
+        Long nameQuestionId = question(commonSectionId, QuestionType.SHORT_TEXT, "이름");
+        Long scheduleQuestionId = question(commonSectionId, QuestionType.SCHEDULE, "면접 가능 시간");
+        Long trackSectionId = section(formId, "웹 파트");
+        Long trackQuestionId = question(trackSectionId, QuestionType.LONG_TEXT, "웹 경험");
+        Long fileQuestionId = question(trackSectionId, QuestionType.FILE, "포트폴리오");
+        Long otherTrackSectionId = section(formId, "기획 파트");
+        Long otherTrackQuestionId = question(otherTrackSectionId, QuestionType.LONG_TEXT, "기획 경험");
+        manageFormUseCase.publishForm(PublishFormCommand.builder()
+            .formId(formId)
+            .requesterMemberId(FORM_OWNER_ID)
+            .build());
+
+        RecruitingApplicationForm notice = saveNotice(gisu, schoolId, documentStartAt, formId);
+        saveSectionPolicyPort.save(RecruitingFormSectionPolicy.createCommon(notice, commonSectionId));
+        saveSectionPolicyPort.save(RecruitingFormSectionPolicy.createTrack(notice, trackSectionId, TRACK));
+        saveSectionPolicyPort.save(RecruitingFormSectionPolicy.createTrack(notice, otherTrackSectionId, OTHER_TRACK));
+        LocalDate interviewDate = interviewDate(documentStartAt.plus(Duration.ofDays(7)));
+        return new AnswerNotice(
+            notice,
+            nameQuestionId,
+            scheduleQuestionId,
+            trackQuestionId,
+            fileQuestionId,
+            otherTrackQuestionId,
+            interviewDate.atTime(9, 0).atZone(KOREA_ZONE).toInstant()
+        );
+    }
+
+    private Long section(Long formId, String title) {
+        return manageFormSectionUseCase.createSection(CreateFormSectionCommand.builder()
+            .formId(formId)
+            .requesterMemberId(FORM_OWNER_ID)
+            .title(title)
+            .build());
+    }
+
+    private Long question(Long sectionId, QuestionType type, String title) {
+        return manageQuestionUseCase.createQuestion(CreateQuestionCommand.builder()
+            .sectionId(sectionId)
+            .requesterMemberId(FORM_OWNER_ID)
+            .type(type)
+            .title(title)
+            .isRequired(false)
+            .build());
+    }
+
+    private Long saveFormResponse(Long formId, Long memberId, List<AnswerCommand> answers) {
+        Long formResponseId = manageFormResponseUseCase.createDraft(CreateDraftFormResponseCommand.builder()
+            .formId(formId)
+            .respondentMemberId(memberId)
+            .build());
+        manageFormResponseUseCase.updateDraft(UpdateDraftFormResponseCommand.builder()
+            .formResponseId(formResponseId)
+            .requesterMemberId(memberId)
+            .answers(answers)
+            .build());
+        return formResponseId;
+    }
+
     private RecruitingApplication draft(RecruitingApplicationForm notice, Long memberId) {
         return draft(notice, memberId, 80_000L + (++sequence));
     }
@@ -377,5 +517,16 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
+    }
+
+    private record AnswerNotice(
+        RecruitingApplicationForm notice,
+        Long nameQuestionId,
+        Long scheduleQuestionId,
+        Long trackQuestionId,
+        Long fileQuestionId,
+        Long otherTrackQuestionId,
+        Instant firstInterviewSlot
+    ) {
     }
 }
