@@ -16,8 +16,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
-import com.umc.product.form.application.port.in.command.dto.CreateDraftFormResponseCommand;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.domain.RecruitingApplicant;
@@ -41,7 +39,7 @@ class RecruitingApplicationDraftPreparerTest {
     @Mock
     RecruitingApplicationKeyIssuer applicationKeyIssuer;
     @Mock
-    ManageFormResponseUseCase manageFormResponseUseCase;
+    RecruitingApplicationFormResponseWriter formResponseWriter;
 
     @InjectMocks
     RecruitingApplicationDraftPreparer preparer;
@@ -54,10 +52,7 @@ class RecruitingApplicationDraftPreparerTest {
     void createsNewDraftWithFormResponse() {
         // given
         given(applicationKeyIssuer.issue(APPLICANT_EMAIL)).willReturn("A1B2C3");
-        given(manageFormResponseUseCase.createDraft(CreateDraftFormResponseCommand.builder()
-            .formId(notice.getFormId())
-            .respondentMemberId(APPLICANT_MEMBER_ID)
-            .build())).willReturn(500L);
+        given(formResponseWriter.createDraft(notice.getFormId(), APPLICANT_MEMBER_ID)).willReturn(500L);
         given(saveApplicationPort.saveNew(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         // when
@@ -85,7 +80,7 @@ class RecruitingApplicationDraftPreparerTest {
         assertThat(prepared).isSameAs(draft);
         assertThat(prepared.getApplicantName()).isEqualTo("이순신");
         then(validationService).should().validateFormResponseOwnership(draft, APPLICANT_MEMBER_ID);
-        then(manageFormResponseUseCase).should(never()).createDraft(any());
+        then(formResponseWriter).should(never()).createDraft(any(), any());
         then(saveApplicationPort).should(never()).saveNew(any());
     }
 

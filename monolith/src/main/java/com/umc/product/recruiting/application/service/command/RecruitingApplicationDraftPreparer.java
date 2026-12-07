@@ -2,8 +2,6 @@ package com.umc.product.recruiting.application.service.command;
 
 import org.springframework.stereotype.Component;
 
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
-import com.umc.product.form.application.port.in.command.dto.CreateDraftFormResponseCommand;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.domain.RecruitingApplicant;
@@ -24,7 +22,7 @@ public class RecruitingApplicationDraftPreparer {
     private final SaveRecruitingApplicationPort saveApplicationPort;
     private final RecruitingApplicationValidationService validationService;
     private final RecruitingApplicationKeyIssuer applicationKeyIssuer;
-    private final ManageFormResponseUseCase manageFormResponseUseCase;
+    private final RecruitingApplicationFormResponseWriter formResponseWriter;
 
     /**
      * @param resumableDraftId 이어서 제출할 본인 작성 중 지원서 ID. 없으면 null
@@ -58,10 +56,7 @@ public class RecruitingApplicationDraftPreparer {
         RecruitingApplicantProfile profile
     ) {
         String applicationKey = applicationKeyIssuer.issue(applicant.normalizedEmail());
-        Long formResponseId = manageFormResponseUseCase.createDraft(CreateDraftFormResponseCommand.builder()
-            .formId(notice.getFormId())
-            .respondentMemberId(applicant.memberId())
-            .build());
+        Long formResponseId = formResponseWriter.createDraft(notice.getFormId(), applicant.memberId());
         return saveApplicationPort.saveNew(RecruitingApplication.createMemberDraft(
             notice,
             formResponseId,

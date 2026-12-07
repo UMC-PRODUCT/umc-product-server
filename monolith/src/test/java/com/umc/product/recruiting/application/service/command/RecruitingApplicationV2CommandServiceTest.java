@@ -23,7 +23,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
 import com.umc.product.recruiting.application.port.in.command.dto.SubmitRecruitingApplicationV2Command;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationQuestionScopeInfo;
@@ -58,7 +57,7 @@ class RecruitingApplicationV2CommandServiceTest {
     @Mock
     RecruitingApplicationDraftPreparer draftPreparer;
     @Mock
-    ManageFormResponseUseCase manageFormResponseUseCase;
+    RecruitingApplicationFormResponseWriter formResponseWriter;
     @Mock
     SaveRecruitingApplicationPort saveApplicationPort;
 
@@ -75,7 +74,7 @@ class RecruitingApplicationV2CommandServiceTest {
             getQuestionScopeUseCase,
             answerGuard,
             draftPreparer,
-            manageFormResponseUseCase,
+            formResponseWriter,
             saveApplicationPort,
             Clock.fixed(DURING_APPLICATION, ZoneOffset.UTC)
         );
@@ -97,7 +96,7 @@ class RecruitingApplicationV2CommandServiceTest {
             .isInstanceOf(RecruitingDomainException.class)
             .extracting("baseCode")
             .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_NOTICE_CLOSED);
-        verifyNoInteractions(draftPreparer, manageFormResponseUseCase, saveApplicationPort);
+        verifyNoInteractions(draftPreparer, formResponseWriter, saveApplicationPort);
     }
 
     @Test

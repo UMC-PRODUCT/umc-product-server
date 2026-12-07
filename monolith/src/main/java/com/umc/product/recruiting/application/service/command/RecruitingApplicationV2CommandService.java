@@ -7,10 +7,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
 import com.umc.product.form.application.port.in.command.dto.AnswerCommand;
-import com.umc.product.form.application.port.in.command.dto.SubmitDraftFormResponseCommand;
-import com.umc.product.form.application.port.in.command.dto.UpdateDraftFormResponseCommand;
 import com.umc.product.recruiting.application.port.in.command.SubmitRecruitingApplicationV2UseCase;
 import com.umc.product.recruiting.application.port.in.command.dto.SubmitRecruitingApplicationV2Command;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
@@ -27,7 +24,7 @@ import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 지원서 제출 순서만 잡는다. 규칙은 판단 묶음·정책·답변 검사·작성 중 지원서 준비·form이 각각 맡는다.
+ * 지원서 제출 순서만 잡는다. 규칙은 판단 묶음·정책·답변 검사·작성 중 지원서 준비·form 응답 쓰기·form이 각각 맡는다.
  * 한 트랜잭션이라 중간에 실패하면 지원서·form 응답·답변이 하나도 남지 않는다.
  */
 @Service
@@ -40,7 +37,7 @@ public class RecruitingApplicationV2CommandService implements SubmitRecruitingAp
     private final GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
     private final RecruitingApplicationAnswerGuard answerGuard;
     private final RecruitingApplicationDraftPreparer draftPreparer;
-    private final ManageFormResponseUseCase manageFormResponseUseCase;
+    private final RecruitingApplicationFormResponseWriter formResponseWriter;
     private final SaveRecruitingApplicationPort saveApplicationPort;
     private final Clock clock;
 
@@ -74,18 +71,13 @@ public class RecruitingApplicationV2CommandService implements SubmitRecruitingAp
             applicant,
             profile
         );
-        manageFormResponseUseCase.updateDraft(UpdateDraftFormResponseCommand.builder()
-            .formResponseId(application.getFormResponseId())
-            .requesterMemberId(applicant.memberId())
-            .answers(answers)
-            .build());
-        manageFormResponseUseCase.submitDraft(SubmitDraftFormResponseCommand.builder()
-            .formResponseId(application.getFormResponseId())
-            .requesterMemberId(applicant.memberId())
-            .submittedIp(command.submittedIp())
-            .requiredQuestionIds(scope.requiredQuestionIds())
-            .allowedQuestionIds(scope.allowedQuestionIds())
-            .build());
+        formResponseWriter.submit(
+            application.getFormResponseId(),
+            applicant.memberId(),
+            answers,
+            scope,
+            command.submittedIp()
+        );
         application.submit(applicant.memberId(), now);
         return RecruitingApplicationSubmittedV2Info.from(saveApplicationPort.save(application));
     }
