@@ -247,7 +247,43 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 본문은 다른 학교 공고, 지난 기수 공고, 기수 사이 공백기, 초안, 접수 시작 전 공고, 진행 중이지만 `/notices/open`이 고르지 않은 공고, 없는 공고에 모두 `404 RECRUITING-0002`를 반환한다. 존재 여부를 숨기려고 사유를 나누지 않는다.
 - 목록 카드는 학교 이름·로고, 모집 파트, 서류 접수 기간을 보여 준다. 마감 공고가 한 건이면 화면이 본문 API를 바로 호출한다. 서버는 건수와 무관하게 목록만 준다.
 
-`RecruitingNoticeV2Controller`가 `GetRecruitingNoticeV2UseCase`를 호출하고, `RecruitingNoticeV2QueryService`가 학교·기수 범위와 공개 조건을 확인한다. 응답 스키마는 `RecruitingOpenNoticeV2Response`, `RecruitingClosedNoticesV2Response`, `RecruitingNoticeDetailV2Response`다.
+`RecruitingNoticeV2Controller`가 `GetRecruitingNoticeV2UseCase`를 호출하고, `RecruitingNoticeV2QueryService`가 학교·기수 범위를 확인한다. 진행 중 공고 선택, 마감 목록, 공고가 탭에 보이는지는 `RecruitingNoticeV2Finder`가 판단하며 지원하기도 같은 Finder를 쓴다. 응답 스키마는 `RecruitingOpenNoticeV2Response`, `RecruitingClosedNoticesV2Response`, `RecruitingNoticeDetailV2Response`다.
+
+### V2 지원하기
+
+로그인 회원이 내 학교 공고에 지원서를 한 번에 제출한다. 임시저장·수정·철회와 익명 지원은 없다. 요청은 희망 파트(`firstChoice`) 하나와 답변만 받는다. 지원서 이름·이메일은 회원 이름(`Member.name`)·계정 이메일이고 2지망은 없다. 지원자 이름에는 공백을 쓸 수 없으므로 회원 이름의 공백 문자를 모두 지워 쓴다(`RecruitingApplicant.of`, `김 철수` → `김철수`). 양식의 이름 문항 답은 답변으로만 저장하고 회원 이름과 비교하지 않는다. 지원자에게 보이는 지원서 상태(`applicationState`)는 `NONE`·`SUBMITTED` 둘뿐이다(`RecruitingApplicationState.from`, 작성 중·철회는 `NONE`).
+
+| operationId | API | 응답 |
+|---|---|---|
+| `RECRUITING-APPLICATION-201` | `GET /api/v2/recruiting/applications/eligibility?noticeId=` | `applicationState`, `canApply`, `applicationId`(제출했을 때만), `reasons[]`(지원할 수 없는 사유 전부) |
+| `RECRUITING-NOTICE-204` | `GET /api/v2/recruiting/notices/{noticeId}/application-form` | 양식 섹션(COMMON·TRACK+파트, 모든 파트)·문항·선택지와 면접 가능 시간 칸(`interviewSlots`) |
+| `RECRUITING-APPLICATION-202` | `POST /api/v2/recruiting/applications` | `201`, `applicationId`, `applicationState: SUBMITTED`, `appliedTrack` |
+
+지원할 수 없는 사유는 `RecruitingApplicationEligibilityPolicy`가 아래 순서로 모두 모은다. 조회는 사유를 그대로 돌려주고, 제출은 첫 사유의 오류로 거절한다.
+
+| 순서 | 사유 | 조건 | 제출 오류 |
+|---|---|---|---|
+| 1 | `NOT_MY_SCHOOL` | 공고 학교 ≠ 회원 학교 | `409 RECRUITING-0331` |
+| 2 | `APPLICATION_CLOSED` | 회차 OPEN + 양식 PUBLISHED + 서류 접수 기간 안이 아님 | `409 RECRUITING-0332` |
+| 3 | `ALREADY_APPLIED` | 이 공고에 지원서가 있음(철회 포함). 본인 작성 중 지원서는 제외 | `409 RECRUITING-0301` |
+| 4 | `ACTIVE_IN_OTHER_SCHOOL` | 같은 기수 다른 학교(다른 회차)에 막는 지원서 | `409 RECRUITING-0302` |
+| 5 | `ACTIVE_IN_GISU` | 같은 기수 다른 회차에 막는 지원서 | `409 RECRUITING-0303` |
+
+- 이 공고(같은 회차)의 지원서는 `ALREADY_APPLIED`로만 세고 4·5번에서는 뺀다. 다른 학교 지원서는 `[ACTIVE_IN_OTHER_SCHOOL, ACTIVE_IN_GISU]`, 같은 학교 다른 회차 지원서는 `[ACTIVE_IN_GISU]`다.
+- 막는 지원서는 `RecruitingApplication.blocksReapplicationAt(now)`가 판단한다. 작성 중·제출·면접 단계·최종 합격은 막는다(`RecruitingApplicationStatus.blocksReapplication`). 서류·최종 불합격은 그 결과의 발표 시각 전까지 막고(`RecruitingRound.isDocumentResultPublishedAt`·`isFinalResultPublishedAt`), 발표 시각이 비어 있으면 계속 막는다. 접수가 끝난 회차에 남은 작성 중 지원서는 막지 않는다.
+- 같은 사람은 회원 ID 또는 정규화 이메일이 같은 지원서다(`listByGisuIdAndApplicant`).
+- 같은 공고에 v1로 만든 본인 작성 중 지원서가 있으면 그 지원서를 이어서 제출한다. 이름·이메일은 회원 정보로, 희망 파트와 답변은 요청 값으로 바꾼다.
+- 공고는 `RecruitingNoticeV2Finder`로 찾으므로 탭에 보이지 않는 공고는 `404 RECRUITING-0002`다. 다른 학교 공고는 지원 가능 여부 조회·제출에서는 `NOT_MY_SCHOOL` 사유이고, 양식 조회에서는 공고 본문과 같이 `404`다(`RecruitingNoticeV2Finder.getVisibleNoticeOfSchool`). 양식 조회는 마감 공고에 `409 RECRUITING-0332`를 반환한다. 마감 판정은 정책과 같은 `RecruitingApplicationForm.isAcceptingAt`이다.
+- 제출은 요청 시각을 한 번 잡아 판단과 제출 시각(`submittedAt`)에 같은 값을 쓴다. 지원자 락(`lockNewApplicant`)을 잡은 뒤 같은 기수 지원서를 읽는다. 동시에 두 번 보내도 지원서는 하나이고 다른 요청은 `409 RECRUITING-0301` 또는 `0322`다. DB 유니크 충돌도 새 지원서 저장(`saveNew`)에서 `409 RECRUITING-0301`로 바꾼다.
+- 판정 뒤 운영진이 회차를 마감해 form이 닫히면 form 응답 생성·답변 저장·제출에서 나오는 `409 FORM-0028`을 `409 RECRUITING-0332`로 바꾼다(`RecruitingApplicationFormResponseWriter`). 다른 form 오류는 그대로이고, 회차 행은 잠그지 않으며 트랜잭션 전체가 롤백된다.
+- 답변 목록(`selectedOptionIds`·`fileIds`·`times`)에 빈 값이 있으면 요청 검증에서 `400 COMMON-400`이다. 답변은 form에 넘기기 전에 `RecruitingApplicationAnswerGuard`가 본다: 고른 파트 밖 문항 `400 RECRUITING-0324`, 면접 칸 밖 시각 `400 RECRUITING-0333`, 포트폴리오가 아닌 파일 `403 STORAGE-0016`. 형식·필수 문항은 form이 본다(필수 누락 `400 FORM-0010`). 실패하면 지원서·form 응답·답변을 하나도 남기지 않는다.
+- 체크박스 문항에 같은 선택지 ID를 두 번 보내면 form에 넘기기 전에 한 번으로 줄인다(`RecruitingApplicationQuestionScopeInfo.withoutRepeatedCheckboxOptions`). 라디오처럼 하나만 고르는 문항의 중복은 그대로 넘겨 `400 FORM-0023`이다.
+- 면접 가능 시간 칸(`RecruitingInterviewSlots`)은 회차 면접 기간의 날짜마다 한국 시간 09:00~20:00을 30분으로 나눈 칸 중 면접 기간 안에 완전히 들어가는 칸의 시작 시각이다(첫날은 시작 시각부터, 마지막 날은 칸 끝이 종료 시각을 넘지 않는 칸까지). 면접이 없는 회차는 칸이 없다. 양식 조회의 `interviewSlots`와 제출 검사(`0333`)가 같은 계산을 쓴다.
+- 지원자에게 보이는 결과는 `RecruitingApplicantResult.of(status, round, now)`가 발표 시각을 반영해 `PENDING`·`ACCEPTED`·`REJECTED`로 계산한다. 발표 시각 정각부터 발표 후다. 작성 중·철회 지원서는 지원자 화면에 나오지 않으므로 계산하지 않는다(`400 RECRUITING-0300`). 부르는 쪽이 미리 거른다.
+- 면접 쪽은 `GetRecruitingApplicationInterviewAvailabilityUseCase.getByApplicationId`로 제출한 지원서의 면접 가능 시간(SCHEDULE 답, 같은 시각은 한 번, 오름차순)을 읽는다. 웹 API는 없고 권한 검사는 부르는 쪽이 한다.
+- 운영 확인: 발표 시각이 비어 있는 회차의 불합격 지원서는 같은 기수 재지원을 계속 막는다. 회차 발행 때 발표 시각이 필수인지 확인한다.
+
+`RecruitingApplicationV2Controller`가 `GetRecruitingApplicationEligibilityUseCase`와 `SubmitRecruitingApplicationV2UseCase`를, `RecruitingNoticeV2Controller`가 `GetRecruitingApplicationFormV2UseCase`를 호출한다. `RecruitingApplicationEligibilityEvaluator`가 회원 → 지원자, 공고 ID → 공고, 같은 기수 지원서 → 정책 순서로 판단 재료를 모으고, `RecruitingApplicationV2CommandService`는 제출 순서만 잡는다.
 
 ### V2 후속 작업
 

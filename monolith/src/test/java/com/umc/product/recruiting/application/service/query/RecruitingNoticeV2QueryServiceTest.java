@@ -18,7 +18,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -64,13 +63,25 @@ class RecruitingNoticeV2QueryServiceTest {
     @Mock
     Clock clock;
 
-    @InjectMocks
     RecruitingNoticeV2QueryService service;
 
     private RecruitingSeason season;
 
     @BeforeEach
     void setUp() {
+        RecruitingNoticeV2Finder noticeFinder = new RecruitingNoticeV2Finder(
+            getGisuUseCase,
+            loadRoundPort,
+            loadApplicationFormPort
+        );
+        service = new RecruitingNoticeV2QueryService(
+            getMemberUseCase,
+            getGisuUseCase,
+            getSchoolUseCase,
+            loadSeasonPort,
+            noticeFinder,
+            clock
+        );
         season = RecruitingSeason.create(GISU_ID, SCHOOL_ID);
         ReflectionTestUtils.setField(season, "id", 100L);
     }

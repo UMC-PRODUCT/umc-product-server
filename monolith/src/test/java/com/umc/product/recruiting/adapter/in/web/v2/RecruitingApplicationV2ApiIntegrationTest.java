@@ -1,0 +1,541 @@
+package com.umc.product.recruiting.adapter.in.web.v2;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.umc.product.common.domain.enums.ChallengerTrack;
+import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
+import com.umc.product.form.application.port.in.command.ManageFormSectionUseCase;
+import com.umc.product.form.application.port.in.command.ManageFormUseCase;
+import com.umc.product.form.application.port.in.command.ManageQuestionUseCase;
+import com.umc.product.form.application.port.in.command.dto.AnswerCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateDraftFormCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateDraftFormResponseCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateFormSectionCommand;
+import com.umc.product.form.application.port.in.command.dto.CreateQuestionCommand;
+import com.umc.product.form.application.port.in.command.dto.PublishFormCommand;
+import com.umc.product.form.application.port.in.command.dto.UpdateDraftFormResponseCommand;
+import com.umc.product.form.application.port.in.query.GetFormResponseUseCase;
+import com.umc.product.form.application.port.in.query.dto.AnswerInfo;
+import com.umc.product.form.application.port.in.query.dto.FormResponseWithAnswersInfo;
+import com.umc.product.form.domain.enums.FormResponseStatus;
+import com.umc.product.form.domain.enums.QuestionType;
+import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
+import com.umc.product.member.application.port.out.SaveMemberPort;
+import com.umc.product.member.domain.Member;
+import com.umc.product.organization.application.port.out.command.SaveGisuPort;
+import com.umc.product.organization.application.port.out.query.LoadGisuPort;
+import com.umc.product.organization.domain.Gisu;
+import com.umc.product.organization.domain.School;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationInterviewAvailabilityUseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingInterviewAvailabilityInfo;
+import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
+import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationFormPort;
+import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
+import com.umc.product.recruiting.application.port.out.SaveRecruitingFormSectionPolicyPort;
+import com.umc.product.recruiting.application.port.out.SaveRecruitingRoundPort;
+import com.umc.product.recruiting.application.port.out.SaveRecruitingSeasonPort;
+import com.umc.product.recruiting.domain.RecruitingApplicantEmail;
+import com.umc.product.recruiting.domain.RecruitingApplicantProfile;
+import com.umc.product.recruiting.domain.RecruitingApplication;
+import com.umc.product.recruiting.domain.RecruitingApplicationForm;
+import com.umc.product.recruiting.domain.RecruitingFormSectionPolicy;
+import com.umc.product.recruiting.domain.RecruitingRound;
+import com.umc.product.recruiting.domain.RecruitingRoundConfiguration;
+import com.umc.product.recruiting.domain.RecruitingSeason;
+import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
+import com.umc.product.support.IntegrationTestSupport;
+import com.umc.product.support.fixture.SchoolFixture;
+
+@DisplayName("리크루팅 V2 지원하기")
+class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
+
+    private static final String ELIGIBILITY_PATH = "/api/v2/recruiting/applications/eligibility";
+    private static final String FORM_PATH = "/api/v2/recruiting/notices/{noticeId}/application-form";
+    private static final String SUBMIT_PATH = "/api/v2/recruiting/applications";
+    private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final Long FORM_OWNER_ID = 9001L;
+    private static final String TOKEN = "recruiting-apply-token";
+    private static final String MEMBER_EMAIL = "applicant@test.com";
+    private static final String MEMBER_NAME = "김회원";
+    private static final ChallengerTrack TRACK = ChallengerTrack.WEB_PRODUCT_ENGINEER;
+    private static final ChallengerTrack OTHER_TRACK = ChallengerTrack.PLAN;
+
+    @Autowired
+    private Clock clock;
+    @Autowired
+    private SchoolFixture schoolFixture;
+    @Autowired
+    private LoadGisuPort loadGisuPort;
+    @Autowired
+    private SaveGisuPort saveGisuPort;
+    @Autowired
+    private SaveMemberPort saveMemberPort;
+    @Autowired
+    private SaveRecruitingSeasonPort saveSeasonPort;
+    @Autowired
+    private SaveRecruitingRoundPort saveRoundPort;
+    @Autowired
+    private SaveRecruitingApplicationFormPort saveApplicationFormPort;
+    @Autowired
+    private SaveRecruitingApplicationPort saveApplicationPort;
+    @Autowired
+    private SaveRecruitingFormSectionPolicyPort saveSectionPolicyPort;
+    @Autowired
+    private ManageFormUseCase manageFormUseCase;
+    @Autowired
+    private ManageFormSectionUseCase manageFormSectionUseCase;
+    @Autowired
+    private ManageQuestionUseCase manageQuestionUseCase;
+    @Autowired
+    private ManageFormResponseUseCase manageFormResponseUseCase;
+    @Autowired
+    private GetFormResponseUseCase getFormResponseUseCase;
+    @Autowired
+    private LoadRecruitingApplicationPort loadApplicationPort;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Autowired
+    private GetRecruitingApplicationInterviewAvailabilityUseCase interviewAvailabilityUseCase;
+    @Autowired
+    private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+
+    private Instant now;
+    private Gisu gisu;
+    private School school;
+
+    @BeforeEach
+    void setUp() {
+        refreshMaintenanceStateUseCase.refresh();
+        now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        // 시드 마이그레이션의 기수가 오늘을 포함하면 그 기수를 쓰고, 없을 때만 만든다.
+        gisu = loadGisuPort.findGisuByDate(now).orElseGet(() -> saveGisuPort.save(Gisu.create(
+            1622L,
+            now.minus(Duration.ofDays(30)),
+            now.plus(Duration.ofDays(150)),
+            false
+        )));
+        school = schoolFixture.학교("UMC대학교");
+    }
+
+    @Test
+    @DisplayName("이 공고에 제출한 지원서가 있으면 SUBMITTED와 지원서 ID, ALREADY_APPLIED를 응답한다")
+    void eligibilityShowsSubmittedApplication() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        RecruitingApplicationForm notice = saveNotice(now.minus(Duration.ofDays(1))).notice();
+        RecruitingApplication submitted = saveSubmittedApplication(notice, memberId);
+
+        // when & then
+        perform(get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(notice.getRound().getId())), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.applicationState").value("SUBMITTED"))
+            .andExpect(jsonPath("$.result.canApply").value(false))
+            .andExpect(jsonPath("$.result.applicationId").value(submitted.getId()))
+            .andExpect(jsonPath("$.result.reasons[0]").value("ALREADY_APPLIED"));
+    }
+
+    @Test
+    @DisplayName("지원서 양식은 공통·모든 파트 섹션과 면접 기간 날짜별 30분 칸을 응답한다")
+    void returnsApplicationFormWithSectionsAndInterviewSlots() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+
+        // when & then
+        perform(get(FORM_PATH, fixture.noticeId()), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.noticeId").value(fixture.noticeId()))
+            .andExpect(jsonPath("$.result.sections.length()").value(3))
+            .andExpect(jsonPath("$.result.sections[0].type").value("COMMON"))
+            .andExpect(jsonPath("$.result.sections[0].questions[0].questionId").value(fixture.commonQuestionId()))
+            .andExpect(jsonPath("$.result.sections[0].questions[0].type").value("SHORT_TEXT"))
+            .andExpect(jsonPath("$.result.sections[0].questions[0].required").value(true))
+            .andExpect(jsonPath("$.result.sections[0].questions[1].type").value("SCHEDULE"))
+            .andExpect(jsonPath("$.result.sections[1].type").value("TRACK"))
+            .andExpect(jsonPath("$.result.sections[1].track").value(TRACK.name()))
+            .andExpect(jsonPath("$.result.sections[2].track").value(OTHER_TRACK.name()))
+            .andExpect(jsonPath("$.result.interviewSlots.length()").value(44))
+            .andExpect(jsonPath("$.result.interviewSlots[0]").value(fixture.firstInterviewSlot().toString()));
+    }
+
+    @Test
+    @DisplayName("마감된 공고의 지원서 양식은 409 RECRUITING-0332를 응답한다")
+    void applicationFormOfClosedNoticeIsConflict() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(30)));
+
+        // when & then
+        perform(get(FORM_PATH, fixture.noticeId()), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0332"));
+    }
+
+    @Test
+    @DisplayName("다른 학교 공고의 지원서 양식은 404 RECRUITING-0002를 응답한다")
+    void applicationFormOfOtherSchoolNoticeIsNotFound() throws Exception {
+        // given
+        Long otherSchoolMemberId = memberOf(schoolFixture.학교("다른대학교").getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+
+        // when & then
+        perform(get(FORM_PATH, fixture.noticeId()), otherSchoolMemberId)
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0002"));
+    }
+
+    @Test
+    @DisplayName("지원서를 제출하면 201과 함께 회원 이름·이메일, 제출 시각, 답변을 담은 제출 지원서를 남긴다")
+    void submitsApplication() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        Instant before = clock.instant();
+
+        // when
+        String body = perform(submitRequest(fixture, List.of(
+            answer(fixture.commonQuestionId(), "자기소개 답", null),
+            answer(fixture.scheduleQuestionId(), null, List.of(fixture.firstInterviewSlot())),
+            answer(fixture.trackQuestionId(), "웹 경험 답", null)
+        )), memberId)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.result.applicationState").value("SUBMITTED"))
+            .andExpect(jsonPath("$.result.appliedTrack").value(TRACK.name()))
+            .andReturn().getResponse().getContentAsString();
+
+        // then
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+        RecruitingApplication application = loadApplicationPort.getById(applicationId);
+        assertThat(application.getStatus()).isEqualTo(RecruitingApplicationStatus.SUBMITTED);
+        assertThat(application.getApplicantEmail()).isEqualTo(MEMBER_EMAIL);
+        assertThat(application.getApplicantName()).isEqualTo(MEMBER_NAME);
+        assertThat(application.getSecondChoice()).isNull();
+        assertThat(application.getSubmittedAt()).isBetween(before, clock.instant());
+        FormResponseWithAnswersInfo response = formResponseOf(application);
+        assertThat(response.status()).isEqualTo(FormResponseStatus.SUBMITTED);
+        assertThat(response.answers())
+            .extracting(AnswerInfo::questionId)
+            .containsExactlyInAnyOrder(
+                fixture.commonQuestionId(),
+                fixture.scheduleQuestionId(),
+                fixture.trackQuestionId()
+            );
+    }
+
+    @Test
+    @DisplayName("제출한 지원서의 면접 가능 시간을 면접 쪽 조회 포트로 그대로 읽는다")
+    void interviewAvailabilityPortReadsSubmittedTimes() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        Instant secondSlot = fixture.firstInterviewSlot().plus(Duration.ofMinutes(30));
+        String body = perform(submitRequest(fixture, List.of(
+            answer(fixture.commonQuestionId(), "자기소개 답", null),
+            answer(fixture.scheduleQuestionId(), null, List.of(fixture.firstInterviewSlot(), secondSlot)),
+            answer(fixture.trackQuestionId(), "웹 경험 답", null)
+        )), memberId)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+
+        // when
+        RecruitingInterviewAvailabilityInfo availability =
+            interviewAvailabilityUseCase.getByApplicationId(applicationId);
+
+        // then
+        assertThat(availability.roundId()).isEqualTo(fixture.noticeId());
+        assertThat(availability.availableTimes()).containsExactly(fixture.firstInterviewSlot(), secondSlot);
+    }
+
+    @Test
+    @DisplayName("마감된 공고에 제출하면 409 RECRUITING-0332를 응답한다")
+    void submitToClosedNoticeIsConflict() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(30)));
+
+        // when & then
+        perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0332"));
+    }
+
+    @Test
+    @DisplayName("필수 문항을 빠뜨리면 400을 응답하고 지원서·form 응답을 하나도 남기지 않는다")
+    void missingRequiredAnswerLeavesNothing() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+
+        // when
+        perform(submitRequest(fixture, List.of(answer(fixture.commonQuestionId(), "자기소개 답", null))), memberId)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("FORM-0010"));
+
+        // then
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL)).isEmpty();
+        assertThat(getFormResponseUseCase.listByFormId(fixture.notice().getFormId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("면접 가능 시간에 빈 값이 있으면 요청 검증에서 400을 응답하고 아무것도 남기지 않는다")
+    void nullInterviewTimeIsBadRequest() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        Map<String, Object> nullTime = Map.of(
+            "questionId", fixture.scheduleQuestionId(),
+            "times", Collections.singletonList(null)
+        );
+
+        // when
+        perform(submitRequest(fixture, List.of(
+            answer(fixture.commonQuestionId(), "자기소개 답", null),
+            nullTime,
+            answer(fixture.trackQuestionId(), "웹 경험 답", null)
+        )), memberId)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        // then
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL)).isEmpty();
+        assertThat(getFormResponseUseCase.listByFormId(fixture.notice().getFormId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("같은 공고에 v1로 만든 본인 작성 중 지원서가 있으면 그 지원서로 제출하고 이름·이메일과 답변을 바꾼다")
+    void resumesOwnV1Draft() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        RecruitingApplication draft = saveV1Draft(fixture, memberId);
+
+        // when
+        perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.result.applicationId").value(draft.getId()));
+
+        // then
+        RecruitingApplication submitted = loadApplicationPort.getById(draft.getId());
+        assertThat(submitted.getStatus()).isEqualTo(RecruitingApplicationStatus.SUBMITTED);
+        assertThat(submitted.getApplicantName()).isEqualTo(MEMBER_NAME);
+        assertThat(submitted.getApplicantEmail()).isEqualTo(MEMBER_EMAIL);
+        List<AnswerInfo> answers = formResponseOf(submitted).answers();
+        assertThat(answers).extracting(AnswerInfo::questionId).doesNotContain(fixture.otherTrackQuestionId());
+        assertThat(answers).extracting(AnswerInfo::textValue).contains("자기소개 답", "웹 경험 답");
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 지원하기 API 모두 401을 응답한다")
+    void anonymousRequestIsUnauthorized() throws Exception {
+        // when & then
+        mockMvc.perform(get(ELIGIBILITY_PATH).param("noticeId", "1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(FORM_PATH, 1L)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(SUBMIT_PATH).contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    private Long memberOf(Long schoolId) {
+        return saveMemberPort.save(Member.create(MEMBER_NAME, "지원자", MEMBER_EMAIL, schoolId, null)).getId();
+    }
+
+    /**
+     * 실제 폼으로 만든 공고: 공통 섹션(필수 단답 + 면접 가능 시간), 지원 파트 섹션(필수 장문), 다른 파트 섹션(장문).
+     * 면접 기간은 서류 마감 사흘 뒤부터 이틀(한국 시간 자정 기준)이다.
+     */
+    private NoticeFixture saveNotice(Instant documentStartAt) {
+        Long formId = manageFormUseCase.createDraft(CreateDraftFormCommand.builder()
+            .createdMemberId(FORM_OWNER_ID)
+            .title("지원서")
+            .isAnonymous(false)
+            .allowDuplicateResponses(false)
+            .build());
+        Long commonSectionId = section(formId, "기본 정보");
+        Long commonQuestionId = question(commonSectionId, QuestionType.SHORT_TEXT, "자기소개", true);
+        Long scheduleQuestionId = question(commonSectionId, QuestionType.SCHEDULE, "면접 가능 시간", false);
+        Long trackSectionId = section(formId, "웹 파트");
+        Long trackQuestionId = question(trackSectionId, QuestionType.LONG_TEXT, "웹 경험", true);
+        Long otherTrackSectionId = section(formId, "기획 파트");
+        Long otherTrackQuestionId = question(otherTrackSectionId, QuestionType.LONG_TEXT, "기획 경험", true);
+        manageFormUseCase.publishForm(PublishFormCommand.builder()
+            .formId(formId)
+            .requesterMemberId(FORM_OWNER_ID)
+            .build());
+
+        Instant documentEndAt = documentStartAt.plus(Duration.ofDays(7));
+        LocalDate interviewDate = LocalDate.ofInstant(documentEndAt, KOREA_ZONE).plusDays(3);
+        Instant interviewStartAt = interviewDate.atStartOfDay(KOREA_ZONE).toInstant();
+        Instant interviewEndAt = interviewDate.plusDays(2).atStartOfDay(KOREA_ZONE).toInstant();
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        RecruitingRound round = RecruitingRound.createRegular(season, "11기 본모집", RecruitingRoundConfiguration.of(
+            List.of(TRACK, OTHER_TRACK),
+            false,
+            documentStartAt,
+            documentEndAt,
+            documentEndAt.plus(Duration.ofDays(2)),
+            true,
+            interviewStartAt,
+            interviewEndAt,
+            interviewEndAt.plus(Duration.ofDays(2)),
+            null,
+            "공고 본문",
+            null
+        ));
+        round.open();
+        RecruitingRound savedRound = saveRoundPort.save(round);
+        RecruitingApplicationForm form = RecruitingApplicationForm.create(savedRound, formId);
+        form.publish(List.of(TRACK, OTHER_TRACK));
+        RecruitingApplicationForm notice = saveApplicationFormPort.save(form);
+        saveSectionPolicyPort.save(RecruitingFormSectionPolicy.createCommon(notice, commonSectionId));
+        saveSectionPolicyPort.save(RecruitingFormSectionPolicy.createTrack(notice, trackSectionId, TRACK));
+        saveSectionPolicyPort.save(RecruitingFormSectionPolicy.createTrack(notice, otherTrackSectionId, OTHER_TRACK));
+        return new NoticeFixture(
+            notice,
+            commonQuestionId,
+            scheduleQuestionId,
+            trackQuestionId,
+            otherTrackQuestionId,
+            interviewDate.atTime(9, 0).atZone(KOREA_ZONE).toInstant()
+        );
+    }
+
+    private Long section(Long formId, String title) {
+        return manageFormSectionUseCase.createSection(CreateFormSectionCommand.builder()
+            .formId(formId)
+            .requesterMemberId(FORM_OWNER_ID)
+            .title(title)
+            .build());
+    }
+
+    private Long question(Long sectionId, QuestionType type, String title, boolean required) {
+        return manageQuestionUseCase.createQuestion(CreateQuestionCommand.builder()
+            .sectionId(sectionId)
+            .requesterMemberId(FORM_OWNER_ID)
+            .type(type)
+            .title(title)
+            .isRequired(required)
+            .build());
+    }
+
+    private RecruitingApplication saveSubmittedApplication(RecruitingApplicationForm notice, Long memberId) {
+        RecruitingApplication application = RecruitingApplication.createMemberDraft(
+            notice,
+            1L,
+            memberId,
+            RecruitingApplicantProfile.create(
+                notice.getRound(),
+                "지원자",
+                RecruitingApplicantEmail.from(MEMBER_EMAIL),
+                TRACK,
+                null
+            ),
+            "A1B2C3"
+        );
+        application.submit(memberId);
+        return saveApplicationPort.save(application);
+    }
+
+    private MockHttpServletRequestBuilder submitRequest(NoticeFixture fixture, List<Map<String, Object>> answers)
+        throws Exception {
+        return post(SUBMIT_PATH)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of(
+                "noticeId", fixture.noticeId(),
+                "firstChoice", TRACK.name(),
+                "answers", answers
+            )));
+    }
+
+    private static List<Map<String, Object>> requiredAnswers(NoticeFixture fixture) {
+        return List.of(
+            answer(fixture.commonQuestionId(), "자기소개 답", null),
+            answer(fixture.trackQuestionId(), "웹 경험 답", null)
+        );
+    }
+
+    private static Map<String, Object> answer(Long questionId, String textValue, List<Instant> times) {
+        return times == null
+            ? Map.of("questionId", questionId, "textValue", textValue)
+            : Map.of("questionId", questionId, "times", times.stream().map(Instant::toString).toList());
+    }
+
+    /**
+     * v1 지원서 초안 생성과 같은 모양: 회원 form 응답 초안과 다른 이메일의 작성 중 지원서, 옛 답변 하나.
+     */
+    private RecruitingApplication saveV1Draft(NoticeFixture fixture, Long memberId) {
+        Long formResponseId = manageFormResponseUseCase.createDraft(CreateDraftFormResponseCommand.builder()
+            .formId(fixture.notice().getFormId())
+            .respondentMemberId(memberId)
+            .build());
+        manageFormResponseUseCase.updateDraft(UpdateDraftFormResponseCommand.builder()
+            .formResponseId(formResponseId)
+            .requesterMemberId(memberId)
+            .answers(List.of(AnswerCommand.builder()
+                .questionId(fixture.otherTrackQuestionId())
+                .textValue("옛 답")
+                .build()))
+            .build());
+        return saveApplicationPort.save(RecruitingApplication.createMemberDraft(
+            fixture.notice(),
+            formResponseId,
+            memberId,
+            RecruitingApplicantProfile.create(
+                fixture.notice().getRound(),
+                "지원자",
+                RecruitingApplicantEmail.from("old-email@test.com"),
+                OTHER_TRACK,
+                null
+            ),
+            "Q1W2E3"
+        ));
+    }
+
+    private FormResponseWithAnswersInfo formResponseOf(RecruitingApplication application) {
+        return getFormResponseUseCase.findResponseWithAnswers(application.getFormResponseId()).orElseThrow();
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder request, Long memberId) throws Exception {
+        given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
+        given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+        return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
+    }
+
+    private record NoticeFixture(
+        RecruitingApplicationForm notice,
+        Long commonQuestionId,
+        Long scheduleQuestionId,
+        Long trackQuestionId,
+        Long otherTrackQuestionId,
+        Instant firstInterviewSlot
+    ) {
+        Long noticeId() {
+            return notice.getRound().getId();
+        }
+    }
+}

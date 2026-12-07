@@ -54,6 +54,13 @@ public class RecruitingRound extends BaseEntity {
         .thenComparing(RecruitingRound::getRoundNo)
         .thenComparing(RecruitingRound::getId);
 
+    /**
+     * 진행 중인 회차는 하나여야 하지만, 여러 건이면 먼저 만든 회차를 고른다. 만든 시각이 같으면 ID 순.
+     */
+    public static final Comparator<RecruitingRound> EARLIEST_CREATED = Comparator
+        .comparing(RecruitingRound::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(RecruitingRound::getId);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -306,6 +313,20 @@ public class RecruitingRound extends BaseEntity {
             || (documentEndAt != null && !currentTime.isBefore(documentEndAt));
     }
 
+    /**
+     * 서류 결과가 발표됐는지 본다. 발표 시각부터(그 시각 포함) 발표 후이고, 발표 시각이 없으면 발표 전이다.
+     */
+    public boolean isDocumentResultPublishedAt(Instant currentTime) {
+        return hasReached(documentResultPublishedAt, currentTime);
+    }
+
+    /**
+     * 최종 결과가 발표됐는지 본다. 발표 시각부터(그 시각 포함) 발표 후이고, 발표 시각이 없으면 발표 전이다.
+     */
+    public boolean isFinalResultPublishedAt(Instant currentTime) {
+        return hasReached(finalResultPublishedAt, currentTime);
+    }
+
     public boolean isRecruitableTrack(ChallengerTrack track) {
         return track != null
             && track != ChallengerTrack.INFRA_PLUS
@@ -360,6 +381,10 @@ public class RecruitingRound extends BaseEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    private static boolean hasReached(Instant time, Instant currentTime) {
+        return time != null && !currentTime.isBefore(time);
     }
 
     private static void validateRoundNo(Integer roundNo) {

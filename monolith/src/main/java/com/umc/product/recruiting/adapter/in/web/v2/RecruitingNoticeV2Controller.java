@@ -7,9 +7,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingApplicationFormV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingClosedNoticesV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingNoticeDetailV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingOpenNoticeV2Response;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationFormV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingNoticeV2UseCase;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingNoticeV2Controller {
 
     private final GetRecruitingNoticeV2UseCase getRecruitingNoticeV2UseCase;
+    private final GetRecruitingApplicationFormV2UseCase getApplicationFormV2UseCase;
 
     @GetMapping("/open")
     @Operation(
@@ -108,6 +111,35 @@ public class RecruitingNoticeV2Controller {
     ) {
         return RecruitingNoticeDetailV2Response.from(
             getRecruitingNoticeV2UseCase.getNotice(memberPrincipal.getMemberId(), noticeId)
+        );
+    }
+
+    @GetMapping("/{noticeId}/application-form")
+    @Operation(
+        operationId = "RECRUITING-NOTICE-204",
+        summary = "지원서 양식 조회",
+        description = """
+            로그인한 회원이 지금 지원할 수 있는 내 학교 공고의 지원서 양식을 조회합니다.
+
+            - 공고 ID는 회차 ID입니다.
+            - 섹션은 공통 섹션과 모든 파트의 섹션을 줍니다.
+            - 면접 가능 시간 칸(면접 기간 날짜별 09:00~20:00, 30분)을 함께 줍니다.
+
+            | 상황 | 상태 | 오류 코드 |
+            |---|---|---|
+            | 서류 접수 중인 공고 | 200 | - |
+            | 탭에 보이지 않는 공고, 다른 학교 공고 | 404 | `RECRUITING-0002` |
+            | 마감된 공고 | 409 | `RECRUITING-0332` |
+            | 회원에게 학교가 없음 | 400 | `MEMBER-0009` |
+            | 로그인하지 않음 | 401 | `SECURITY-0001` 등 인증 오류 |
+            """
+    )
+    public RecruitingApplicationFormV2Response getApplicationForm(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
+        @PathVariable Long noticeId
+    ) {
+        return RecruitingApplicationFormV2Response.from(
+            getApplicationFormV2UseCase.getApplicationForm(memberPrincipal.getMemberId(), noticeId)
         );
     }
 }
