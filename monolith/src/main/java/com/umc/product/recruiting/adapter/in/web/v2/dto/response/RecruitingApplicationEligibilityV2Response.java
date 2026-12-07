@@ -16,11 +16,23 @@ public record RecruitingApplicationEligibilityV2Response(
     boolean canApply,
     @Schema(description = "제출한 지원서 ID. applicationState가 SUBMITTED일 때만 있습니다", nullable = true)
     Long applicationId,
-    @Schema(description = "지원할 수 없는 사유를 판정 순서대로 모두 담습니다. "
-        + "NOT_MY_SCHOOL(내 학교 공고 아님) → APPLICATION_CLOSED(접수 기간 아님) → ALREADY_APPLIED(이 공고에 지원서 있음) "
-        + "→ ACTIVE_IN_OTHER_SCHOOL(같은 기수 다른 학교에 진행 중인 지원서) → ACTIVE_IN_GISU(같은 기수에 진행 중인 지원서)")
+    @Schema(description = REASONS_DESCRIPTION)
     List<RecruitingIneligibleReason> reasons
 ) {
+
+    /**
+     * 사유마다 제출 때 나는 오류 코드는 {@link RecruitingIneligibleReason#getErrorCode()}와 같아야 한다.
+     */
+    static final String REASONS_DESCRIPTION = "지원할 수 없는 사유를 판정 순서대로 모두 담습니다. "
+        + "NOT_MY_SCHOOL(내 학교 공고 아님) → APPLICATION_CLOSED(접수 기간 아님) → ALREADY_APPLIED(이 공고에 지원서 있음) "
+        + "→ ACTIVE_IN_OTHER_SCHOOL(같은 기수 다른 학교에 진행 중인 지원서) → ACTIVE_IN_GISU(같은 기수에 진행 중인 지원서). "
+        + "제출하면 첫 사유의 오류 코드로 거절합니다(공통 오류 응답, 409). "
+        + "NOT_MY_SCHOOL: RECRUITING-0331 '내 학교의 모집 공고에만 지원할 수 있어요.' / "
+        + "APPLICATION_CLOSED: RECRUITING-0332 '모집이 마감되어 지원할 수 없어요.' / "
+        + "ALREADY_APPLIED: RECRUITING-0301 '이미 같은 모집 차수에 제출한 지원서가 있어요.' / "
+        + "ACTIVE_IN_OTHER_SCHOOL: RECRUITING-0302 '같은 기수의 다른 학교 모집에 이미 지원했어요.' / "
+        + "ACTIVE_IN_GISU: RECRUITING-0303 '진행 중이거나 합격한 지원서가 있어 재지원할 수 없어요.'";
+
     public static RecruitingApplicationEligibilityV2Response from(RecruitingApplicationEligibilityInfo info) {
         return new RecruitingApplicationEligibilityV2Response(
             info.applicationState(),
