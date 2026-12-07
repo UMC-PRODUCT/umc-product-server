@@ -1,12 +1,15 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingAppliedNoticeV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingMyApplicationsV2Response;
+import com.umc.product.recruiting.application.port.in.query.GetMyRecruitingApplicationV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.ListMyRecruitingApplicationsV2UseCase;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingMyApplicationV2Controller {
 
     private final ListMyRecruitingApplicationsV2UseCase listMyApplicationsUseCase;
+    private final GetMyRecruitingApplicationV2UseCase getMyApplicationUseCase;
 
     @GetMapping
     @Operation(
@@ -49,6 +53,37 @@ public class RecruitingMyApplicationV2Controller {
     ) {
         return RecruitingMyApplicationsV2Response.from(
             listMyApplicationsUseCase.listMyApplications(memberPrincipal.getMemberId())
+        );
+    }
+
+    @GetMapping("/{applicationId}")
+    @Operation(
+        operationId = "RECRUITING-APPLICATION-204",
+        summary = "지원한 공고 상세 조회",
+        description = """
+            내 지원서 하나의 지원 파트·결과와 지원한 공고 본문을 조회합니다.
+
+            - 공고가 지금 진행 중·마감 탭에 보이지 않아도(지난 기수, 전학 전 학교, 고르지 않은 진행 중 공고) 조회합니다.
+            - 공고 본문(`notice`)은 공고 본문 조회와 같은 모양이고 값은 지금 회차 값입니다.
+            - 지원 파트(`appliedTrack`)는 1지망이고, 합격 파트는 주지 않습니다.
+            - 없는 지원서와 남의 지원서를 구분하지 않고 같은 404로 응답합니다.
+
+            | 상황 | 상태 | 오류 코드 |
+            |---|---|---|
+            | 내 지원서 | 200 | - |
+            | 지원한 학교 자체가 지워짐 | 200 (`notice.schoolName`·`notice.schoolLogoImageUrl` null) | - |
+            | 없는·남의·작성 중·철회·지워진 회차의 지원서 | 404 | `RECRUITING-0004` |
+            | `applicationId`가 정수가 아님 | 400 | `COMMON-400` |
+            | 학교 로고 열람 주소를 만들지 못함 | 500 | `STORAGE-0009` |
+            | 로그인하지 않음 | 401 | `SECURITY-0001` 등 인증 오류 |
+            """
+    )
+    public RecruitingAppliedNoticeV2Response getMyApplication(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal memberPrincipal,
+        @PathVariable Long applicationId
+    ) {
+        return RecruitingAppliedNoticeV2Response.from(
+            getMyApplicationUseCase.getMyApplication(memberPrincipal.getMemberId(), applicationId)
         );
     }
 }

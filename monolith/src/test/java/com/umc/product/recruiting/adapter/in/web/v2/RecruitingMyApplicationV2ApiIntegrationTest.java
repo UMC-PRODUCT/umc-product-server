@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -59,9 +60,11 @@ import com.umc.product.support.fixture.SchoolFixture;
 class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private static final String LIST_PATH = "/api/v2/recruiting/applications";
+    private static final String DETAIL_PATH = "/api/v2/recruiting/applications/{applicationId}";
     private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
     private static final String TOKEN = "recruiting-my-application-token";
     private static final Long OPERATOR_ID = 9002L;
+    private static final Long MISSING_SCHOOL_ID = 987_654_321L;
     private static final ChallengerTrack TRACK = ChallengerTrack.WEB_PRODUCT_ENGINEER;
     private static final ChallengerTrack OTHER_TRACK = ChallengerTrack.PLAN;
     private static final String LOGO_URL = "https://example.com/released-school-logo.png";
@@ -120,6 +123,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     @DisplayName("로그인하지 않으면 내 지원서 경로는 모두 401이다")
     void requiresLogin() throws Exception {
         mockMvc.perform(get(LIST_PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(DETAIL_PATH, 1L)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -166,6 +170,10 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
             .andExpect(jsonPath("$.result.applications[1].result").value("REJECTED"))
             .andExpect(jsonPath("$.result.applications[1].noticeStatus").value("CLOSED"))
             .andExpect(jsonPath("$.result.applications[1].notice.schoolName").value("지난 기수 대학교"));
+        perform(get(DETAIL_PATH, current.getId()), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.notice.schoolName").value("참여 해제 대학교"))
+            .andExpect(jsonPath("$.result.notice.schoolLogoImageUrl").value(LOGO_URL));
     }
 
     @Test
@@ -178,6 +186,68 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
         perform(get(LIST_PATH), memberId)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.applications.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("지난 기수 마감 회차의 최종 합격 지원서는 최종 발표 뒤 ACCEPTED·CLOSED와 공고 본문, 1지망 파트를 준다")
+    void showsAcceptedApplicationOfPastRound() throws Exception {
+        // given
+        Long memberId = memberOf("me@test.com", null);
+        Gisu pastGisu = pastGisu();
+        RecruitingApplicationForm notice = saveNotice(pastGisu, schoolFixture.학교("지난 기수 대학교").getId(),
+            pastGisu.getStartAt());
+        RecruitingApplication passed = submitted(notice, memberId, pastGisu.getStartAt().plus(Duration.ofDays(1)));
+        passed.assignInterview(OPERATOR_ID, null);
+        passed.passFinal(OPERATOR_ID, null, TRACK);
+        passed = saveApplication(passed);
+
+        // when & then
+        perform(get(DETAIL_PATH, passed.getId()), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.applicationId").value(String.valueOf(passed.getId())))
+            .andExpect(jsonPath("$.result.appliedTrack").value(TRACK.name()))
+            .andExpect(jsonPath("$.result.result").value("ACCEPTED"))
+            .andExpect(jsonPath("$.result.noticeStatus").value("CLOSED"))
+            .andExpect(jsonPath("$.result.notice.noticeId").value(String.valueOf(notice.getRound().getId())))
+            .andExpect(jsonPath("$.result.notice.schoolName").value("지난 기수 대학교"))
+            .andExpect(jsonPath("$.result.notice.announcement").value("공고 본문"));
+    }
+
+    @Test
+    @DisplayName("다른 회원의 지원서는 404 RECRUITING-0004다")
+    void hidesApplicationOfAnotherMember() throws Exception {
+        // given
+        Long memberId = memberOf("me@test.com", null);
+        Long otherMemberId = memberOf("other@test.com", null);
+        RecruitingApplicationForm notice = saveNotice(gisu, schoolFixture.학교().getId(), now.minus(Duration.ofDays(1)));
+        RecruitingApplication others = saveApplication(
+            submitted(notice, otherMemberId, now.minus(Duration.ofHours(1))));
+
+        // when & then
+        perform(get(DETAIL_PATH, others.getId()), memberId)
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0004"));
+    }
+
+    @Test
+    @DisplayName("지원한 학교의 행 자체가 없으면 학교 이름·로고만 null로 두고 목록과 상세를 200으로 준다")
+    void keepsApplicationWhenSchoolRowIsGone() throws Exception {
+        // given
+        Long memberId = memberOf("me@test.com", null);
+        RecruitingApplicationForm notice = saveNotice(gisu, MISSING_SCHOOL_ID, now.minus(Duration.ofDays(1)));
+        RecruitingApplication application = saveApplication(
+            submitted(notice, memberId, now.minus(Duration.ofHours(1))));
+
+        // when & then
+        perform(get(LIST_PATH), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.applications.length()").value(1))
+            .andExpect(jsonPath("$.result.applications[0].notice.schoolName").value(nullValue()))
+            .andExpect(jsonPath("$.result.applications[0].notice.schoolLogoImageUrl").value(nullValue()));
+        perform(get(DETAIL_PATH, application.getId()), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.notice.title").value("11기 본모집"))
+            .andExpect(jsonPath("$.result.notice.schoolName").value(nullValue()));
     }
 
     private Long memberOf(String email, Long schoolId) {

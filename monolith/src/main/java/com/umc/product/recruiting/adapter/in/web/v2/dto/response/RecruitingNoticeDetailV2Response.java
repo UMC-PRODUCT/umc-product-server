@@ -13,6 +13,7 @@ public record RecruitingNoticeDetailV2Response(
     @Schema(description = "공고 ID. 회차 ID와 같습니다")
     Long noticeId,
     String title,
+    @Schema(description = "학교 이름. 학교 행이 없으면 null(공고 조회에서는 늘 있음)", nullable = true)
     String schoolName,
     @Schema(description = "학교 로고 이미지 주소. 등록되지 않았으면 null", nullable = true)
     String schoolLogoImageUrl,
