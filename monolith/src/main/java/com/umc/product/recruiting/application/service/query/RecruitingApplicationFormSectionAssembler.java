@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import com.umc.product.common.domain.enums.ChallengerTrack;
 import com.umc.product.form.application.port.in.query.dto.FormWithStructureInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationFormSectionInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingFormSectionPolicyPort;
@@ -28,9 +29,28 @@ public class RecruitingApplicationFormSectionAssembler {
         Long applicationFormId,
         FormWithStructureInfo structure
     ) {
-        Map<Long, RecruitingFormSectionPolicy> policyBySectionId = loadSectionPolicyPort
-            .listByApplicationFormId(applicationFormId)
-            .stream()
+        return assemble(structure, loadSectionPolicyPort.listByApplicationFormId(applicationFormId));
+    }
+
+    /**
+     * 지원서 열람용. 공통 섹션과 지원한 파트(1·2지망)의 섹션만 남긴다. 판정은 {@link RecruitingFormSectionPolicy#appliesTo}다.
+     */
+    public List<RecruitingApplicationFormSectionInfo> assembleFor(
+        Long applicationFormId,
+        FormWithStructureInfo structure,
+        ChallengerTrack firstChoice,
+        ChallengerTrack secondChoice
+    ) {
+        return assemble(structure, loadSectionPolicyPort.listByApplicationFormId(applicationFormId).stream()
+            .filter(policy -> policy.appliesTo(firstChoice, secondChoice))
+            .toList());
+    }
+
+    private static List<RecruitingApplicationFormSectionInfo> assemble(
+        FormWithStructureInfo structure,
+        List<RecruitingFormSectionPolicy> policies
+    ) {
+        Map<Long, RecruitingFormSectionPolicy> policyBySectionId = policies.stream()
             .collect(Collectors.toMap(RecruitingFormSectionPolicy::getFormSectionId, Function.identity()));
         return structure.sections().stream()
             .filter(section -> policyBySectionId.containsKey(section.sectionId()))
