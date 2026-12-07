@@ -26,12 +26,15 @@ public record RecruitingNoticeV2Info(
     Instant interviewEndAt,
     Instant finalResultPublishedAt
 ) {
+    /**
+     * 학교 행이 지워져 학교를 찾지 못하면({@code school == null}) 학교 이름·로고만 비운다. 내 지원서 조회가 쓴다.
+     */
     public static RecruitingNoticeV2Info of(RecruitingRound round, SchoolDetailInfo school) {
         return new RecruitingNoticeV2Info(
             round.getId(),
             round.getTitle(),
-            school.schoolName(),
-            school.logoImageUrl(),
+            school == null ? null : school.schoolName(),
+            school == null ? null : school.logoImageUrl(),
             sortedTracks(round.getRecruitableTracks()),
             round.getCreatedAt(),
             round.getAnnouncement(),
