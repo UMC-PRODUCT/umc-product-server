@@ -62,7 +62,7 @@ public class RecruitingApplicationV2CommandService implements SubmitRecruitingAp
             command.firstChoice(),
             null
         );
-        List<AnswerCommand> answers = command.answerCommands();
+        List<AnswerCommand> answers = scope.withoutRepeatedCheckboxOptions(command.answerCommands());
         answerGuard.check(answers, scope, notice.getRound(), applicant.memberId());
 
         RecruitingApplication application = draftPreparer.prepare(
