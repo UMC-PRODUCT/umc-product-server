@@ -2,7 +2,8 @@
 # 기록이 남아 있으면 라벨을 다시 붙이는 즉시 이전 이미지로 preview가 생겨
 # 자리·develop 마이그레이션 판정(publish-preview.yml의 admit)을 건너뛰기 때문이다.
 # 발행 workflow의 PR concurrency에 취소되지 않도록 별도 workflow로 둔다.
-# develop과 충돌한 채로 닫힌 PR에는 pull_request가 실행되지 않으므로 기록을 직접 지워야 한다.
+# develop과 충돌하는 PR은 라벨을 떼거나 닫아도 pull_request가 실행되지 않는다.
+# 이때는 infra의 argocd/preview-releases/pr-<PR 번호>.json을 직접 지워야 한다.
 name: Remove Preview Release
 
 on:
@@ -39,7 +40,6 @@ jobs:
       contents: read
 
     steps:
-      # 지금 실행 중인 workflow와 같은 commit에서 updater만 읽는다.
       - name: Checkout automation at the running workflow commit
         uses: actions/checkout@v4
         with:
