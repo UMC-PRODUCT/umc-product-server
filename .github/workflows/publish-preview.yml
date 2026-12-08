@@ -1,11 +1,15 @@
-# 기본 브랜치의 workflow만 신뢰한다. PR 코드는 읽기 권한의 별도 runner에서 빌드하고,
-# packages:write runner는 완성된 Docker archive를 읽어 발행만 한다.
+# pull_request로 실행하므로 이 workflow와 .github/scripts는 PR 브랜치의 것이 돈다.
+# 그래서 같은 저장소 브랜치에서 write 권한자가 연 PR만 받는다. fork PR은 secret을 받지 못하고
+# head.repo 조건으로도 제외된다.
+# PR 코드(Gradle, Docker build)는 contents:read만 가진 build job에서 secret 없이 돌고,
+# packages:write인 publish job은 완성된 Docker archive를 읽어 발행만 한다.
 # GHCR package는 Public이어야 한다. infra PAT는 마지막 GitOps 갱신 job에만 전달하고,
 # 이미지 발행과 익명 pull 검증에 성공한 SHA·digest만 Argo에 전달한다.
+# develop과 충돌하는 PR에는 pull_request가 실행되지 않아 preview도 생기지 않는다.
 name: Publish Preview Image
 
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - develop
     types: [opened, reopened, synchronize, labeled, unlabeled, edited, closed]
@@ -82,7 +86,7 @@ jobs:
       admitted: ${{ steps.decide.outputs.admitted }}
 
     steps:
-      - name: Checkout trusted default-branch automation
+      - name: Checkout automation at the running workflow commit
         uses: actions/checkout@v4
         with:
           repository: UMC-PRODUCT/umc-product-server
@@ -361,9 +365,9 @@ jobs:
       pull-requests: read
 
     steps:
-      # PR head의 script/action은 절대 실행하지 않는다. 이 실행을 정의한 기본 브랜치
-      # workflow의 정확한 commit에서 updater만 읽는다. PR artifact도 이 job에 전달하지 않는다.
-      - name: Checkout trusted default-branch automation
+      # 지금 실행 중인 workflow와 같은 commit에서 updater만 읽는다. Gradle·Docker build는
+      # 실행하지 않고, PR artifact도 이 job에 전달하지 않는다.
+      - name: Checkout automation at the running workflow commit
         uses: actions/checkout@v4
         with:
           repository: UMC-PRODUCT/umc-product-server
