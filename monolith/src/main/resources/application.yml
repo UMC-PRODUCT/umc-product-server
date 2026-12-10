@@ -301,7 +301,6 @@ management:
         graphql.dataloader: true
         # 아래 타이머도 버킷이 없으면 Prometheus에 `le="+Inf"` 하나만 남아 p95를 구할 수 없다.
         hikaricp.connections: true
-        tomcat: true
         jvm.gc: true
         spring.data.repository.invocations: true
         tasks.scheduled.execution: true
