@@ -279,7 +279,8 @@ management:
         url: ${PROM_URL:${OTEL_URL:http://localhost:4318}/v1/metrics}
         headers:
           Authorization: ${PROM_AUTH_HEADER:${OTEL_AUTH_HEADER:}}
-        step: 30s
+        # 기본 30초. 부하 테스트 환경은 짧은 대기와 순간값을 보려고 env로 줄인다.
+        step: ${METRICS_EXPORT_STEP:30s}
 
   opentelemetry:
     resource-attributes:
@@ -298,8 +299,14 @@ management:
         graphql.request: true
         graphql.datafetcher: true
         graphql.dataloader: true
-        # 커넥션 획득 대기·사용 시간의 p95를 보려고 Hikari 타이머(acquire·usage·creation)도 버킷을 발행한다.
+        # 아래 타이머도 버킷이 없으면 Prometheus에 `le="+Inf"` 하나만 남아 p95를 구할 수 없다.
         hikaricp.connections: true
+        tomcat: true
+        jvm.gc: true
+        spring.data.repository.invocations: true
+        tasks.scheduled.execution: true
+        event.outbox: true
+        operational: true
       # Hikari 획득은 보통 1ms보다 짧아 기본 최소 버킷(1ms)이면 모두 첫 버킷에 들어간다.
       minimum-expected-value:
         hikaricp.connections: 10us
