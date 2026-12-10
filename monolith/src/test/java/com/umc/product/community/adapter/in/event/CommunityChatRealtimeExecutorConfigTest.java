@@ -29,7 +29,7 @@ class CommunityChatRealtimeExecutorConfigTest {
     private Connection connection;
 
     @Test
-    @DisplayName("전송 작업의 큐 대기와 JDBC 연결 획득을 별도로 기록한다")
+    @DisplayName("전송 작업의 큐 대기, 실행 시간, JDBC 연결 획득을 별도로 기록한다")
     void measuresQueueWaitAndJdbcAcquisitionSeparately() throws Exception {
         // given
         given(delegate.getConnection()).willReturn(connection);
@@ -51,6 +51,7 @@ class CommunityChatRealtimeExecutorConfigTest {
 
             // then
             assertThat(registry.get("community.chat.realtime.queue.wait").timer().count()).isEqualTo(1);
+            assertThat(registry.get("community.chat.realtime.execution").timer().count()).isEqualTo(1);
             assertThat(registry.get("community.chat.realtime.jdbc.acquire").timer().count()).isEqualTo(1);
         } finally {
             executor.shutdown();

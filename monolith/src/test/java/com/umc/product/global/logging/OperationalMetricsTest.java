@@ -33,4 +33,19 @@ class OperationalMetricsTest {
             .counter()
             .count()).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("외부 호출과 배치 소요 시간 타이머 이름에는 단위를 넣지 않는다")
+    void duration_timer_names_have_no_unit_suffix() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        OperationalMetrics metrics = new OperationalMetrics(registry);
+
+        metrics.recordExternalCall("FCM", "SEND", "success", Duration.ofMillis(5));
+        metrics.recordBatchJob("cleanup", "success", Duration.ofMillis(5), 0);
+
+        assertThat(registry.get("operational.external.call.duration").timer().count()).isEqualTo(1);
+        assertThat(registry.get("operational.batch.job.duration").timer().count()).isEqualTo(1);
+        assertThat(registry.find("operational.external.call.seconds").timer()).isNull();
+        assertThat(registry.find("operational.batch.job.seconds").timer()).isNull();
+    }
 }

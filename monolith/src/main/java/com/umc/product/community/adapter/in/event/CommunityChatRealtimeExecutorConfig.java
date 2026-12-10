@@ -25,6 +25,11 @@ class CommunityChatRealtimeExecutorConfig {
             .description("채팅 실시간 전송 작업 등록부터 실행 시작까지 걸린 시간")
             .publishPercentileHistogram()
             .register(registry);
+        // 스레드 수는 30초 순간값이라 짧은 작업을 놓친다. 실행 시간 합으로 구간 평균 바쁜 스레드 수를 계산한다.
+        Timer execution = Timer.builder("community.chat.realtime.execution")
+            .description("채팅 실시간 전송 작업이 스레드를 점유한 시간")
+            .publishPercentileHistogram()
+            .register(registry);
         ContextPropagatingTaskDecorator contextDecorator = new ContextPropagatingTaskDecorator();
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(3);
@@ -35,7 +40,7 @@ class CommunityChatRealtimeExecutorConfig {
             long submittedAt = System.nanoTime();
             return contextDecorator.decorate(() -> {
                 queueWait.record(System.nanoTime() - submittedAt, TimeUnit.NANOSECONDS);
-                task.run();
+                execution.record(task);
             });
         });
         return executor;
