@@ -334,7 +334,8 @@ async function api(method, path, body) {
     throw new ApiError('서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.', 'NETWORK');
   }
   let json = null;
-  try { json = await res.json(); } catch (e) { json = null; }
+  // 서버 Jackson이 숫자를 문자열로 내려보내서("14"), 그대로 더하면 글자가 이어 붙는다.
+  try { json = JSON.parse(await res.text(), (k, v) => typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v); } catch (e) { json = null; }
   if (res.ok && json && json.success !== false) return json.result;
   const code = json && json.code;
   if (code && ERRORS[code]) throw new ApiError(ERRORS[code], code);
