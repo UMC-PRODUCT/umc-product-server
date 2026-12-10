@@ -298,6 +298,11 @@ management:
         graphql.request: true
         graphql.datafetcher: true
         graphql.dataloader: true
+        # 커넥션 획득 대기·사용 시간의 p95를 보려고 Hikari 타이머(acquire·usage·creation)도 버킷을 발행한다.
+        hikaricp.connections: true
+      # Hikari 획득은 보통 1ms보다 짧아 기본 최소 버킷(1ms)이면 모두 첫 버킷에 들어간다.
+      minimum-expected-value:
+        hikaricp.connections: 10us
 
     tags:
       application: ${spring.application.name}
