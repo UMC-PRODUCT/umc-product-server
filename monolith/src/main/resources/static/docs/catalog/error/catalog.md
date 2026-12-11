@@ -775,96 +775,97 @@
 | 660 | recruiting | `RECRUITING-0507` | `RECRUITING_INTERVIEW_QUESTION_INVALID_ACTOR` | 400 BAD_REQUEST | 면접 질문 변경자 정보가 올바르지 않아요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/recruiting/domain/exception/RecruitingErrorCode.java:119` |
 | 661 | recruiting | `RECRUITING-0508` | `RECRUITING_APPLICANT_IDENTITY_REQUIRED` | 500 INTERNAL_SERVER_ERROR | 지원자를 식별하려면 기수와 회원 또는 이메일이 필요해요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/recruiting/domain/exception/RecruitingErrorCode.java:120` |
 | 662 | recruiting | `RECRUITING-0600` | `ACTIVITY_PART_NAMES_INVALID` | 400 BAD_REQUEST | 활동 파트 이름을 확인해주세요. 빈 이름과 중복 이름은 등록할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/recruiting/domain/exception/RecruitingErrorCode.java:121` |
+| 663 | recruiting | `RECRUITING-0601` | `ACTIVITY_PART_NOT_FOUND` | 404 NOT_FOUND | 선택한 활동 파트를 해당 기수에서 찾을 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/recruiting/domain/exception/RecruitingErrorCode.java:122` |
 
 ## report
 
 | 순번 | 도메인 | 코드 | 이름 | HTTP 상태 | 메시지 | 사용자 행동 | 재시도 | 심각도 | 사용 중단 | 담당자 | 태그 | 원본 |
 |---:|---|---|---|---|---|---|---|---|---|---|---|---|
-| 663 | report | `COMMUNITY-0016` | `REPORT_ALREADY_EXISTS` | 409 CONFLICT | 이미 신고한 게시글, 댓글 또는 스레드 메시지예요. 신고 내역을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:20` |
-| 664 | report | `COMMUNITY-0046` | `REPORT_SELF_TARGET` | 403 FORBIDDEN | 내가 작성한 메시지는 신고할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:21` |
-| 665 | report | `REPORT-0001` | `REPORT_NOT_FOUND` | 404 NOT_FOUND | 신고를 찾을 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:22` |
-| 666 | report | `REPORT-0002` | `REPORT_ALREADY_MODERATED` | 409 CONFLICT | 이미 처리되었거나 반려된 신고예요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:23` |
-| 667 | report | `REPORT-0003` | `REPORT_ADMIN_REQUIRED` | 403 FORBIDDEN | 신고를 다시 보낼 권한이 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:24` |
-| 668 | report | `REPORT-0004` | `REPORT_DELIVERY_DISABLED` | 409 CONFLICT | 신고 운영 채널이 설정되지 않아 다시 보낼 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:25` |
-| 669 | report | `REPORT-0005` | `REPORT_SELF_REPORT` | 403 FORBIDDEN | 자기 자신은 신고할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:26` |
+| 664 | report | `COMMUNITY-0016` | `REPORT_ALREADY_EXISTS` | 409 CONFLICT | 이미 신고한 게시글, 댓글 또는 스레드 메시지예요. 신고 내역을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:20` |
+| 665 | report | `COMMUNITY-0046` | `REPORT_SELF_TARGET` | 403 FORBIDDEN | 내가 작성한 메시지는 신고할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:21` |
+| 666 | report | `REPORT-0001` | `REPORT_NOT_FOUND` | 404 NOT_FOUND | 신고를 찾을 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:22` |
+| 667 | report | `REPORT-0002` | `REPORT_ALREADY_MODERATED` | 409 CONFLICT | 이미 처리되었거나 반려된 신고예요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:23` |
+| 668 | report | `REPORT-0003` | `REPORT_ADMIN_REQUIRED` | 403 FORBIDDEN | 신고를 다시 보낼 권한이 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:24` |
+| 669 | report | `REPORT-0004` | `REPORT_DELIVERY_DISABLED` | 409 CONFLICT | 신고 운영 채널이 설정되지 않아 다시 보낼 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:25` |
+| 670 | report | `REPORT-0005` | `REPORT_SELF_REPORT` | 403 FORBIDDEN | 자기 자신은 신고할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/report/domain/exception/ReportErrorCode.java:26` |
 
 ## schedule
 
 | 순번 | 도메인 | 코드 | 이름 | HTTP 상태 | 메시지 | 사용자 행동 | 재시도 | 심각도 | 사용 중단 | 담당자 | 태그 | 원본 |
 |---:|---|---|---|---|---|---|---|---|---|---|---|---|
-| 670 | schedule | `SCHEDULE-0006` | `INVALID_TIME_RANGE` | 400 BAD_REQUEST | 시작 시간은 종료 시간보다 빨라야 해요. 시간을 다시 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:14` |
-| 671 | schedule | `SCHEDULE-0009` | `SCHEDULE_NOT_FOUND` | 404 NOT_FOUND | 일정을 찾을 수 없어요. 선택한 일정을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:16` |
-| 672 | schedule | `SCHEDULE-0010` | `TAG_REQUIRED` | 400 BAD_REQUEST | 태그를 1개 이상 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:18` |
-| 673 | schedule | `SCHEDULE-0011` | `NOT_FIRST_ATTENDANCE_REQUEST` | 400 BAD_REQUEST | 이미 출석 요청이 있어요. 기존 요청을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:20` |
-| 674 | schedule | `SCHEDULE-0012` | `NO_ATTENDANCE_RECORD` | 404 NOT_FOUND | 출석 요청이 없어요. 출석 요청을 먼저 생성해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:22` |
-| 675 | schedule | `SCHEDULE-0013` | `INVALID_ATTENDANCE_STATUS_FOR_EXCUSE` | 400 BAD_REQUEST | 첫 요청, 결석 또는 지각 상태에서만 출석 사유를 제출할 수 있어요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:24` |
-| 676 | schedule | `SCHEDULE-0014` | `INVALID_ATTENDANCE_STATUS_FOR_APPROVAL` | 400 BAD_REQUEST | 현재 출석 상태에서는 승인할 수 없어요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:27` |
-| 677 | schedule | `SCHEDULE-0015` | `INVALID_ATTENDANCE_STATUS_FOR_REJECT` | 400 BAD_REQUEST | 현재 출석 상태에서는 거절할 수 없어요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:29` |
-| 678 | schedule | `SCHEDULE-0016` | `NO_EXCUSE_REASON_GIVEN` | 400 BAD_REQUEST | 출석 인정을 요청하려면 사유를 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:31` |
-| 679 | schedule | `SCHEDULE-0017` | `ATTENDANCE_NOT_REQUIRES_CONFIRM` | 400 BAD_REQUEST | 운영진 확인이 필요한 출석 요청이 아니에요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:33` |
-| 680 | schedule | `SCHEDULE-0018` | `SCHEDULE_ENDED` | 400 BAD_REQUEST | 종료된 일정에는 출석을 요청할 수 없어요. 일정 시간을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:36` |
-| 681 | schedule | `SCHEDULE-0019` | `CHECK_IN_TOO_EARLY` | 400 BAD_REQUEST | 아직 출석할 수 있는 시간이 아니에요. 출석 가능 시간 이후에 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:38` |
-| 682 | schedule | `SCHEDULE-0020` | `OFFLINE_SCHEDULE_REQUIRES_LOCATION` | 400 BAD_REQUEST | 대면 일정에는 위치 정보가 필요해요. 위치를 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:40` |
-| 683 | schedule | `SCHEDULE-0021` | `SCHEDULE_ATTENDANCE_POLICY_NOT_EXIST` | 400 BAD_REQUEST | 출석 정책이 없는 일정이에요. 출석 정책을 먼저 설정해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:42` |
-| 684 | schedule | `SCHEDULE-0022` | `PARTICIPANT_NOT_FOUND` | 400 BAD_REQUEST | 일정 참석자 정보를 찾을 수 없어요. 참석자 목록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:44` |
-| 685 | schedule | `SCHEDULE-0023` | `LOCATION_NOT_VERIFIED` | 400 BAD_REQUEST | 출석 인증 범위 안에 있는지 확인하지 못했어요. 위치를 확인한 뒤 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:46` |
-| 686 | schedule | `SCHEDULE-0024` | `ONLINE_SCHEDULE_SHOULD_NOT_HAVE_LOCATION` | 400 BAD_REQUEST | 비대면 일정에는 위치 정보를 포함할 수 없어요. 위치 정보를 제거해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:48` |
-| 687 | schedule | `SCHEDULE-0025` | `NOT_ACTIVE_GISU_SCHEDULE` | 400 BAD_REQUEST | 현재 기수의 일정만 만들 수 있어요. 기수를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:51` |
-| 688 | schedule | `SCHEDULE-0026` | `NOT_SCHEDULE_PARTICIPANT` | 400 BAD_REQUEST | 일정 참여자만 출석할 수 있어요. 참여자 목록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:54` |
-| 689 | schedule | `SCHEDULE-0027` | `ATTENDANCE_POLICY_REQUIRED` | 400 BAD_REQUEST | 출석이 필요한 일정에는 출석 정책을 설정해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:56` |
-| 690 | schedule | `SCHEDULE-0028` | `STARTED_SCHEDULE_CANT_BE_EDITED` | 400 BAD_REQUEST | 이미 시작된 일정은 수정할 수 없어요. 일정 시간을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:58` |
-| 691 | schedule | `SCHEDULE-0029` | `CANNOT_CREATE_SCHEDULE` | 403 FORBIDDEN | 일정을 만들려면 챌린저 활동 이력이 필요해요. 활동 기록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:60` |
-| 692 | schedule | `SCHEDULE-0030` | `EXCEEDED_MAX_PARTICIPANTS` | 400 BAD_REQUEST | 초대 가능한 참여자 수를 초과했어요. 참여자를 줄여주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:62` |
-| 693 | schedule | `SCHEDULE-0031` | `CANNOT_CREATE_ATTENDANCE_REQUIRED_SCHEDULE` | 403 FORBIDDEN | 출석이 필요한 일정을 만들 권한이 없어요. 필요한 권한이 있다면 운영진에게 문의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:64` |
-| 694 | schedule | `SCHEDULE-0032` | `INVALID_MEMBER_INVITE` | 400 BAD_REQUEST | 초대할 수 없는 참여자가 포함되어 있어요. 참여자 목록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:67` |
-| 695 | schedule | `SCHEDULE-0033` | `SCHEDULE_HAS_ATTENDANCE_RECORD` | 400 BAD_REQUEST | 출석 기록이 있는 일정은 삭제할 수 없어요. 출석 기록을 먼저 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:69` |
-| 696 | schedule | `SCHEDULE-0034` | `PARTICIPANT_REQUIRED` | 400 BAD_REQUEST | 출석이 필요한 일정에는 참여자를 1명 이상 넣어주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:72` |
+| 671 | schedule | `SCHEDULE-0006` | `INVALID_TIME_RANGE` | 400 BAD_REQUEST | 시작 시간은 종료 시간보다 빨라야 해요. 시간을 다시 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:14` |
+| 672 | schedule | `SCHEDULE-0009` | `SCHEDULE_NOT_FOUND` | 404 NOT_FOUND | 일정을 찾을 수 없어요. 선택한 일정을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:16` |
+| 673 | schedule | `SCHEDULE-0010` | `TAG_REQUIRED` | 400 BAD_REQUEST | 태그를 1개 이상 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:18` |
+| 674 | schedule | `SCHEDULE-0011` | `NOT_FIRST_ATTENDANCE_REQUEST` | 400 BAD_REQUEST | 이미 출석 요청이 있어요. 기존 요청을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:20` |
+| 675 | schedule | `SCHEDULE-0012` | `NO_ATTENDANCE_RECORD` | 404 NOT_FOUND | 출석 요청이 없어요. 출석 요청을 먼저 생성해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:22` |
+| 676 | schedule | `SCHEDULE-0013` | `INVALID_ATTENDANCE_STATUS_FOR_EXCUSE` | 400 BAD_REQUEST | 첫 요청, 결석 또는 지각 상태에서만 출석 사유를 제출할 수 있어요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:24` |
+| 677 | schedule | `SCHEDULE-0014` | `INVALID_ATTENDANCE_STATUS_FOR_APPROVAL` | 400 BAD_REQUEST | 현재 출석 상태에서는 승인할 수 없어요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:27` |
+| 678 | schedule | `SCHEDULE-0015` | `INVALID_ATTENDANCE_STATUS_FOR_REJECT` | 400 BAD_REQUEST | 현재 출석 상태에서는 거절할 수 없어요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:29` |
+| 679 | schedule | `SCHEDULE-0016` | `NO_EXCUSE_REASON_GIVEN` | 400 BAD_REQUEST | 출석 인정을 요청하려면 사유를 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:31` |
+| 680 | schedule | `SCHEDULE-0017` | `ATTENDANCE_NOT_REQUIRES_CONFIRM` | 400 BAD_REQUEST | 운영진 확인이 필요한 출석 요청이 아니에요. 출석 상태를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:33` |
+| 681 | schedule | `SCHEDULE-0018` | `SCHEDULE_ENDED` | 400 BAD_REQUEST | 종료된 일정에는 출석을 요청할 수 없어요. 일정 시간을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:36` |
+| 682 | schedule | `SCHEDULE-0019` | `CHECK_IN_TOO_EARLY` | 400 BAD_REQUEST | 아직 출석할 수 있는 시간이 아니에요. 출석 가능 시간 이후에 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:38` |
+| 683 | schedule | `SCHEDULE-0020` | `OFFLINE_SCHEDULE_REQUIRES_LOCATION` | 400 BAD_REQUEST | 대면 일정에는 위치 정보가 필요해요. 위치를 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:40` |
+| 684 | schedule | `SCHEDULE-0021` | `SCHEDULE_ATTENDANCE_POLICY_NOT_EXIST` | 400 BAD_REQUEST | 출석 정책이 없는 일정이에요. 출석 정책을 먼저 설정해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:42` |
+| 685 | schedule | `SCHEDULE-0022` | `PARTICIPANT_NOT_FOUND` | 400 BAD_REQUEST | 일정 참석자 정보를 찾을 수 없어요. 참석자 목록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:44` |
+| 686 | schedule | `SCHEDULE-0023` | `LOCATION_NOT_VERIFIED` | 400 BAD_REQUEST | 출석 인증 범위 안에 있는지 확인하지 못했어요. 위치를 확인한 뒤 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:46` |
+| 687 | schedule | `SCHEDULE-0024` | `ONLINE_SCHEDULE_SHOULD_NOT_HAVE_LOCATION` | 400 BAD_REQUEST | 비대면 일정에는 위치 정보를 포함할 수 없어요. 위치 정보를 제거해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:48` |
+| 688 | schedule | `SCHEDULE-0025` | `NOT_ACTIVE_GISU_SCHEDULE` | 400 BAD_REQUEST | 현재 기수의 일정만 만들 수 있어요. 기수를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:51` |
+| 689 | schedule | `SCHEDULE-0026` | `NOT_SCHEDULE_PARTICIPANT` | 400 BAD_REQUEST | 일정 참여자만 출석할 수 있어요. 참여자 목록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:54` |
+| 690 | schedule | `SCHEDULE-0027` | `ATTENDANCE_POLICY_REQUIRED` | 400 BAD_REQUEST | 출석이 필요한 일정에는 출석 정책을 설정해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:56` |
+| 691 | schedule | `SCHEDULE-0028` | `STARTED_SCHEDULE_CANT_BE_EDITED` | 400 BAD_REQUEST | 이미 시작된 일정은 수정할 수 없어요. 일정 시간을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:58` |
+| 692 | schedule | `SCHEDULE-0029` | `CANNOT_CREATE_SCHEDULE` | 403 FORBIDDEN | 일정을 만들려면 챌린저 활동 이력이 필요해요. 활동 기록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:60` |
+| 693 | schedule | `SCHEDULE-0030` | `EXCEEDED_MAX_PARTICIPANTS` | 400 BAD_REQUEST | 초대 가능한 참여자 수를 초과했어요. 참여자를 줄여주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:62` |
+| 694 | schedule | `SCHEDULE-0031` | `CANNOT_CREATE_ATTENDANCE_REQUIRED_SCHEDULE` | 403 FORBIDDEN | 출석이 필요한 일정을 만들 권한이 없어요. 필요한 권한이 있다면 운영진에게 문의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:64` |
+| 695 | schedule | `SCHEDULE-0032` | `INVALID_MEMBER_INVITE` | 400 BAD_REQUEST | 초대할 수 없는 참여자가 포함되어 있어요. 참여자 목록을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:67` |
+| 696 | schedule | `SCHEDULE-0033` | `SCHEDULE_HAS_ATTENDANCE_RECORD` | 400 BAD_REQUEST | 출석 기록이 있는 일정은 삭제할 수 없어요. 출석 기록을 먼저 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:69` |
+| 697 | schedule | `SCHEDULE-0034` | `PARTICIPANT_REQUIRED` | 400 BAD_REQUEST | 출석이 필요한 일정에는 참여자를 1명 이상 넣어주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/schedule/domain/exception/ScheduleErrorCode.java:72` |
 
 ## storage
 
 | 순번 | 도메인 | 코드 | 이름 | HTTP 상태 | 메시지 | 사용자 행동 | 재시도 | 심각도 | 사용 중단 | 담당자 | 태그 | 원본 |
 |---:|---|---|---|---|---|---|---|---|---|---|---|---|
-| 697 | storage | `STORAGE-0001` | `FILE_NOT_FOUND` | 404 NOT_FOUND | 파일을 찾을 수 없어요. 선택한 파일을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:15` |
-| 698 | storage | `STORAGE-0002` | `FILE_UPLOAD_NOT_COMPLETED` | 400 BAD_REQUEST | 파일 업로드가 아직 끝나지 않았어요. 업로드를 완료한 뒤 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:16` |
-| 699 | storage | `STORAGE-0003` | `FILE_ALREADY_UPLOADED` | 400 BAD_REQUEST | 이미 업로드가 끝난 파일이에요. 파일 정보를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:17` |
-| 700 | storage | `STORAGE-0004` | `INVALID_FILE_EXTENSION` | 400 BAD_REQUEST | 지원하지 않는 파일 형식이에요. 다른 파일을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:24` |
-| 701 | storage | `STORAGE-0005` | `FILE_SIZE_EXCEEDED` | 400 BAD_REQUEST | 파일 크기가 너무 커요. 더 작은 파일을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:25` |
-| 702 | storage | `STORAGE-0006` | `INVALID_CONTENT_TYPE` | 400 BAD_REQUEST | 파일 형식 정보가 올바르지 않아요. 파일을 다시 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:26` |
-| 703 | storage | `STORAGE-0007` | `STORAGE_UPLOAD_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일을 업로드하지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:30` |
-| 704 | storage | `STORAGE-0008` | `STORAGE_DELETE_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일을 삭제하지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:31` |
-| 705 | storage | `STORAGE-0009` | `STORAGE_URL_GENERATION_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일 접근 링크를 만들지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:32` |
-| 706 | storage | `STORAGE-0013` | `FILE_DELETE_FORBIDDEN` | 403 FORBIDDEN | 파일을 삭제할 권한이 없어요. 필요한 권한이 있다면 운영진에게 문의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:18` |
-| 707 | storage | `STORAGE-0014` | `FILE_SIZE_MISMATCH` | 400 BAD_REQUEST | 요청한 파일 크기와 실제 업로드된 파일 크기가 달라요. 다시 업로드해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:27` |
-| 708 | storage | `STORAGE-0015` | `STORAGE_METADATA_READ_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:33` |
-| 709 | storage | `STORAGE-0016` | `FILE_USE_FORBIDDEN` | 403 FORBIDDEN | 이 파일을 사용할 권한이 없어요. 본인이 업로드한 파일만 사용할 수 있어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:20` |
-| 710 | storage | `STORAGE-0017` | `DEACTIVATION_EVIDENCE_DELETE_FORBIDDEN` | 409 CONFLICT | 탈부 근거 자료로 등록된 파일은 삭제할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:21` |
+| 698 | storage | `STORAGE-0001` | `FILE_NOT_FOUND` | 404 NOT_FOUND | 파일을 찾을 수 없어요. 선택한 파일을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:15` |
+| 699 | storage | `STORAGE-0002` | `FILE_UPLOAD_NOT_COMPLETED` | 400 BAD_REQUEST | 파일 업로드가 아직 끝나지 않았어요. 업로드를 완료한 뒤 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:16` |
+| 700 | storage | `STORAGE-0003` | `FILE_ALREADY_UPLOADED` | 400 BAD_REQUEST | 이미 업로드가 끝난 파일이에요. 파일 정보를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:17` |
+| 701 | storage | `STORAGE-0004` | `INVALID_FILE_EXTENSION` | 400 BAD_REQUEST | 지원하지 않는 파일 형식이에요. 다른 파일을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:24` |
+| 702 | storage | `STORAGE-0005` | `FILE_SIZE_EXCEEDED` | 400 BAD_REQUEST | 파일 크기가 너무 커요. 더 작은 파일을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:25` |
+| 703 | storage | `STORAGE-0006` | `INVALID_CONTENT_TYPE` | 400 BAD_REQUEST | 파일 형식 정보가 올바르지 않아요. 파일을 다시 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:26` |
+| 704 | storage | `STORAGE-0007` | `STORAGE_UPLOAD_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일을 업로드하지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:30` |
+| 705 | storage | `STORAGE-0008` | `STORAGE_DELETE_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일을 삭제하지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:31` |
+| 706 | storage | `STORAGE-0009` | `STORAGE_URL_GENERATION_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일 접근 링크를 만들지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:32` |
+| 707 | storage | `STORAGE-0013` | `FILE_DELETE_FORBIDDEN` | 403 FORBIDDEN | 파일을 삭제할 권한이 없어요. 필요한 권한이 있다면 운영진에게 문의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:18` |
+| 708 | storage | `STORAGE-0014` | `FILE_SIZE_MISMATCH` | 400 BAD_REQUEST | 요청한 파일 크기와 실제 업로드된 파일 크기가 달라요. 다시 업로드해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:27` |
+| 709 | storage | `STORAGE-0015` | `STORAGE_METADATA_READ_FAILED` | 500 INTERNAL_SERVER_ERROR | 파일 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:33` |
+| 710 | storage | `STORAGE-0016` | `FILE_USE_FORBIDDEN` | 403 FORBIDDEN | 이 파일을 사용할 권한이 없어요. 본인이 업로드한 파일만 사용할 수 있어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:20` |
+| 711 | storage | `STORAGE-0017` | `DEACTIVATION_EVIDENCE_DELETE_FORBIDDEN` | 409 CONFLICT | 탈부 근거 자료로 등록된 파일은 삭제할 수 없어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/storage/domain/exception/StorageErrorCode.java:21` |
 
 ## term
 
 | 순번 | 도메인 | 코드 | 이름 | HTTP 상태 | 메시지 | 사용자 행동 | 재시도 | 심각도 | 사용 중단 | 담당자 | 태그 | 원본 |
 |---:|---|---|---|---|---|---|---|---|---|---|---|---|
-| 711 | term | `TERMS-0001` | `TERMS_NOT_FOUND` | 404 NOT_FOUND | 약관을 찾을 수 없어요. 선택한 약관을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:14` |
-| 712 | term | `TERMS-0002` | `TERMS_TYPE_REQUIRED` | 400 BAD_REQUEST | 약관 타입을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:15` |
-| 713 | term | `TERMS-0003` | `TERMS_TITLE_REQUIRED` | 400 BAD_REQUEST | 약관 제목을 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:16` |
-| 714 | term | `TERMS-0004` | `TERMS_CONTENT_REQUIRED` | 400 BAD_REQUEST | 약관 내용을 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:17` |
-| 715 | term | `TERMS-0005` | `TERMS_VERSION_REQUIRED` | 400 BAD_REQUEST | 약관 버전을 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:18` |
-| 716 | term | `TERMS-0006` | `TERMS_CONSENT_NOT_FOUND` | 404 NOT_FOUND | 약관 동의 정보를 찾을 수 없어요. 동의 내역을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:20` |
-| 717 | term | `TERMS-0007` | `TERMS_CONSENT_ALREADY_EXISTS` | 400 BAD_REQUEST | 이미 동의한 약관이에요. 동의 내역을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:21` |
-| 718 | term | `TERMS-0008` | `MEMBER_ID_REQUIRED` | 400 BAD_REQUEST | 회원을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:22` |
-| 719 | term | `TERMS-0009` | `TERM_ID_REQUIRED` | 400 BAD_REQUEST | 약관을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:23` |
-| 720 | term | `TERMS-0010` | `MANDATORY_TERMS_NOT_AGREED` | 400 BAD_REQUEST | 필수 약관에 모두 동의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:24` |
-| 721 | term | `TERMS-0011` | `TERM_PERMISSION_DENIED` | 403 FORBIDDEN | 약관을 관리할 권한이 없어요. 필요한 권한이 있다면 운영진에게 문의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:26` |
+| 712 | term | `TERMS-0001` | `TERMS_NOT_FOUND` | 404 NOT_FOUND | 약관을 찾을 수 없어요. 선택한 약관을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:14` |
+| 713 | term | `TERMS-0002` | `TERMS_TYPE_REQUIRED` | 400 BAD_REQUEST | 약관 타입을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:15` |
+| 714 | term | `TERMS-0003` | `TERMS_TITLE_REQUIRED` | 400 BAD_REQUEST | 약관 제목을 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:16` |
+| 715 | term | `TERMS-0004` | `TERMS_CONTENT_REQUIRED` | 400 BAD_REQUEST | 약관 내용을 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:17` |
+| 716 | term | `TERMS-0005` | `TERMS_VERSION_REQUIRED` | 400 BAD_REQUEST | 약관 버전을 입력해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:18` |
+| 717 | term | `TERMS-0006` | `TERMS_CONSENT_NOT_FOUND` | 404 NOT_FOUND | 약관 동의 정보를 찾을 수 없어요. 동의 내역을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:20` |
+| 718 | term | `TERMS-0007` | `TERMS_CONSENT_ALREADY_EXISTS` | 400 BAD_REQUEST | 이미 동의한 약관이에요. 동의 내역을 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:21` |
+| 719 | term | `TERMS-0008` | `MEMBER_ID_REQUIRED` | 400 BAD_REQUEST | 회원을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:22` |
+| 720 | term | `TERMS-0009` | `TERM_ID_REQUIRED` | 400 BAD_REQUEST | 약관을 선택해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:23` |
+| 721 | term | `TERMS-0010` | `MANDATORY_TERMS_NOT_AGREED` | 400 BAD_REQUEST | 필수 약관에 모두 동의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:24` |
+| 722 | term | `TERMS-0011` | `TERM_PERMISSION_DENIED` | 403 FORBIDDEN | 약관을 관리할 권한이 없어요. 필요한 권한이 있다면 운영진에게 문의해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/term/domain/exception/TermErrorCode.java:26` |
 
 ## test
 
 | 순번 | 도메인 | 코드 | 이름 | HTTP 상태 | 메시지 | 사용자 행동 | 재시도 | 심각도 | 사용 중단 | 담당자 | 태그 | 원본 |
 |---:|---|---|---|---|---|---|---|---|---|---|---|---|
-| 722 | test | `SEED-0101` | `ACCOUNT_NOT_SEEDED` | 400 BAD_REQUEST | QA 계정이 없어요. QA 시딩(/test/seed/qa)을 먼저 실행해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:14` |
-| 723 | test | `SEED-0301` | `PREVIOUS_ROUND_NOT_PUBLISHED` | 409 CONFLICT | 앞 차수 결과가 아직 발표되지 않았어요. 앞 차수를 먼저 발표로 넘겨주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:15` |
-| 724 | test | `SEED-0302` | `AUTO_DECISION_NOT_EXECUTED` | 409 CONFLICT | 자동 선발이 아직 실행되지 않았어요. 선발 마감으로 넘긴 뒤 1분 정도 기다렸다가 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:17` |
-| 725 | test | `SEED-0303` | `STEP_OUT_OF_ORDER` | 409 CONFLICT | 차수 단계는 한 칸씩만 넘길 수 있어요. 앞 단계를 먼저 넘겨주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:19` |
-| 726 | test | `SEED-0304` | `RANDOM_NOT_ASSIGNED` | 409 CONFLICT | 랜덤 배정이 아직 실행되지 않았어요. 3차 발표 뒤 1분 정도 기다렸다가 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:21` |
-| 727 | test | `SEED-0305` | `NOT_IN_APPLICATION_WINDOW` | 409 CONFLICT | 지원 기간이 아니에요. 봇 지원은 차수 지원 시작부터 지원 마감 전까지만 부를 수 있어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:23` |
-| 728 | test | `SEED-0306` | `NOT_IN_DECISION_WINDOW` | 409 CONFLICT | PM 결정 기간이 아니에요. 봇 결정은 지원 마감 뒤부터 선발 마감 전, 자동 선발 전까지만 부를 수 있어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:25` |
-| 729 | test | `SEED-0307` | `ROUND_NOT_FOUND` | 404 NOT_FOUND | 매칭 차수를 찾을 수 없어요. 차수 ID를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:27` |
+| 723 | test | `SEED-0101` | `ACCOUNT_NOT_SEEDED` | 400 BAD_REQUEST | QA 계정이 없어요. QA 시딩(/test/seed/qa)을 먼저 실행해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:14` |
+| 724 | test | `SEED-0301` | `PREVIOUS_ROUND_NOT_PUBLISHED` | 409 CONFLICT | 앞 차수 결과가 아직 발표되지 않았어요. 앞 차수를 먼저 발표로 넘겨주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:15` |
+| 725 | test | `SEED-0302` | `AUTO_DECISION_NOT_EXECUTED` | 409 CONFLICT | 자동 선발이 아직 실행되지 않았어요. 선발 마감으로 넘긴 뒤 1분 정도 기다렸다가 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:17` |
+| 726 | test | `SEED-0303` | `STEP_OUT_OF_ORDER` | 409 CONFLICT | 차수 단계는 한 칸씩만 넘길 수 있어요. 앞 단계를 먼저 넘겨주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:19` |
+| 727 | test | `SEED-0304` | `RANDOM_NOT_ASSIGNED` | 409 CONFLICT | 랜덤 배정이 아직 실행되지 않았어요. 3차 발표 뒤 1분 정도 기다렸다가 다시 시도해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:21` |
+| 728 | test | `SEED-0305` | `NOT_IN_APPLICATION_WINDOW` | 409 CONFLICT | 지원 기간이 아니에요. 봇 지원은 차수 지원 시작부터 지원 마감 전까지만 부를 수 있어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:23` |
+| 729 | test | `SEED-0306` | `NOT_IN_DECISION_WINDOW` | 409 CONFLICT | PM 결정 기간이 아니에요. 봇 결정은 지원 마감 뒤부터 선발 마감 전, 자동 선발 전까지만 부를 수 있어요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:25` |
+| 730 | test | `SEED-0307` | `ROUND_NOT_FOUND` | 404 NOT_FOUND | 매칭 차수를 찾을 수 없어요. 차수 ID를 확인해주세요. |  |  |  | false |  |  | `monolith/src/main/java/com/umc/product/test/domain/exception/SeedErrorCode.java:27` |
 

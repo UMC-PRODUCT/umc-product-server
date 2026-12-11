@@ -16,10 +16,19 @@ public class CurriculumSettingsLockAdapter implements CurriculumSettingsLockPort
 
     @Override
     public void lock(Long gisuId, ChallengerPart part) {
+        lock("curriculum-settings:" + gisuId + ":" + part.name());
+    }
+
+    @Override
+    public void lockActivityPart(Long gisuId, Long partId) {
+        lock("curriculum-settings:" + gisuId + ":activity:" + partId);
+    }
+
+    private void lock(String key) {
         jdbcTemplate.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
             try (var statement = connection.prepareStatement(
                 "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")) {
-                statement.setString(1, "curriculum-settings:" + gisuId + ":" + part.name());
+                statement.setString(1, key);
                 statement.execute();
             }
             return null;

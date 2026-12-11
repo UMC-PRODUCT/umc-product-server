@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChallengerRoleFixture;
@@ -49,6 +50,9 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ChallengerRoleFixture roles;
 
+    @Autowired
+    private RecruitingActivityPartPort activityParts;
+
     private Long gisuId;
 
     private Long adminId;
@@ -65,6 +69,34 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @Test
+    @DisplayName("활동 파트의 주니어와 시니어를 함께 저장하고 다른 파트의 버전과 내용을 유지한다")
+    void 활동_파트별_커리큘럼을_함께_저장한다() throws Exception {
+        activityParts.saveAll(gisuId, List.of("PM", "Design"));
+        var parts = activityParts.listByGisuId(gisuId);
+        var endpoint = path + "/activity-parts/" + parts.get(0).partId() + "/curriculums";
+        var otherEndpoint = path + "/activity-parts/" + parts.get(1).partId() + "/curriculums";
+        String revision = readActivityRevision(endpoint);
+        String otherRevision = readActivityRevision(otherEndpoint);
+        String body = """
+            {"revision":"%s","curriculums":[{"title":"주니어","weeks":[]},{"title":"시니어","weeks":[]}]}
+            """.formatted(revision);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums[0].title").value("주니어"))
+            .andExpect(jsonPath("$.result.curriculums[1].title").value("시니어"));
+        mockMvc.perform(get(otherEndpoint).headers(headers()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.revision").value(otherRevision))
+            .andExpect(jsonPath("$.result.curriculums").isEmpty());
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isConflict());
+    }
+
+    private String readActivityRevision(String endpoint) throws Exception {
+        var result = mockMvc.perform(get(endpoint).headers(headers())).andExpect(status().isOk()).andReturn();
+        return mapper.readTree(result.getResponse().getContentAsString()).path("result").path("revision").asText();
     }
 
     @Test

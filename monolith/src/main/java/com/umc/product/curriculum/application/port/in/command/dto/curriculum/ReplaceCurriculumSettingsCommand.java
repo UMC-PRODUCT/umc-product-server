@@ -11,10 +11,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
 
 public record ReplaceCurriculumSettingsCommand(
-    @NotBlank String revision, @NotNull @Size(max = 1) List<@NotNull @Valid CurriculumCommand> curriculums
+    @NotBlank String revision, @NotNull List<@NotNull @Valid CurriculumCommand> curriculums
 ) {
 
     public record CurriculumCommand(@Positive Long curriculumId, @NotBlank String title,
