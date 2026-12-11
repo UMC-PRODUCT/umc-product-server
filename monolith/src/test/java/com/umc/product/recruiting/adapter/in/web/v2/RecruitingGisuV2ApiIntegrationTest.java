@@ -2,6 +2,7 @@ package com.umc.product.recruiting.adapter.in.web.v2;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
@@ -20,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,6 +37,8 @@ import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChallengerRoleFixture;
 import com.umc.product.support.fixture.GisuFixture;
 import com.umc.product.support.fixture.MemberFixture;
+import com.umc.product.support.fixture.RecruitingSeasonFixture;
+import com.umc.product.support.fixture.SchoolFixture;
 
 @DisplayName("리크루팅 V2 관리자 기수 상세 조회")
 class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
@@ -62,6 +67,13 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private SaveGisuPort saveGisu;
 
+    @Autowired
+    private RecruitingSeasonFixture seasonFixture;
+    @Autowired
+    private SchoolFixture schoolFixture;
+    @MockitoSpyBean
+    private Clock clock;
+
     private Gisu gisu;
 
     @BeforeEach
@@ -72,15 +84,32 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("활동이 종료된 기수는 슈퍼 관리자도 삭제할 수 없다")
-    void 활동이_종료된_기수의_삭제를_거부한다() throws Exception {
-        var ended = gisuFixture.비활성_기수(1623L);
+    @DisplayName("활동 종료 시각 직전까지 삭제할 수 있다")
+    void 활동_종료_직전의_삭제를_허용한다() throws Exception {
+        doReturn(gisu.getEndAt().minusNanos(1)).when(clock).instant();
         authenticate(registerSuperAdmin());
 
-        mockMvc.perform(get(PATH, ended.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canDelete").value(true));
+        mockMvc.perform(delete(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isNoContent());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("활동 종료 시각부터 모집 시즌 유무에 관계없이 삭제를 거부한다")
+    void 활동_종료_시각에_삭제를_거부한다(boolean hasSeason) throws Exception {
+        if (hasSeason) {
+            seasonFixture.리크루팅_시즌(gisu.getId(), schoolFixture.학교().getId());
+        }
+        doReturn(gisu.getEndAt()).when(clock).instant();
+        authenticate(registerSuperAdmin());
+
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canDelete").value(false));
-        mockMvc.perform(delete(PATH, ended.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        mockMvc.perform(delete(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("ORGANIZATION-0106"));
     }
@@ -103,6 +132,25 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.parts[0].partId").value(result.path("parts").get(0).path("partId").asText()))
             .andExpect(jsonPath("$.result.parts[1].name").value("Design"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "[{\"name\":\"\"}]",
+        "[{\"name\":\"   \"}]",
+        "[{\"name\":\"PM\"},{\"name\":\" PM \"}]"
+    })
+    @DisplayName("빈 이름과 정리 후 중복된 파트 이름은 같은 오류 코드로 거부한다")
+    void 유효하지_않은_활동_파트_이름을_거부한다(String parts) throws Exception {
+        authenticate(registerSuperAdmin());
+
+        mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
+                     "parts":%s}
+                    """.formatted(parts)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0600"));
     }
 
     @Test

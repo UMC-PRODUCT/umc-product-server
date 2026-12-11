@@ -1,6 +1,6 @@
 package com.umc.product.recruiting.application.service.query;
 
-import java.time.Instant;
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 
@@ -25,6 +25,7 @@ public class RecruitingGisuV2QueryService implements GetRecruitingGisuDetailV2Us
     private final GetGisuUseCase getGisuUseCase;
     private final RecruitingSettingsRoleSelection roleSelection;
     private final RecruitingActivityPartPort activityParts;
+    private final Clock clock;
 
     @Override
     public List<GisuInfo> list(Long requesterMemberId, Long challengerRoleId) {
@@ -40,7 +41,7 @@ public class RecruitingGisuV2QueryService implements GetRecruitingGisuDetailV2Us
         var role = roleSelection.select(requesterMemberId, gisuId, challengerRoleId);
         RecruitingSettingsRoleSelection.require(role.withinGisu() || role.centralCore());
         boolean canManage = role.withinGisu() && role.centralCore();
-        return RecruitingGisuDetailV2Info.of(getGisuUseCase.getById(gisuId), canManage, Instant.now(),
+        return RecruitingGisuDetailV2Info.of(getGisuUseCase.getById(gisuId), canManage, clock.instant(),
             activityParts.listByGisuId(gisuId));
     }
 }

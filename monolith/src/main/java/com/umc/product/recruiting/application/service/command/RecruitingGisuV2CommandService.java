@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.application.service.command;
 
+import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
 
@@ -35,6 +36,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     private final RecruitingSettingsInitializerPort initializers;
     private final RecruitingSettingsRoleSelection roleSelection;
     private final RecruitingActivityPartPort activityParts;
+    private final Clock clock;
 
     @Override
     public RecruitingGisuWithPartsInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command, List<String> partNames) {
@@ -62,6 +64,9 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     @Override
     public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
         requireManager(memberId, gisuId, challengerRoleId);
+        if (!clock.instant().isBefore(getGisu.getById(gisuId).endAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
+        }
         if (!seasons.listByGisuId(gisuId).isEmpty()) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS,
                 "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요.");
