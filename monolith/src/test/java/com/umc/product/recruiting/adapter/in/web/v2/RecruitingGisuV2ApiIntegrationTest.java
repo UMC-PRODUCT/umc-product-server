@@ -66,6 +66,26 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("기수와 활동 파트를 함께 등록한 뒤 상세에서 같은 순서로 조회한다")
+    void 기수와_활동_파트를_함께_등록한다() throws Exception {
+        authenticate(registerSuperAdmin());
+        var created = mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
+                     "parts":[{"name":" PM "},{"name":"Design"}]}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.result.parts[0].name").value("PM"))
+            .andExpect(jsonPath("$.result.parts[1].name").value("Design"))
+            .andReturn();
+        var result = mapper.readTree(created.getResponse().getContentAsString()).path("result");
+        mockMvc.perform(get(PATH, result.path("gisuId").asLong()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.parts[0].partId").value(result.path("parts").get(0).path("partId").asText()))
+            .andExpect(jsonPath("$.result.parts[1].name").value("Design"));
+    }
+
+    @Test
     @DisplayName("대상 기수 중앙 운영국원은 기수 정보를 조회할 수 있다")
     void centralStaffCanReadGisu() throws Exception {
         // given
