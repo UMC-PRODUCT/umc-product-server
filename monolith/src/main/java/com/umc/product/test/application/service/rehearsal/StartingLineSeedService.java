@@ -144,8 +144,12 @@ public class StartingLineSeedService implements SeedStartingLineUseCase {
         List<ChapterLine> chapters = new ArrayList<>();
         List<ProjectOutcome> projects = new ArrayList<>();
         for (StartingLinePlan plan : plans) {
-            ChapterRun chapter = new ChapterRun(plan, context.chapterIds().get(plan.chapter()),
-                QuotaApportionment.apportion(cast.matchingHeadcount(plan.chapter()), plan.owners()));
+            Long chapterId = context.chapterIds().get(plan.chapter());
+            Map<ChallengerPart, Integer> headcount = QuotaApportionment.withinPopulation(
+                cast.matchingHeadcount(plan.chapter()), seedProjectReadPort.remainingPopulation(context.gisuId(),
+                    chapterId, plan.owners().stream().map(run::memberId).toList()));
+            ChapterRun chapter = new ChapterRun(plan, chapterId,
+                QuotaApportionment.apportion(headcount, plan.owners()));
             plan.owners().forEach(owner -> chapter.outcomes().put(owner, drive(run, chapter.job(owner))));
             chapters.add(advance(run, chapter));
             projects.addAll(chapter.outcomes().values());
