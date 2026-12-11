@@ -209,7 +209,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 기수 목록·생성·상세·수정·삭제에서 운영진은 선택한 본인 직책의 `challengerRoleId` 쿼리 값을 보낸다. 총괄·부총괄 직책과 슈퍼 관리자 모드는 모든 기수의 상세를, 그 외 운영진은 선택한 직책이 속한 기수의 상세를 조회할 수 있다.
 - 서버는 로그인 회원이 요청한 직책을 보유하는지 검증한다. 직책 ID를 생략한 경우 서버가 `SUPER_ADMIN` 권한을 확인한다. 일반 운영진의 ID 생략, 미존재 직책 ID, 타인 직책 ID는 `403 AUTHORIZATION-0002`를 반환한다.
 - `challengerRoleId` 값이 `0`, 음수 또는 정수로 변환할 수 없는 형식이면 `400 COMMON-400`을 반환한다.
-- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. 연결 데이터가 있으면 삭제가 거부된다.
+- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. 활동 종료 시각부터는 `canDelete`가 `false`이며 삭제는 `409 ORGANIZATION-0106`으로 거부된다. 연결 데이터 조건은 삭제 요청에서 확인한다.
 - 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.

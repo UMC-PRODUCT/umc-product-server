@@ -2,6 +2,7 @@ package com.umc.product.recruiting.adapter.in.web.v2;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,12 +30,15 @@ import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
+import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.domain.Gisu;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChallengerRoleFixture;
 import com.umc.product.support.fixture.GisuFixture;
 import com.umc.product.support.fixture.MemberFixture;
+import com.umc.product.support.fixture.RecruitingSeasonFixture;
+import com.umc.product.support.fixture.SchoolFixture;
 
 @DisplayName("리크루팅 V2 관리자 기수 상세 조회")
 class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
@@ -57,12 +64,54 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ManageGisuUseCase manageGisu;
 
+    @Autowired
+    private SaveGisuPort saveGisu;
+
+    @Autowired
+    private RecruitingSeasonFixture seasonFixture;
+    @Autowired
+    private SchoolFixture schoolFixture;
+    @MockitoSpyBean
+    private Clock clock;
+
     private Gisu gisu;
 
     @BeforeEach
     void setUp() {
         refreshMaintenanceStateUseCase.refresh();
-        gisu = gisuFixture.비활성_기수(1622L);
+        gisu = saveGisu.save(Gisu.create(1622L, Instant.parse("2024-01-01T00:00:00Z"),
+            Instant.parse("2099-01-01T00:00:00Z"), false));
+    }
+
+    @Test
+    @DisplayName("활동 종료 시각 직전까지 삭제할 수 있다")
+    void 활동_종료_직전의_삭제를_허용한다() throws Exception {
+        doReturn(gisu.getEndAt().minusNanos(1)).when(clock).instant();
+        authenticate(registerSuperAdmin());
+
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canDelete").value(true));
+        mockMvc.perform(delete(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isNoContent());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("활동 종료 시각부터 모집 시즌 유무에 관계없이 삭제를 거부한다")
+    void 활동_종료_시각에_삭제를_거부한다(boolean hasSeason) throws Exception {
+        if (hasSeason) {
+            seasonFixture.리크루팅_시즌(gisu.getId(), schoolFixture.학교().getId());
+        }
+        doReturn(gisu.getEndAt()).when(clock).instant();
+        authenticate(registerSuperAdmin());
+
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canDelete").value(false));
+        mockMvc.perform(delete(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("ORGANIZATION-0106"));
     }
 
     @Test

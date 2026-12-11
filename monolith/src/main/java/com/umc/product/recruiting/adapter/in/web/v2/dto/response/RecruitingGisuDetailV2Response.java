@@ -26,7 +26,7 @@ public record RecruitingGisuDetailV2Response(
             info.endAt(),
             info.active(),
             info.canManage() && !info.active(),
-            info.canManage()
+            info.canDelete()
         );
     }
 }
