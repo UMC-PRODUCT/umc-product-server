@@ -59,7 +59,7 @@ public class RecruitingGisuV2Controller {
         @RequestBody @Valid CreateRecruitingGisuV2Request request
     ) {
         return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.create(member.getMemberId(),
-            challengerRoleId, request.toCommand()));
+            challengerRoleId, request.toCommand(), request.partNames()));
     }
 
     @PatchMapping("/{gisuId}")

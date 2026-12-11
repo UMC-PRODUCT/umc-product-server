@@ -118,7 +118,7 @@ public enum RecruitingErrorCode implements BaseCode {
     RECRUITING_INTERVIEW_QUESTION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "RECRUITING-0506", "면접 질문을 변경할 권한이 없어요."),
     RECRUITING_INTERVIEW_QUESTION_INVALID_ACTOR(HttpStatus.BAD_REQUEST, "RECRUITING-0507", "면접 질문 변경자 정보가 올바르지 않아요."),
     RECRUITING_APPLICANT_IDENTITY_REQUIRED(HttpStatus.INTERNAL_SERVER_ERROR, "RECRUITING-0508", "지원자를 식별하려면 기수와 회원 또는 이메일이 필요해요."),
-    ;
+    ACTIVITY_PART_NAMES_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0600", "활동 파트 이름을 확인해주세요. 빈 이름과 중복 이름은 등록할 수 없어요.");
 
     private final HttpStatus httpStatus;
     private final String code;
