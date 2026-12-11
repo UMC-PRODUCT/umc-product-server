@@ -1,12 +1,17 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,11 +19,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.umc.product.common.domain.enums.ChallengerPart;
+import com.umc.product.curriculum.application.port.in.command.ManageCurriculumUseCase;
+import com.umc.product.curriculum.application.port.in.command.dto.curriculum.EditCurriculumCommand;
+import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
@@ -52,6 +63,18 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private RecruitingActivityPartPort activityParts;
+
+    @Autowired
+    private ManageCurriculumUseCase manageCurriculum;
+
+    @Autowired
+    private CurriculumSettingsLockPort locks;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private Long gisuId;
 
@@ -92,6 +115,47 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.result.curriculums").isEmpty());
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("기존 커리큘럼 수정은 같은 활동 파트의 저장 잠금이 풀릴 때까지 기다린다")
+    void 기존_수정과_활동_파트_저장이_같은_잠금을_사용한다() throws Exception {
+        activityParts.saveAll(gisuId, List.of("PM"));
+        Long partId = activityParts.listByGisuId(gisuId).getFirst().partId();
+        String endpoint = path + "/activity-parts/" + partId + "/curriculums";
+        String body = """
+            {"revision":"%s","curriculums":[{"title":"기존 과정","weeks":[]}]}
+            """.formatted(readActivityRevision(endpoint));
+        var response = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isOk()).andReturn();
+        var result = mapper.readTree(response.getResponse().getContentAsString()).path("result");
+        Long curriculumId = result.path("curriculums").get(0).path("curriculumId").asLong();
+        var command = EditCurriculumCommand.builder().curriculumId(curriculumId).title("수정 과정").build();
+        var tx = new TransactionTemplate(transactionManager);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            tx.executeWithoutResult(status -> {
+                locks.lockActivityPart(gisuId, partId);
+                var edit = executor.submit(() -> tx.executeWithoutResult(editStatus -> {
+                    jdbcTemplate.execute("SET LOCAL lock_timeout = '500ms'");
+                    manageCurriculum.edit(command);
+                }));
+
+                assertThatThrownBy(() -> edit.get(5, TimeUnit.SECONDS))
+                    .rootCause().isInstanceOfSatisfying(SQLException.class,
+                        sql -> assertThat(sql.getSQLState()).isEqualTo("55P03"));
+            });
+        }
+
+        manageCurriculum.edit(command);
+        String stale = """
+            {"revision":"%s","curriculums":[{"curriculumId":%d,"title":"오래된 제목","weeks":[]}]}
+            """.formatted(result.path("revision").asText(), curriculumId);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(stale))
+            .andExpect(status().isConflict());
+        mockMvc.perform(get(endpoint).headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums[0].title").value("수정 과정"));
     }
 
     private String readActivityRevision(String endpoint) throws Exception {

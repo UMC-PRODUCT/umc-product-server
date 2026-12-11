@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.CreateWeeklyCurriculumCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.EditWeeklyCurriculumCommand;
+import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadCurriculumPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
 import com.umc.product.curriculum.application.port.out.SaveWeeklyCurriculumPort;
@@ -32,6 +33,9 @@ import com.umc.product.curriculum.domain.exception.CurriculumErrorCode;
 
 @ExtendWith(MockitoExtension.class)
 class WeeklyCurriculumCommandServiceTest {
+
+    @Mock
+    private CurriculumSettingsLockPort locks;
 
     @Mock
     LoadCurriculumPort loadCurriculumPort;

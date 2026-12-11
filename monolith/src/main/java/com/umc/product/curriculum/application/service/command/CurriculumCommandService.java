@@ -1,5 +1,7 @@
 package com.umc.product.curriculum.application.service.command;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -8,6 +10,7 @@ import com.umc.product.audit.domain.AuditAction;
 import com.umc.product.curriculum.application.port.in.command.ManageCurriculumUseCase;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.CreateCurriculumCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.EditCurriculumCommand;
+import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadCurriculumPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
 import com.umc.product.curriculum.application.port.out.SaveCurriculumPort;
@@ -24,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class CurriculumCommandService implements ManageCurriculumUseCase {
 
+    private final CurriculumSettingsLockPort locks;
     private final LoadCurriculumPort loadCurriculumPort;
     private final SaveCurriculumPort saveCurriculumPort;
     private final LoadWeeklyCurriculumPort loadWeeklyCurriculumPort;
@@ -57,6 +61,7 @@ public class CurriculumCommandService implements ManageCurriculumUseCase {
     )
     @Override
     public void edit(EditCurriculumCommand command) {
+        locks.lockActivityPartsByCurriculumIds(List.of(command.curriculumId()));
         Curriculum curriculum = loadCurriculumPort.findById(command.curriculumId())
             .orElseThrow(() -> new CurriculumDomainException(CurriculumErrorCode.CURRICULUM_NOT_FOUND));
         curriculum.updateTitle(command.title());
@@ -72,6 +77,7 @@ public class CurriculumCommandService implements ManageCurriculumUseCase {
     )
     @Override
     public void delete(Long curriculumId) {
+        locks.lockActivityPartsByCurriculumIds(List.of(curriculumId));
         Curriculum curriculum = loadCurriculumPort.findById(curriculumId)
             .orElseThrow(() -> new CurriculumDomainException(CurriculumErrorCode.CURRICULUM_NOT_FOUND));
         if (loadWeeklyCurriculumPort.existsByCurriculumId(curriculumId)) {

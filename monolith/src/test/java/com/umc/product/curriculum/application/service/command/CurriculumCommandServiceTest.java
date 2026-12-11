@@ -21,6 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.CreateCurriculumCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.EditCurriculumCommand;
+import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadCurriculumPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
 import com.umc.product.curriculum.application.port.out.SaveCurriculumPort;
@@ -31,6 +32,9 @@ import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 
 @ExtendWith(MockitoExtension.class)
 class CurriculumCommandServiceTest {
+
+    @Mock
+    private CurriculumSettingsLockPort locks;
 
     @Mock
     LoadCurriculumPort loadCurriculumPort;

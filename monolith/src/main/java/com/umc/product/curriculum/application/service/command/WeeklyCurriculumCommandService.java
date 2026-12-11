@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.curriculum.application.port.in.command.ManageWeeklyCurriculumUseCase;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.CreateWeeklyCurriculumCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.curriculum.EditWeeklyCurriculumCommand;
+import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadCurriculumPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
 import com.umc.product.curriculum.application.port.out.SaveWeeklyCurriculumPort;
@@ -25,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class WeeklyCurriculumCommandService implements ManageWeeklyCurriculumUseCase {
 
+    private final CurriculumSettingsLockPort locks;
     private final LoadCurriculumPort loadCurriculumPort;
     private final LoadWeeklyCurriculumPort loadWeeklyCurriculumPort;
     private final SaveWeeklyCurriculumPort saveWeeklyCurriculumPort;
@@ -34,15 +36,22 @@ public class WeeklyCurriculumCommandService implements ManageWeeklyCurriculumUse
         if (commands.isEmpty()) {
             return List.of();
         }
+        locks.lockActivityPartsByCurriculumIds(commands.stream()
+            .map(CreateWeeklyCurriculumCommand::curriculumId).toList());
         List<Long> ids = new ArrayList<>(commands.size());
         for (CreateWeeklyCurriculumCommand command : commands) {
-            ids.add(create(command));
+            ids.add(createWeek(command));
         }
         return ids;
     }
 
     @Override
     public Long create(CreateWeeklyCurriculumCommand command) {
+        locks.lockActivityPartsByCurriculumIds(List.of(command.curriculumId()));
+        return createWeek(command);
+    }
+
+    private Long createWeek(CreateWeeklyCurriculumCommand command) {
         Curriculum curriculum = loadCurriculumPort.findById(command.curriculumId())
             .orElseThrow(() -> new CurriculumDomainException(CurriculumErrorCode.CURRICULUM_NOT_FOUND));
 
@@ -69,6 +78,7 @@ public class WeeklyCurriculumCommandService implements ManageWeeklyCurriculumUse
 
     @Override
     public void edit(EditWeeklyCurriculumCommand command) {
+        locks.lockActivityPartsByWeekIds(List.of(command.weeklyCurriculumId()));
         WeeklyCurriculum weeklyCurriculum = loadWeeklyCurriculumPort.getById(command.weeklyCurriculumId());
 
         if (command.endsAt() != null && command.endsAt().isBefore(Instant.now())) {
@@ -99,6 +109,7 @@ public class WeeklyCurriculumCommandService implements ManageWeeklyCurriculumUse
 
     @Override
     public void delete(Long weeklyCurriculumId) {
+        locks.lockActivityPartsByWeekIds(List.of(weeklyCurriculumId));
         WeeklyCurriculum weeklyCurriculum = loadWeeklyCurriculumPort.getById(weeklyCurriculumId);
         if (loadWeeklyCurriculumPort.existsOriginalWorkbookByWeeklyCurriculumId(weeklyCurriculumId)) {
             throw new CurriculumDomainException(CurriculumErrorCode.WEEKLY_CURRICULUM_HAS_WORKBOOKS);
