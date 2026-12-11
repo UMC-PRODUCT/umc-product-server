@@ -12,9 +12,10 @@ public record RecruitingGisuDetailV2Info(
     Instant endAt,
     boolean active,
     boolean canManage,
+    boolean canDelete,
     List<RecruitingActivityPartInfo> parts
 ) {
-    public static RecruitingGisuDetailV2Info of(GisuInfo gisu, boolean canManage,
+    public static RecruitingGisuDetailV2Info of(GisuInfo gisu, boolean canManage, Instant now,
                                                List<RecruitingActivityPartInfo> parts) {
         return new RecruitingGisuDetailV2Info(
             gisu.gisuId(),
@@ -23,6 +24,7 @@ public record RecruitingGisuDetailV2Info(
             gisu.endAt(),
             gisu.isActive(),
             canManage,
+            canManage && now.isBefore(gisu.endAt()),
             parts
         );
     }
