@@ -2,6 +2,8 @@ package com.umc.product.organization.application.port.service.command;
 
 import java.util.Optional;
 
+import java.time.Instant;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +66,9 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public void deleteGisuForSettings(Long gisuId) {
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        if (!Instant.now().isBefore(gisu.getEndAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
+        }
         validateNoChapters(gisuId);
         saveGisuPort.deleteForSettings(gisu);
     }
