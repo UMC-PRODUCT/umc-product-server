@@ -134,6 +134,25 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.result.parts[1].name").value("Design"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "[{\"name\":\"\"}]",
+        "[{\"name\":\"   \"}]",
+        "[{\"name\":\"PM\"},{\"name\":\" PM \"}]"
+    })
+    @DisplayName("빈 이름과 정리 후 중복된 파트 이름은 같은 오류 코드로 거부한다")
+    void 유효하지_않은_활동_파트_이름을_거부한다(String parts) throws Exception {
+        authenticate(registerSuperAdmin());
+
+        mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
+                     "parts":%s}
+                    """.formatted(parts)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0600"));
+    }
+
     @Test
     @DisplayName("대상 기수 중앙 운영국원은 기수 정보를 조회할 수 있다")
     void centralStaffCanReadGisu() throws Exception {
