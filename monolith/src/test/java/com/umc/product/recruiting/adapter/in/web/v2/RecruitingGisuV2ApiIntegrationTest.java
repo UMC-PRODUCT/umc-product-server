@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
+import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.domain.Gisu;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
@@ -57,12 +59,30 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ManageGisuUseCase manageGisu;
 
+    @Autowired
+    private SaveGisuPort saveGisu;
+
     private Gisu gisu;
 
     @BeforeEach
     void setUp() {
         refreshMaintenanceStateUseCase.refresh();
-        gisu = gisuFixture.비활성_기수(1622L);
+        gisu = saveGisu.save(Gisu.create(1622L, Instant.parse("2024-01-01T00:00:00Z"),
+            Instant.parse("2099-01-01T00:00:00Z"), false));
+    }
+
+    @Test
+    @DisplayName("활동이 종료된 기수는 슈퍼 관리자도 삭제할 수 없다")
+    void 활동이_종료된_기수의_삭제를_거부한다() throws Exception {
+        var ended = gisuFixture.비활성_기수(1623L);
+        authenticate(registerSuperAdmin());
+
+        mockMvc.perform(get(PATH, ended.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canDelete").value(false));
+        mockMvc.perform(delete(PATH, ended.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("ORGANIZATION-0106"));
     }
 
     @Test
