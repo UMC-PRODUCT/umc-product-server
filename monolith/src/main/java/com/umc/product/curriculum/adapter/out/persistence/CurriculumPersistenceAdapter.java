@@ -26,7 +26,12 @@ public class CurriculumPersistenceAdapter implements LoadCurriculumPort, SaveCur
 
     @Override
     public List<Curriculum> listByGisuId(Long gisuId) {
-        return curriculumJpaRepository.findAllByGisuIdOrderById(gisuId);
+        return curriculumJpaRepository.findAllByGisuIdAndActivityPartIdIsNullOrderById(gisuId);
+    }
+
+    @Override
+    public List<Curriculum> listByActivityPart(Long gisuId, Long partId) {
+        return curriculumJpaRepository.findAllByGisuIdAndActivityPartIdOrderByActivityPartOrderAscIdAsc(gisuId, partId);
     }
 
     @Override
