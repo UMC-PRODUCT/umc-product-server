@@ -16,10 +16,14 @@ public class RecruitingActivityPartAccess {
     private final RecruitingSettingsRoleSelection roleSelection;
     private final RecruitingActivityPartPort activityParts;
 
-    public RecruitingActivityPartInfo require(Long memberId, Long gisuId, Long roleId, Long partId) {
+    public Access require(Long memberId, Long gisuId, Long roleId, Long partId, boolean write) {
         var role = roleSelection.requireInGisu(memberId, gisuId, roleId);
-        RecruitingSettingsRoleSelection.require(role.centralMember());
-        return activityParts.findByGisuIdAndPartId(gisuId, partId)
+        RecruitingSettingsRoleSelection.require(role.centralMember() || (!write && (role.chapterPresident() || role.schoolAdmin())));
+        var part = activityParts.findByGisuIdAndPartId(gisuId, partId)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NOT_FOUND));
+        return new Access(part, role.centralMember());
+    }
+
+    public record Access(RecruitingActivityPartInfo part, boolean canEdit) {
     }
 }

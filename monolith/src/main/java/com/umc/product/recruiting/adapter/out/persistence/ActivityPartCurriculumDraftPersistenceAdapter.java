@@ -13,6 +13,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.recruiting.application.port.in.query.dto.ActivityPartCurriculumDraftInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.ActivityPartCurriculumDraftInfo.CurriculumInfo;
 import com.umc.product.recruiting.application.port.out.ActivityPartCurriculumDraftPort;
+import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
+import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,7 +39,8 @@ public class ActivityPartCurriculumDraftPersistenceAdapter implements ActivityPa
     @Override
     public void lock(Long partId) {
         jdbc.sql("SELECT id FROM recruiting_activity_part WHERE id = :partId FOR UPDATE")
-            .param("partId", partId).query(Long.class).single();
+            .param("partId", partId).query(Long.class).optional()
+            .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NOT_FOUND));
     }
 
     @Override

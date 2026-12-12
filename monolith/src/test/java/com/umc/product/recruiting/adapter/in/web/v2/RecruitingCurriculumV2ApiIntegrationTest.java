@@ -102,8 +102,43 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
                 .value(result.path("curriculums").get(1).path("curriculumId").asText()));
     }
 
+    @Test
+    @DisplayName("다른 활동 파트의 커리큘럼 식별자로 항목을 저장할 수 없다")
+    void rejectsCurriculumIdFromAnotherPart() throws Exception {
+        String endpoint = activityEndpoint();
+        var first = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"revision":"0","curriculums":[{"title":"PM 과정","workbooks":[]}]}
+                    """)).andExpect(status().isOk()).andReturn();
+        var curriculum = mapper.readTree(first.getResponse().getContentAsString()).path("result").path("curriculums").get(0);
+        Long otherPartId = activityParts.listByGisuId(gisuId).getLast().partId();
+        var request = mapper.createObjectNode().put("revision", "0");
+        request.putArray("curriculums").add(curriculum);
+        mockMvc.perform(put(path + "/activity-parts/" + otherPartId + "/curriculums")
+                .headers(headers()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CURRICULUM-0041"));
+    }
+
+    @Test
+    @DisplayName("학교 운영진은 활동 파트를 읽을 수 있고 초안을 저장할 수 없다")
+    void schoolStaffCanOnlyReadActivityPart() throws Exception {
+        String endpoint = activityEndpoint();
+        var member = members.일반("activity-part-school");
+        var challenger = challengers.챌린저(member.getId(), ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId);
+        String roleId = roles.학교_회장(challenger.getId(), 1L, gisuId).getId().toString();
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(member.getId());
+
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", roleId))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.canEdit").value(false));
+        mockMvc.perform(put(endpoint).headers(headers()).param("challengerRoleId", roleId)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"revision":"0","curriculums":[]}
+                    """))
+            .andExpect(status().isForbidden());
+    }
+
     private String activityEndpoint() {
-        activityParts.saveAll(gisuId, List.of("PM"));
+        activityParts.saveAll(gisuId, List.of("PM", "Design"));
         return path + "/activity-parts/" + activityParts.listByGisuId(gisuId).getFirst().partId() + "/curriculums";
     }
 

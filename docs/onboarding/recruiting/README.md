@@ -333,7 +333,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 파트 저장 시 `weeks`와 `workbooks` 배열 순서가 화면 표시 순서가 된다. 주차 번호와 활동 기간은 배포 일정에 사용된다. 한 요청에서 기존 주차의 번호를 서로 바꿀 수 있으며 최종 번호와 부록 여부가 겹치면 저장이 거부된다. 워크북의 `missions`를 생략하면 기존 미션을 유지하고 빈 배열을 보내면 삭제 가능한 미션을 제거한다. 기존 배포 및 제출 데이터 관련 변경 제한과 `revision` 검증을 적용한다.
 
-활동 파트를 등록한 기수는 `GET /api/v2/recruiting/admin/gisus/{gisuId}/activity-parts/{partId}/curriculums`로 조회하고 같은 경로의 `PUT`으로 저장한다. 주니어·시니어 커리큘럼을 독립 항목으로 두고 선택한 파트의 배열 순서대로 관리한다. 저장 시 해당 활동 파트의 `revision`을 검증하며 파트에 포함된 변경을 한 트랜잭션에서 처리한다.
+활동 파트를 등록한 기수는 `GET /api/v2/recruiting/admin/gisus/{gisuId}/activity-parts/{partId}/curriculums`로 조회하고 같은 경로의 `PUT`으로 편집본을 저장한다. 활동 파트는 `curriculums[].workbooks[].missions[]` 구조를 사용한다. 최초 `revision`은 `"0"`이고, 오래된 버전으로 저장하면 `409 CURRICULUM-0040`을 반환한다. 저장된 항목의 UUID는 이후 수정에서 유지하며 배열 순서와 누락된 항목의 삭제를 반영한다. 최고 관리자와 중앙 운영진은 편집할 수 있고, 대상 기수 지부장과 학교 운영진은 조회할 수 있다.
 
 ## GraphQL API
 
