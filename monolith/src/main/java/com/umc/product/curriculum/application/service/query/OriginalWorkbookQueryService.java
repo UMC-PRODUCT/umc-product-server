@@ -31,9 +31,8 @@ public class OriginalWorkbookQueryService implements GetOriginalWorkbookUseCase 
     public OriginalWorkbookInfo getById(Long originalWorkbookId, Long requesterMemberId) {
         OriginalWorkbook workbook = loadOriginalWorkbookPort.getById(originalWorkbookId);
         var curriculum = workbook.getWeeklyCurriculum().getCurriculum();
-        boolean belongsToMatchedStudyGroup = curriculum.getActivityPartId() == null
-            && getStudyGroupUseCase.findByMemberIdAndGisuIdAndPart(
-                requesterMemberId, curriculum.getGisuId(), curriculum.getPart()).isPresent();
+        boolean belongsToMatchedStudyGroup = getStudyGroupUseCase.findByMemberIdAndGisuIdAndPart(
+            requesterMemberId, curriculum.getGisuId(), curriculum.getPart()).isPresent();
         if (!belongsToMatchedStudyGroup) {
             throw new CurriculumDomainException(CurriculumErrorCode.WORKBOOK_ACCESS_DENIED);
         }

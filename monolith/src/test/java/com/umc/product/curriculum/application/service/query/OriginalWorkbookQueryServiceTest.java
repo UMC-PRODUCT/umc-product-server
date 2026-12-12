@@ -3,7 +3,6 @@ package com.umc.product.curriculum.application.service.query;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Instant;
 import java.util.List;
@@ -78,22 +77,6 @@ class OriginalWorkbookQueryServiceTest {
             .isInstanceOf(CurriculumDomainException.class)
             .extracting("baseCode")
             .isEqualTo(CurriculumErrorCode.WORKBOOK_ACCESS_DENIED);
-    }
-
-    @Test
-    @DisplayName("활동 파트 원본은 기존 스터디 그룹 조회 없이 접근을 거부한다")
-    void 활동_파트_워크북의_기존_상세_접근을_거부한다() {
-        WeeklyCurriculum weekly = WeeklyCurriculum.create(
-            Curriculum.createForActivityPart(9L, 10L, "활동 파트 커리큘럼", 0),
-            1L, false, "1주차", Instant.EPOCH, Instant.MAX);
-        OriginalWorkbook activityWorkbook = OriginalWorkbook.createAsDraft(
-            weekly, "활동 파트 워크북", null, null, null, OriginalWorkbookType.MAIN);
-        given(loadOriginalWorkbookPort.getById(1L)).willReturn(activityWorkbook);
-
-        assertThatThrownBy(() -> service.getById(1L, 2L))
-            .isInstanceOf(CurriculumDomainException.class)
-            .extracting("baseCode").isEqualTo(CurriculumErrorCode.WORKBOOK_ACCESS_DENIED);
-        verifyNoInteractions(getStudyGroupUseCase, loadOriginalWorkbookMissionPort);
     }
 
     @Test

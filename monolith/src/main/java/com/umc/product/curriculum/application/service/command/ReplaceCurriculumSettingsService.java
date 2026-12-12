@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -38,12 +37,9 @@ import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettin
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WeekInfo;
 import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettingsInfo.WorkbookInfo;
 import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
-import com.umc.product.curriculum.application.port.out.LoadCurriculumPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
-import com.umc.product.curriculum.application.port.out.SaveCurriculumPort;
 import com.umc.product.curriculum.application.port.out.SaveWeeklyCurriculumPort;
-import com.umc.product.curriculum.domain.Curriculum;
 import com.umc.product.curriculum.domain.OriginalWorkbook;
 import com.umc.product.curriculum.domain.WeeklyCurriculum;
 import com.umc.product.curriculum.domain.enums.MissionType;
@@ -60,8 +56,6 @@ import lombok.RequiredArgsConstructor;
 public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettingsUseCase {
 
     private final CurriculumSettingsLockPort locks;
-    private final LoadCurriculumPort loadCurriculums;
-    private final SaveCurriculumPort saveCurriculums;
     private final GetCurriculumSettingsUseCase read;
     private final ManageCurriculumUseCase curriculums;
     private final ManageWeeklyCurriculumUseCase weeks;
@@ -92,48 +86,20 @@ public class ReplaceCurriculumSettingsService implements ReplaceCurriculumSettin
                 deleteCurriculum(existing);
                 existing = null;
             }
-            saveCurriculum(existing, draft, () -> curriculums.create(
-                CreateCurriculumCommand.builder().gisuId(gisuId).part(part).title(draft.title()).build()));
+            saveCurriculum(gisuId, part, existing, draft);
         }
         return read.getPart(gisuId, part);
     }
 
-    @Override
-    public PartInfo replaceActivityPart(Long gisuId, Long partId, ReplaceCurriculumSettingsCommand command) {
-        locks.lockActivityPart(gisuId, partId);
-        PartInfo before = read.getActivityPart(gisuId, partId);
-        if (!Objects.equals(before.revision(), command.revision())) {
-            throw new CurriculumDomainException(CurriculumErrorCode.CURRICULUM_SETTINGS_STALE);
-        }
-        var byId = byId(before.curriculums(), DetailInfo::curriculumId);
-        validateIds(byId, command.curriculums(), CurriculumCommand::curriculumId);
-
-        var retainedIds = command.curriculums().stream().map(CurriculumCommand::curriculumId)
-            .filter(Objects::nonNull).collect(Collectors.toSet());
-        before.curriculums().stream().filter(item -> !retainedIds.contains(item.curriculumId()))
-            .forEach(this::deleteCurriculum);
-        var records = byId(loadCurriculums.listByActivityPart(gisuId, partId), Curriculum::getId);
-        for (int index = 0; index < command.curriculums().size(); index++) {
-            int order = index;
-            var draft = command.curriculums().get(index);
-            var existing = byId.get(draft.curriculumId());
-            if (existing != null) {
-                records.get(existing.curriculumId()).reorderInActivityPart(order);
-            }
-            saveCurriculum(existing, draft, () -> saveCurriculums
-                .save(Curriculum.createForActivityPart(gisuId, partId, draft.title(), order)).getId());
-        }
-        return read.getActivityPart(gisuId, partId);
-    }
-
-    private void saveCurriculum(DetailInfo existing, CurriculumCommand draft, LongSupplier create) {
+    private void saveCurriculum(Long gisuId, ChallengerPart part, DetailInfo existing, CurriculumCommand draft) {
         if (!Objects.equals(draft.curriculumId(), existing == null ? null : existing.curriculumId())) {
             throw invalid();
         }
         validateWeekSlots(draft.weeks());
         Long id;
         if (existing == null) {
-            id = create.getAsLong();
+            id = curriculums.create(CreateCurriculumCommand.builder().gisuId(gisuId).part(part)
+                .title(draft.title()).build());
         } else {
             id = existing.curriculumId();
             if (!Objects.equals(existing.title(), draft.title())) {

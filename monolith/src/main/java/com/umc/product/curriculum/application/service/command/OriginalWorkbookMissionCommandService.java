@@ -1,14 +1,11 @@
 package com.umc.product.curriculum.application.service.command;
 
-import java.util.List;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.curriculum.application.port.in.command.ManageOriginalWorkbookMissionUseCase;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.EditOriginalWorkbookMissionCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.mission.CreateOriginalWorkbookMissionCommand;
-import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadMissionSubmissionPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookMissionPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
@@ -25,7 +22,6 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class OriginalWorkbookMissionCommandService implements ManageOriginalWorkbookMissionUseCase {
 
-    private final CurriculumSettingsLockPort locks;
     private final LoadOriginalWorkbookMissionPort loadOriginalWorkbookMissionPort;
     private final SaveOriginalWorkbookMissionPort saveOriginalWorkbookMissionPort;
     private final LoadOriginalWorkbookPort loadOriginalWorkbookPort;
@@ -33,7 +29,6 @@ public class OriginalWorkbookMissionCommandService implements ManageOriginalWork
 
     @Override
     public Long create(CreateOriginalWorkbookMissionCommand command) {
-        locks.lockActivityPartsByWorkbookIds(List.of(command.originalWorkbookId()));
         OriginalWorkbook workbook = loadOriginalWorkbookPort.getById(command.originalWorkbookId());
         boolean isNecessary = Boolean.TRUE.equals(command.isNecessary());
 
@@ -54,7 +49,6 @@ public class OriginalWorkbookMissionCommandService implements ManageOriginalWork
 
     @Override
     public void edit(EditOriginalWorkbookMissionCommand command) {
-        locks.lockActivityPartByMissionId(command.originalWorkbookMissionId());
         OriginalWorkbookMission mission = loadOriginalWorkbookMissionPort.getById(command.originalWorkbookMissionId());
         OriginalWorkbook workbook = mission.getOriginalWorkbook();
 
@@ -71,7 +65,6 @@ public class OriginalWorkbookMissionCommandService implements ManageOriginalWork
 
     @Override
     public void delete(Long originalMissionId) {
-        locks.lockActivityPartByMissionId(originalMissionId);
         OriginalWorkbookMission mission = loadOriginalWorkbookMissionPort.getById(originalMissionId);
 
         if (loadMissionSubmissionPort.existsByOriginalWorkbookMissionId(originalMissionId)) {

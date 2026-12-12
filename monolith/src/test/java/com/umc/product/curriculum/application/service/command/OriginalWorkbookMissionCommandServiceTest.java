@@ -23,7 +23,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.EditOriginalWorkbookMissionCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.mission.CreateOriginalWorkbookMissionCommand;
-import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadMissionSubmissionPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookMissionPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
@@ -44,9 +43,6 @@ class OriginalWorkbookMissionCommandServiceTest {
 
     private static final Long ORIGINAL_WORKBOOK_ID = 10L;
     private static final Long ORIGINAL_WORKBOOK_MISSION_ID = 20L;
-
-    @Mock
-    private CurriculumSettingsLockPort locks;
 
     @Mock
     LoadOriginalWorkbookMissionPort loadOriginalWorkbookMissionPort;

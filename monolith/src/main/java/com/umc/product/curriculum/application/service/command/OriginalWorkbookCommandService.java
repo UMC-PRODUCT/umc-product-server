@@ -15,7 +15,6 @@ import com.umc.product.curriculum.application.port.in.command.ManageOriginalWork
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.ChangeOriginalWorkbookStatusCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.CreateOriginalWorkbookCommand;
 import com.umc.product.curriculum.application.port.in.command.dto.workbook.EditOriginalWorkbookCommand;
-import com.umc.product.curriculum.application.port.out.CurriculumSettingsLockPort;
 import com.umc.product.curriculum.application.port.out.LoadChallengerWorkbookPort;
 import com.umc.product.curriculum.application.port.out.LoadOriginalWorkbookPort;
 import com.umc.product.curriculum.application.port.out.LoadWeeklyCurriculumPort;
@@ -36,7 +35,6 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 public class OriginalWorkbookCommandService implements ManageOriginalWorkbookUseCase, AutoReleaseWorkbookUseCase {
 
-    private final CurriculumSettingsLockPort locks;
     private final LoadOriginalWorkbookPort loadOriginalWorkbookPort;
     private final SaveOriginalWorkbookPort saveOriginalWorkbookPort;
     private final LoadWeeklyCurriculumPort loadWeeklyCurriculumPort;
@@ -47,11 +45,9 @@ public class OriginalWorkbookCommandService implements ManageOriginalWorkbookUse
         if (commands.isEmpty()) {
             return List.of();
         }
-        locks.lockActivityPartsByWeekIds(commands.stream()
-            .map(CreateOriginalWorkbookCommand::weeklyCurriculumId).toList());
         List<Long> ids = new ArrayList<>(commands.size());
         for (CreateOriginalWorkbookCommand command : commands) {
-            ids.add(createWorkbook(command));
+            ids.add(create(command));
         }
         return ids;
     }
@@ -65,11 +61,6 @@ public class OriginalWorkbookCommandService implements ManageOriginalWorkbookUse
     )
     @Override
     public Long create(CreateOriginalWorkbookCommand command) {
-        locks.lockActivityPartsByWeekIds(List.of(command.weeklyCurriculumId()));
-        return createWorkbook(command);
-    }
-
-    private Long createWorkbook(CreateOriginalWorkbookCommand command) {
         WeeklyCurriculum weeklyCurriculum = loadWeeklyCurriculumPort.getById(command.weeklyCurriculumId());
 
         OriginalWorkbook workbook = switch (command.initialStatus()) {
@@ -96,7 +87,6 @@ public class OriginalWorkbookCommandService implements ManageOriginalWorkbookUse
     )
     @Override
     public void edit(EditOriginalWorkbookCommand command) {
-        locks.lockActivityPartsByWorkbookIds(List.of(command.originalWorkbookId()));
         OriginalWorkbook workbook = loadOriginalWorkbookPort.getById(command.originalWorkbookId());
         workbook.edit(command.title(), command.description(), command.url(), command.content());
         saveOriginalWorkbookPort.save(workbook);
@@ -111,7 +101,6 @@ public class OriginalWorkbookCommandService implements ManageOriginalWorkbookUse
     )
     @Override
     public void delete(Long originalWorkbookId) {
-        locks.lockActivityPartsByWorkbookIds(List.of(originalWorkbookId));
         OriginalWorkbook workbook = loadOriginalWorkbookPort.getById(originalWorkbookId);
         if (loadChallengerWorkbookPort.existsByOriginalWorkbookId(originalWorkbookId)) {
             throw new CurriculumDomainException(CurriculumErrorCode.WORKBOOK_HAS_SUBMISSIONS);
@@ -125,7 +114,6 @@ public class OriginalWorkbookCommandService implements ManageOriginalWorkbookUse
             .map(ChangeOriginalWorkbookStatusCommand::originalWorkbookId)
             .toList();
 
-        locks.lockActivityPartsByWorkbookIds(ids);
         Map<Long, OriginalWorkbook> workbookById = loadOriginalWorkbookPort.batchGetByIds(ids).stream()
             .collect(Collectors.toMap(OriginalWorkbook::getId, w -> w));
 

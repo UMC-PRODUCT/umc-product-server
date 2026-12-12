@@ -6,7 +6,5 @@ import com.umc.product.curriculum.application.port.in.query.dto.CurriculumSettin
 
 public interface ReplaceCurriculumSettingsUseCase {
 
-    PartInfo replaceActivityPart(Long gisuId, Long partId, ReplaceCurriculumSettingsCommand command);
-
     PartInfo replace(Long gisuId, ChallengerPart part, ReplaceCurriculumSettingsCommand command);
 }

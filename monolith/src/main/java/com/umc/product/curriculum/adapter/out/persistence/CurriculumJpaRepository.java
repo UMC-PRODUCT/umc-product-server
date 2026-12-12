@@ -10,9 +10,7 @@ import com.umc.product.curriculum.domain.Curriculum;
 
 public interface CurriculumJpaRepository extends JpaRepository<Curriculum, Long> {
 
-    List<Curriculum> findAllByGisuIdAndActivityPartIdIsNullOrderById(Long gisuId);
-
-    List<Curriculum> findAllByGisuIdAndActivityPartIdOrderByActivityPartOrderAscIdAsc(Long gisuId, Long partId);
+    List<Curriculum> findAllByGisuIdOrderById(Long gisuId);
 
     Optional<Curriculum> findByGisuIdAndPart(Long gisuId, ChallengerPart part);
 

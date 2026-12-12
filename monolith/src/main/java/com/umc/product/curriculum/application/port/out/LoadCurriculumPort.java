@@ -11,8 +11,6 @@ public interface LoadCurriculumPort {
 
     List<Curriculum> listByGisuId(Long gisuId);
 
-    List<Curriculum> listByActivityPart(Long gisuId, Long partId);
-
     Optional<Curriculum> findById(Long id);
 
     Optional<CurriculumProjection> findByGisuIdAndPart(Long gisuId, ChallengerPart part);

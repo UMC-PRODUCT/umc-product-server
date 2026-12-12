@@ -14,6 +14,4 @@ public interface GetCurriculumSettingsUseCase {
     DetailInfo getById(Long gisuId, Long curriculumId);
 
     PartInfo getPart(Long gisuId, ChallengerPart part);
-
-    PartInfo getActivityPart(Long gisuId, Long partId);
 }

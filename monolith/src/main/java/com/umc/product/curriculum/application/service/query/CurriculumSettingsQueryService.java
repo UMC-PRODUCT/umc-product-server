@@ -85,7 +85,7 @@ public class CurriculumSettingsQueryService implements GetCurriculumSettingsUseC
     @Override
     public DetailInfo getById(Long gisuId, Long curriculumId) {
         return curriculums.findById(curriculumId)
-            .filter(curriculum -> Objects.equals(curriculum.getGisuId(), gisuId) && curriculum.getActivityPartId() == null)
+            .filter(curriculum -> Objects.equals(curriculum.getGisuId(), gisuId))
             .map(curriculum -> detail(curriculum.getId(), curriculum.getPart(), curriculum.getTitle()))
             .orElseThrow(() -> new CurriculumDomainException(CurriculumErrorCode.CURRICULUM_NOT_FOUND));
     }
@@ -100,38 +100,10 @@ public class CurriculumSettingsQueryService implements GetCurriculumSettingsUseC
         return new PartInfo(revision, details);
     }
 
-    @Override
-    public PartInfo getActivityPart(Long gisuId, Long partId) {
-        List<Curriculum> records = curriculums.listByActivityPart(gisuId, partId);
-        List<WeeklyCurriculum> weekList = records.isEmpty() ? List.of()
-            : weeks.listByCurriculumIds(records.stream().map(Curriculum::getId).toList());
-        var weeksByCurriculum = weekList.stream().collect(Collectors.groupingBy(week -> week.getCurriculum().getId()));
-        var allWorkbooks = listWorkbooks(weekList);
-        var workbooksByWeek = allWorkbooks.stream().collect(Collectors.groupingBy(w -> w.getWeeklyCurriculum().getId()));
-        var missionsByWorkbook = listMissions(allWorkbooks).stream()
-            .collect(Collectors.groupingBy(mission -> mission.getOriginalWorkbook().getId()));
-        List<DetailInfo> details = records.stream().map(curriculum -> {
-            var ownWeeks = weeksByCurriculum.getOrDefault(curriculum.getId(), List.of());
-            var ownWorkbooks = ownWeeks.stream()
-                .flatMap(week -> workbooksByWeek.getOrDefault(week.getId(), List.of()).stream()).toList();
-            var ownMissions = ownWorkbooks.stream()
-                .flatMap(workbook -> missionsByWorkbook.getOrDefault(workbook.getId(), List.of()).stream()).toList();
-            return detail(curriculum.getId(), null, curriculum.getTitle(), ownWeeks, ownWorkbooks, ownMissions);
-        }).toList();
-        String revision = DigestUtils.md5DigestAsHex((gisuId + ":activity:" + partId + ":" + details)
-            .getBytes(StandardCharsets.UTF_8));
-        return new PartInfo(revision, details);
-    }
-
     private DetailInfo detail(Long id, ChallengerPart part, String title) {
         List<WeeklyCurriculum> weekList = weeks.findByCurriculumId(id, null);
         var workbookList = listWorkbooks(weekList);
-        return detail(id, part, title, weekList, workbookList, listMissions(workbookList));
-    }
-
-    private DetailInfo detail(Long id, ChallengerPart part, String title, List<WeeklyCurriculum> weekList,
-                              List<OriginalWorkbook> workbookList, List<OriginalWorkbookMission> missionList) {
-        Map<Long, List<MissionInfo>> missionMap = missionList.stream()
+        Map<Long, List<MissionInfo>> missionMap = listMissions(workbookList).stream()
             .sorted(Comparator.comparing(OriginalWorkbookMission::getId))
             .collect(Collectors.groupingBy(mission -> mission.getOriginalWorkbook().getId(),
                 Collectors.mapping(mission -> new MissionInfo(mission.getId(), mission.getTitle(),

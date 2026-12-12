@@ -35,7 +35,7 @@ public class RecruitingActivityPartCurriculumV2Controller {
 
     @PutMapping
     @Operation(operationId = "RECRUITING-ADMIN-236", summary = "활동 파트별 커리큘럼 저장",
-        description = "선택한 활동 파트의 커리큘럼과 주차·워크북·미션을 한 번에 저장합니다.")
+        description = "선택한 활동 파트의 커리큘럼과 워크북·미션을 한 번에 저장합니다.")
     public RecruitingActivityPartCurriculumResponse replace(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
@@ -43,8 +43,8 @@ public class RecruitingActivityPartCurriculumV2Controller {
         @RequestParam(required = false) @Positive Long challengerRoleId,
         @RequestBody @Valid ReplaceActivityPartCurriculumRequest request
     ) {
-        var info = replaceCurriculums.replace(member.getMemberId(), gisuId, challengerRoleId, partId, request.toCommand());
-        return RecruitingActivityPartCurriculumResponse.from(info.part(), info.curriculum());
+        var info = replaceCurriculums.replace(member.getMemberId(), gisuId, challengerRoleId, partId, request.revision(), request.curriculums());
+        return RecruitingActivityPartCurriculumResponse.from(info);
     }
 
     @GetMapping
@@ -57,6 +57,6 @@ public class RecruitingActivityPartCurriculumV2Controller {
         @RequestParam(required = false) @Positive Long challengerRoleId
     ) {
         var info = getCurriculums.get(member.getMemberId(), gisuId, challengerRoleId, partId);
-        return RecruitingActivityPartCurriculumResponse.from(info.part(), info.curriculum());
+        return RecruitingActivityPartCurriculumResponse.from(info);
     }
 }

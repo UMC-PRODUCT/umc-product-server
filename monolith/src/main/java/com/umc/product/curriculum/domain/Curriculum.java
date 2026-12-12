@@ -32,36 +32,21 @@ public class Curriculum extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private ChallengerPart part;
 
-    private Long activityPartId;
-    private Integer activityPartOrder;
-
     @Column(nullable = false)
     private String title;
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Curriculum(Long gisuId, ChallengerPart part, Long activityPartId, Integer activityPartOrder,
-                       String title) {
-        if ((part == null) == (activityPartId == null)) {
+    private Curriculum(Long gisuId, ChallengerPart part, String title) {
+        if (part == null) {
             throw new CurriculumDomainException(CurriculumErrorCode.INVALID_CURRICULUM_LEARNING_TYPE);
         }
         this.gisuId = gisuId;
         this.part = part;
-        this.activityPartId = activityPartId;
-        this.activityPartOrder = activityPartOrder;
         this.title = title;
     }
 
     public static Curriculum create(Long gisuId, ChallengerPart part, String title) {
         return Curriculum.builder().gisuId(gisuId).part(part).title(title).build();
-    }
-
-    public static Curriculum createForActivityPart(Long gisuId, Long activityPartId, String title, int order) {
-        return Curriculum.builder().gisuId(gisuId).activityPartId(activityPartId)
-            .activityPartOrder(order).title(title).build();
-    }
-
-    public void reorderInActivityPart(int order) {
-        activityPartOrder = order;
     }
 
     public void updateTitle(String title) {
