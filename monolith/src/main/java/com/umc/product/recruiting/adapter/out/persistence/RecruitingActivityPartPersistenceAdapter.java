@@ -1,0 +1,45 @@
+package com.umc.product.recruiting.adapter.out.persistence;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingActivityPartInfo;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
+
+import lombok.RequiredArgsConstructor;
+
+@Component
+@RequiredArgsConstructor
+public class RecruitingActivityPartPersistenceAdapter implements RecruitingActivityPartPort {
+
+    private final JdbcClient jdbc;
+
+    @Override
+    public void saveAll(Long gisuId, List<String> names) {
+        for (int index = 0; index < names.size(); index++) {
+            jdbc.sql("""
+                INSERT INTO recruiting_activity_part (gisu_id, name, sort_order)
+                VALUES (:gisuId, :name, :sortOrder)
+                """).param("gisuId", gisuId).param("name", names.get(index)).param("sortOrder", index).update();
+        }
+    }
+
+    @Override
+    public List<RecruitingActivityPartInfo> listByGisuId(Long gisuId) {
+        return jdbc.sql("""
+            SELECT id, name FROM recruiting_activity_part WHERE gisu_id = :gisuId ORDER BY sort_order
+            """).param("gisuId", gisuId)
+            .query((rs, row) -> new RecruitingActivityPartInfo(rs.getLong("id"), rs.getString("name"))).list();
+    }
+
+    @Override
+    public Optional<RecruitingActivityPartInfo> findByGisuIdAndPartId(Long gisuId, Long partId) {
+        return jdbc.sql("""
+            SELECT id, name FROM recruiting_activity_part WHERE gisu_id = :gisuId AND id = :partId
+            """).param("gisuId", gisuId).param("partId", partId)
+            .query((rs, row) -> new RecruitingActivityPartInfo(rs.getLong("id"), rs.getString("name"))).optional();
+    }
+}

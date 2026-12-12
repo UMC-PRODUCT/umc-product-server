@@ -1,6 +1,8 @@
 package com.umc.product.recruiting.application.service.command;
 
 import java.time.Clock;
+import java.util.HashSet;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +15,13 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuWithPartsInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
 import com.umc.product.recruiting.application.port.out.RecruitingSettingsInitializerPort;
 import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
+import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
+import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,17 +35,23 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     private final LoadRecruitingSeasonPort seasons;
     private final RecruitingSettingsInitializerPort initializers;
     private final RecruitingSettingsRoleSelection roleSelection;
+    private final RecruitingActivityPartPort activityParts;
     private final Clock clock;
 
     @Override
-    public GisuInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command) {
+    public RecruitingGisuWithPartsInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command, List<String> partNames) {
         var role = roleSelection.selectForGlobalSettings(memberId, challengerRoleId);
         RecruitingSettingsRoleSelection.require(role.centralCore());
+        List<String> names = partNames.stream().map(String::strip).toList();
+        if (names.stream().anyMatch(String::isBlank) || new HashSet<>(names).size() != names.size()) {
+            throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
+        }
         Long gisuId = manageGisu.create(command);
+        activityParts.saveAll(gisuId, names);
         if (challengerRoleId != null) {
             initializers.save(gisuId, memberId);
         }
-        return getGisu.getById(gisuId);
+        return RecruitingGisuWithPartsInfo.of(getGisu.getById(gisuId), activityParts.listByGisuId(gisuId));
     }
 
     @Override

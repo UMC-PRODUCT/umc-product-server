@@ -21,6 +21,7 @@ import com.umc.product.recruiting.adapter.in.web.v2.dto.request.CreateRecruiting
 import com.umc.product.recruiting.adapter.in.web.v2.dto.request.UpdateRecruitingGisuV2Request;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuV2Response;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuWithPartsV2Response;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.ListRecruitingGisuV2UseCase;
@@ -52,14 +53,14 @@ public class RecruitingGisuV2Controller {
         summary = "리크루팅 관리자 기수 생성",
         description = "기존 기수의 총괄·부총괄 직책을 선택한 운영진과 슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
     )
-    public RecruitingGisuV2Response createGisu(
+    public RecruitingGisuWithPartsV2Response createGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @Parameter(description = "선택한 본인 직책 ID입니다. 슈퍼 관리자 모드는 생략합니다.")
         @RequestParam(required = false) @Positive Long challengerRoleId,
         @RequestBody @Valid CreateRecruitingGisuV2Request request
     ) {
-        return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.create(member.getMemberId(),
-            challengerRoleId, request.toCommand()));
+        return RecruitingGisuWithPartsV2Response.from(manageRecruitingGisuV2UseCase.create(member.getMemberId(),
+            challengerRoleId, request.toCommand(), request.partNames()));
     }
 
     @PatchMapping("/{gisuId}")
