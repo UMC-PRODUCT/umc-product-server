@@ -335,6 +335,8 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 활동 파트를 등록한 기수는 `GET /api/v2/recruiting/admin/gisus/{gisuId}/activity-parts/{partId}/curriculums`로 조회하고 같은 경로의 `PUT`으로 편집본을 저장한다. 활동 파트는 `curriculums[].workbooks[].missions[]` 구조를 사용한다. 최초 `revision`은 `"0"`이고, 오래된 버전으로 저장하면 `409 CURRICULUM-0040`을 반환한다. 저장된 항목의 UUID는 이후 수정에서 유지하며 배열 순서와 누락된 항목의 삭제를 반영한다. 최고 관리자와 중앙 운영진은 편집할 수 있고, 대상 기수 지부장과 학교 운영진은 조회할 수 있다.
 
+같은 경로의 `POST .../curriculums/publish`로 현재 편집본의 `revision`을 보내면 다음 날 한국 시간 00:00 반영을 예약한다. 응답은 `revision`, `updatedAt`, `requestedAt`, `effectiveAt`을 제공한다. 같은 버전으로 재요청하면 기존 예약을 돌려준다. 목록의 `currentPublication`과 `pendingPublication`으로 현재 공개 버전과 예약 버전을 확인한다. 편집 권한이 없는 운영진에게는 반영 시각이 지난 게시본만 내려준다.
+
 ## GraphQL API
 
 GraphQL은 REST V1과 같은 UseCase를 사용한다. CSV는 REST에서 제공한다.

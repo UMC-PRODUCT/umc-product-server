@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.curriculum.domain.exception.CurriculumDomainException;
 import com.umc.product.curriculum.domain.exception.CurriculumErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ReplaceRecruitingActivityPartCurriculumUseCase;
+import com.umc.product.recruiting.application.port.in.query.GetRecruitingActivityPartCurriculumUseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingActivityPartCurriculumUseCase.Info;
 import com.umc.product.recruiting.application.port.in.query.dto.ActivityPartCurriculumDraftInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.ActivityPartCurriculumDraftInfo.CurriculumInfo;
@@ -33,11 +34,12 @@ public class RecruitingActivityPartCurriculumCommandService implements ReplaceRe
     private final RecruitingActivityPartAccess access;
     private final ActivityPartCurriculumDraftPort drafts;
     private final Clock clock;
+    private final GetRecruitingActivityPartCurriculumUseCase query;
 
     @Override
     public Info replace(Long memberId, Long gisuId, Long roleId, Long partId, String revision,
                         List<CurriculumInfo> curriculums) {
-        var selection = access.require(memberId, gisuId, roleId, partId, true);
+        access.require(memberId, gisuId, roleId, partId, true);
         drafts.lock(partId);
         var previous = drafts.read(partId);
         if (!previous.revision().equals(revision)) {
@@ -45,7 +47,7 @@ public class RecruitingActivityPartCurriculumCommandService implements ReplaceRe
         }
         var draft = new ActivityPartCurriculumDraftInfo(UUID.randomUUID().toString(), clock.instant(), assignIds(curriculums, previous.curriculums()));
         drafts.save(partId, draft);
-        return new Info(selection.part(), draft, selection.canEdit());
+        return query.get(memberId, gisuId, roleId, partId);
     }
 
     private List<CurriculumInfo> assignIds(List<CurriculumInfo> curriculums, List<CurriculumInfo> previous) {

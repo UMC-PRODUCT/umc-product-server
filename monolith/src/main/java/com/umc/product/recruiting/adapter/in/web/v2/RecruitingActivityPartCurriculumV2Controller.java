@@ -3,6 +3,7 @@ package com.umc.product.recruiting.adapter.in.web.v2;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,8 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.request.PublishActivityPartCurriculumRequest;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.request.ReplaceActivityPartCurriculumRequest;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.ActivityPartCurriculumPublicationResponse;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingActivityPartCurriculumResponse;
+import com.umc.product.recruiting.application.port.in.command.PublishRecruitingActivityPartCurriculumUseCase;
 import com.umc.product.recruiting.application.port.in.command.ReplaceRecruitingActivityPartCurriculumUseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingActivityPartCurriculumUseCase;
 
@@ -32,6 +36,22 @@ public class RecruitingActivityPartCurriculumV2Controller {
 
     private final GetRecruitingActivityPartCurriculumUseCase getCurriculums;
     private final ReplaceRecruitingActivityPartCurriculumUseCase replaceCurriculums;
+
+    private final PublishRecruitingActivityPartCurriculumUseCase publications;
+
+    @PostMapping("/publish")
+    @Operation(operationId = "RECRUITING-ADMIN-237", summary = "활동 파트 커리큘럼 게시 예약",
+        description = "저장된 버전을 다음 날 한국 시간 00:00부터 공개합니다.")
+    public ActivityPartCurriculumPublicationResponse publish(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
+        @PathVariable @Positive Long gisuId,
+        @PathVariable @Positive Long partId,
+        @RequestParam(required = false) @Positive Long challengerRoleId,
+        @RequestBody @Valid PublishActivityPartCurriculumRequest request
+    ) {
+        return ActivityPartCurriculumPublicationResponse.from(
+            publications.publish(member.getMemberId(), gisuId, challengerRoleId, partId, request.revision()));
+    }
 
     @PutMapping
     @Operation(operationId = "RECRUITING-ADMIN-236", summary = "활동 파트별 커리큘럼 저장",
