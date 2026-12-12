@@ -1,7 +1,9 @@
 package com.umc.product.recruiting.adapter.out.persistence;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -33,6 +35,30 @@ public class RecruitingActivityPartPersistenceAdapter implements RecruitingActiv
             SELECT id, name FROM recruiting_activity_part WHERE gisu_id = :gisuId ORDER BY sort_order
             """).param("gisuId", gisuId)
             .query((rs, row) -> new RecruitingActivityPartInfo(rs.getLong("id"), rs.getString("name"))).list();
+    }
+
+    @Override
+    public List<RecruitingActivityPartInfo> listByGisuIdForUpdate(Long gisuId) {
+        return jdbc.sql("""
+            SELECT id, name FROM recruiting_activity_part
+            WHERE gisu_id = :gisuId ORDER BY id FOR UPDATE
+            """).param("gisuId", gisuId)
+            .query((rs, row) -> new RecruitingActivityPartInfo(rs.getLong("id"), rs.getString("name"))).list();
+    }
+
+    @Override
+    public void renameAll(Long gisuId, Map<Long, String> names) {
+        // 바뀌는 이름을 잠시 비워야 같은 기수의 두 파트가 이름을 맞바꿀 수 있다.
+        String temporaryPrefix = UUID.randomUUID().toString() + "-";
+        names.keySet().forEach(partId -> rename(gisuId, partId, temporaryPrefix + partId));
+        names.forEach((partId, name) -> rename(gisuId, partId, name));
+    }
+
+    private void rename(Long gisuId, Long partId, String name) {
+        jdbc.sql("""
+            UPDATE recruiting_activity_part SET name = :name
+            WHERE gisu_id = :gisuId AND id = :partId
+            """).param("name", name).param("gisuId", gisuId).param("partId", partId).update();
     }
 
     @Override
