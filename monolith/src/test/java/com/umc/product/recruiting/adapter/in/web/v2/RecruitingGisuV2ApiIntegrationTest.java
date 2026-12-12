@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,6 +33,7 @@ import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.domain.Gisu;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChallengerRoleFixture;
@@ -73,6 +75,9 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     private SchoolFixture schoolFixture;
     @MockitoSpyBean
     private Clock clock;
+
+    @Autowired
+    private RecruitingActivityPartPort activityParts;
 
     private Gisu gisu;
 
@@ -151,6 +156,135 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
                     """.formatted(parts)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("RECRUITING-0600"));
+    }
+
+    @Test
+    @DisplayName("활성 기수에서 파트 이름을 수정해도 같은 ID로 커리큘럼을 조회할 수 있다")
+    void renamesActiveGisuPartAndKeepsCurriculum() throws Exception {
+        // given
+        manageGisu.updateActiveGisu(gisu.getId());
+        activityParts.saveAll(gisu.getId(), List.of("Web"));
+        Long partId = activityParts.listByGisuId(gisu.getId()).getFirst().partId();
+        Long memberId = memberFixture.일반("active-gisu-part-editor").getId();
+        Long roleId = challengerRoleFixture.중앙운영사무국_총괄(
+            registerChallenger(memberId, gisu), gisu.getId()).getId();
+        String curriculumPath = PATH + "/activity-parts/{partId}/curriculums";
+        authenticate(memberId);
+
+        mockMvc.perform(put(curriculumPath, gisu.getId(), partId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", roleId.toString()).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"revision":"0","curriculums":[{"title":"주니어","workbooks":[]}]}
+                    """))
+            .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", roleId.toString()).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"partId":%d,"name":"  Web PE  "}]}
+                    """.formatted(partId)))
+            .andExpect(status().isOk());
+
+        // then
+        getAsMember(memberId, gisu.getId(), roleId).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.active").value(true))
+            .andExpect(jsonPath("$.result.canEdit").value(false))
+            .andExpect(jsonPath("$.result.canEditParts").value(true))
+            .andExpect(jsonPath("$.result.parts[0].partId").value(partId.toString()))
+            .andExpect(jsonPath("$.result.parts[0].name").value("Web PE"));
+        mockMvc.perform(get(curriculumPath, gisu.getId(), partId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", roleId.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.partName").value("Web PE"))
+            .andExpect(jsonPath("$.result.curriculums[0].title").value("주니어"));
+
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", roleId.toString()).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1625,"parts":[{"partId":%d,"name":"다른 이름"}]}
+                    """.formatted(partId)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("ORGANIZATION-0101"));
+        getAsMember(memberId, gisu.getId(), roleId)
+            .andExpect(jsonPath("$.result.parts[0].name").value("Web PE"));
+    }
+
+    @Test
+    @DisplayName("활동 파트 이름을 맞바꿔도 ID와 등록 순서를 유지한다")
+    void swapsActivityPartNamesInRegistrationOrder() throws Exception {
+        Long adminId = registerSuperAdmin();
+        authenticate(adminId);
+        activityParts.saveAll(gisu.getId(), List.of("PM", "Design"));
+        var parts = activityParts.listByGisuId(gisu.getId());
+
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"partId":%d,"name":"PM"},{"partId":%d,"name":"Design"}]}
+                    """.formatted(parts.getLast().partId(), parts.getFirst().partId())))
+            .andExpect(status().isOk());
+
+        getAsMember(adminId, gisu.getId()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.parts[0].partId").value(parts.getFirst().partId().toString()))
+            .andExpect(jsonPath("$.result.parts[0].name").value("Design"))
+            .andExpect(jsonPath("$.result.parts[1].partId").value(parts.getLast().partId().toString()))
+            .andExpect(jsonPath("$.result.parts[1].name").value("PM"));
+    }
+
+    @Test
+    @DisplayName("다른 기수의 파트 변경을 거부하고 함께 요청한 기수 정보 수정도 되돌린다")
+    void rejectsForeignActivityPartAndRollsBackGisuUpdate() throws Exception {
+        Long adminId = registerSuperAdmin();
+        authenticate(adminId);
+        Long otherGisuId = gisuFixture.비활성_기수(1623L).getId();
+        activityParts.saveAll(otherGisuId, List.of("PM"));
+        Long foreignId = activityParts.listByGisuId(otherGisuId).getFirst().partId();
+
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1625,"parts":[{"partId":%d,"name":"Design"}]}
+                    """.formatted(foreignId)))
+            .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RECRUITING-0601"));
+
+        getAsMember(adminId, gisu.getId()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.generation").value(1622));
+        getAsMember(adminId, otherGisuId).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.parts[0].name").value("PM"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" Design ", "   "})
+    @DisplayName("변경하지 않는 파트와 이름이 겹치거나 새 이름이 비어 있으면 거부한다")
+    void rejectsInvalidActivityPartRename(String name) throws Exception {
+        Long adminId = registerSuperAdmin();
+        authenticate(adminId);
+        activityParts.saveAll(gisu.getId(), List.of("PM", "Design"));
+        Long partId = activityParts.listByGisuId(gisu.getId()).getFirst().partId();
+
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"partId":%d,"name":"%s"}]}
+                    """.formatted(partId, name)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("RECRUITING-0600"));
+
+        getAsMember(adminId, gisu.getId()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.parts[0].name").value("PM"));
+    }
+
+    @Test
+    @DisplayName("파트 ID가 잘못됐거나 같은 파트를 두 번 수정하면 거부한다")
+    void rejectsInvalidOrDuplicateActivityPartId() throws Exception {
+        authenticate(registerSuperAdmin());
+        activityParts.saveAll(gisu.getId(), List.of("PM"));
+        Long partId = activityParts.listByGisuId(gisu.getId()).getFirst().partId();
+
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"partId":0,"name":"Design"}]}
+                    """))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"partId":%d,"name":"Design"},{"partId":%d,"name":"Web"}]}
+                    """.formatted(partId, partId)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("RECRUITING-0600"));
     }
 
     @Test
@@ -362,13 +496,23 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
 
         getAsMember(memberId, gisu.getId(), role.getId())
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.result.canEdit").value(false));
+            .andExpect(jsonPath("$.result.canEdit").value(false))
+            .andExpect(jsonPath("$.result.canEditParts").value(false));
         listAsMember(memberId, role.getId())
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result[0].gisuId").value(gisu.getId()));
         mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                 .param("challengerRoleId", role.getId().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"generation\":1625}"))
+            .andExpect(status().isForbidden());
+
+        activityParts.saveAll(gisu.getId(), List.of("PM"));
+        Long partId = activityParts.listByGisuId(gisu.getId()).getFirst().partId();
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", role.getId().toString())
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"partId":%d,"name":"Design"}]}
+                    """.formatted(partId)))
             .andExpect(status().isForbidden());
     }
 
