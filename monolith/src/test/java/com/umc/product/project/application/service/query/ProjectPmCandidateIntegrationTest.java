@@ -83,6 +83,22 @@ class ProjectPmCandidateIntegrationTest extends IntegrationTestSupport {
         }
     }
 
+    @Test
+    void 지부장은_본인지부로_매칭지부를_옮겨온_PM을_조회하고_다른지부로_옮겨간_PM은_조회하지_않는다() throws Exception {
+        Scenario foreign = projects.다른_지부(scenario);
+        이동한다(foreign.ownerId(), foreign.chapterId(), scenario.chapterId());
+        이동한다(scenario.coPmId(), scenario.chapterId(), foreign.chapterId());
+
+        JsonNode result = query(scenario.gisuId(), null);
+
+        assertThat(result.path("content").findValuesAsText("memberId"))
+            .contains(scenario.ownerId().toString(), foreign.ownerId().toString())
+            .doesNotContain(scenario.coPmId().toString());
+        for (JsonNode candidate : result.path("content")) {
+            assertThat(candidate.path("schoolName").isNull()).isFalse();
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(value = ChallengerRoleType.class, names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT"})
     void 총괄단은_소속기수_전체지부를_조회하고_다른기수는_거부한다(ChallengerRoleType role) throws Exception {
@@ -183,6 +199,14 @@ class ProjectPmCandidateIntegrationTest extends IntegrationTestSupport {
         }
         String body = mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body).path("result");
+    }
+
+    private void 이동한다(Long memberId, Long fromChapterId, Long toChapterId) {
+        jdbc.update("""
+            INSERT INTO project_matching_chapter_transfer
+                (created_at, updated_at, gisu_id, member_id, from_chapter_id, to_chapter_id, created_by_member_id)
+            VALUES (now(), now(), ?, ?, ?, ?, ?)
+            """, scenario.gisuId(), memberId, fromChapterId, toChapterId, scenario.staffId());
     }
 
     private void authenticate(Long memberId) {

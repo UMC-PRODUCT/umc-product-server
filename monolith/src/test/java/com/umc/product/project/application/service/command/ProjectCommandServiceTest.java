@@ -99,6 +99,7 @@ class ProjectCommandServiceTest {
     com.umc.product.authorization.application.port.in.CheckPermissionUseCase checkPermissionUseCase;
 
     @Mock com.umc.product.project.application.service.policy.ProjectQuotaCapacityPolicy quotaCapacityPolicy;
+    @Mock com.umc.product.project.application.service.policy.ProjectMatchingChapterResolver matchingChapterResolver;
 
     @InjectMocks
     ProjectCommandService sut;
@@ -179,6 +180,27 @@ class ProjectCommandServiceTest {
 
             assertThat(result).isEqualTo(99L);
             then(saveProjectPort).should().save(any(Project.class));
+        }
+
+        @Test
+        void PM이_다른_지부로_매칭_지부를_옮겼으면_이동한_지부의_프로젝트로_만든다() {
+            var command = CreateDraftProjectCommand.builder()
+                .gisuId(1L)
+                .productOwnerMemberId(100L)
+                .requesterMemberId(100L)
+                .build();
+            given(getGisuUseCase.getById(1L)).willReturn(gisuInfo());
+            given(getChallengerUseCase.getByMemberIdAndGisuId(100L, 1L))
+                .willReturn(challengerInfo(100L, ChallengerPart.PLAN));
+            given(getMemberUseCase.getById(100L)).willReturn(memberInfo(10L));
+            given(matchingChapterResolver.findActiveTransfer(100L, 1L)).willReturn(java.util.Optional.of(
+                com.umc.product.project.domain.ProjectMatchingChapterTransfer.create(1L, 100L, 5L, 6L, null, 1L)));
+            given(saveProjectPort.save(any())).willAnswer(inv -> inv.getArgument(0));
+
+            sut.create(command);
+
+            then(saveProjectPort).should().save(org.mockito.ArgumentMatchers.argThat(
+                saved -> saved.getChapterId().equals(6L) && saved.getProductOwnerSchoolId().equals(10L)));
         }
 
         @Test
@@ -392,6 +414,23 @@ class ProjectCommandServiceTest {
             assertThat(project.getProductOwnerMemberId()).isEqualTo(200L);
             assertThat(project.getProductOwnerSchoolId()).isEqualTo(8L);
             assertThat(project.getChapterId()).isEqualTo(3L);
+        }
+
+        @Test
+        void 새_PM이_다른_지부로_매칭_지부를_옮겼으면_프로젝트는_이동한_지부에_속한다() {
+            Project project = createProject(ProjectStatus.IN_PROGRESS);
+            given(loadProjectPort.getById(1L)).willReturn(project);
+            given(getChallengerUseCase.getByMemberIdAndGisuId(200L, 1L))
+                .willReturn(challengerInfo(200L, ChallengerPart.PLAN));
+            given(getMemberUseCase.getById(200L)).willReturn(memberInfo(8L));
+            given(matchingChapterResolver.findActiveTransfer(200L, 1L)).willReturn(java.util.Optional.of(
+                com.umc.product.project.domain.ProjectMatchingChapterTransfer.create(1L, 200L, 3L, 2L, null, 1L)));
+
+            sut.transfer(transferCommand(200L));
+
+            assertThat(project.getProductOwnerSchoolId()).isEqualTo(8L);
+            assertThat(project.getChapterId()).isEqualTo(2L);
+            then(getChapterUseCase).should(never()).byGisuAndSchool(any(), any());
         }
 
         @Test
