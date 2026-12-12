@@ -1,5 +1,6 @@
 package com.umc.product.organization.application.port.service.command;
 
+import java.time.Clock;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class GisuService implements ManageGisuUseCase {
     private final LoadGisuPort loadGisuPort;
     private final SaveGisuPort saveGisuPort;
     private final LoadChapterPort loadChapterPort;
+    private final Clock clock;
 
     @Override
     public Long create(CreateGisuCommand command) {
@@ -55,6 +57,15 @@ public class GisuService implements ManageGisuUseCase {
     }
 
     @Override
+    public void lockForSettingsUpdate(Long gisuId, boolean revisingGisuInfo) {
+        // 기수 정보 수정과 같은 순서로 잠근다.
+        if (revisingGisuInfo) {
+            loadGisuPort.lockGenerationChanges();
+        }
+        loadGisuPort.getByIdForUpdate(gisuId);
+    }
+
+    @Override
     public void deleteGisu(Long gisuId) {
         Gisu gisu = loadGisuPort.getById(gisuId);
         validateNoChapters(gisuId);
@@ -64,6 +75,9 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public void deleteGisuForSettings(Long gisuId) {
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        if (!clock.instant().isBefore(gisu.getEndAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
+        }
         validateNoChapters(gisuId);
         saveGisuPort.deleteForSettings(gisu);
     }

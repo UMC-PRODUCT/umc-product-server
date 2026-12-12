@@ -42,6 +42,7 @@ public enum RecruitingErrorCode implements BaseCode {
     RECRUITING_ROUND_UNPUBLISH_CONFLICT(HttpStatus.CONFLICT, "RECRUITING-0118", "지원서 또는 Form 응답이 있는 모집은 비공개할 수 없어요."),
     RECRUITING_ROUND_NOT_DELETED(HttpStatus.CONFLICT, "RECRUITING-0120", "삭제된 모집만 복구할 수 있어요."),
     RECRUITING_ROUND_RESTORE_CONFLICT(HttpStatus.CONFLICT, "RECRUITING-0121", "같은 번호나 제목의 모집이 이미 있어 복구할 수 없어요."),
+    RECRUITING_QUOTA_REVISION_CONFLICT(HttpStatus.CONFLICT, "RECRUITING-0122", "다른 사용자가 TO를 수정했어요. 화면을 새로고침 후 다시 시도해주세요."),
     RECRUITING_APPLICATION_FORM_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0200", "지원 폼 정보가 올바르지 않아요."),
     RECRUITING_APPLICATION_FORM_INVALID_TRANSITION(HttpStatus.BAD_REQUEST, "RECRUITING-0201", "현재 지원 폼 상태에서는 할 수 없는 작업이에요."),
     RECRUITING_APPLICATION_FORM_ALREADY_EXISTS(HttpStatus.CONFLICT, "RECRUITING-0202", "이미 해당 모집 차수에 연결된 지원 폼이에요."),
@@ -80,6 +81,13 @@ public enum RecruitingErrorCode implements BaseCode {
     RECRUITING_DECISION_HISTORY_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0327", "판정 이력 정보가 올바르지 않아요."),
     RECRUITING_DECISION_HISTORY_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST, "RECRUITING-0328", "다운로드 대상이 너무 많아요. 지부·학교·트랙 등 조건을 좁혀주세요."),
     RECRUITING_DECISION_HISTORY_INVALID_PAGE_SIZE(HttpStatus.BAD_REQUEST, "RECRUITING-0329", "평가 이력 조회 size는 1 이상 100 이하여야 해요."),
+    RECRUITING_APPLICATION_NOT_MY_SCHOOL(HttpStatus.CONFLICT, "RECRUITING-0331", "내 학교의 모집 공고에만 지원할 수 있어요."),
+    RECRUITING_APPLICATION_NOTICE_CLOSED(HttpStatus.CONFLICT, "RECRUITING-0332", "모집이 마감되어 지원할 수 없어요."),
+    RECRUITING_APPLICATION_INTERVIEW_TIME_OUT_OF_SLOT(
+        HttpStatus.BAD_REQUEST,
+        "RECRUITING-0333",
+        "선택할 수 없는 면접 시간이 있어요."
+    ),
     RECRUITING_EVALUATION_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "RECRUITING-0401", "이미 확정한 지원자 평가가 있어요."),
     RECRUITING_EVALUATION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "RECRUITING-0402", "지원자 평가를 조회할 권한이 없어요."),
     RECRUITING_EVALUATION_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0403", "지원자 평가 정보가 올바르지 않아요."),
@@ -110,7 +118,8 @@ public enum RecruitingErrorCode implements BaseCode {
     RECRUITING_INTERVIEW_QUESTION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "RECRUITING-0506", "면접 질문을 변경할 권한이 없어요."),
     RECRUITING_INTERVIEW_QUESTION_INVALID_ACTOR(HttpStatus.BAD_REQUEST, "RECRUITING-0507", "면접 질문 변경자 정보가 올바르지 않아요."),
     RECRUITING_APPLICANT_IDENTITY_REQUIRED(HttpStatus.INTERNAL_SERVER_ERROR, "RECRUITING-0508", "지원자를 식별하려면 기수와 회원 또는 이메일이 필요해요."),
-    ;
+    ACTIVITY_PART_NAMES_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0600", "활동 파트 이름을 확인해주세요. 빈 이름과 중복 이름은 등록할 수 없어요."),
+    ACTIVITY_PART_NOT_FOUND(HttpStatus.NOT_FOUND, "RECRUITING-0601", "선택한 활동 파트를 해당 기수에서 찾을 수 없어요.");
 
     private final HttpStatus httpStatus;
     private final String code;

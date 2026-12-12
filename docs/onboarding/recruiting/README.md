@@ -209,7 +209,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 기수 목록·생성·상세·수정·삭제에서 운영진은 선택한 본인 직책의 `challengerRoleId` 쿼리 값을 보낸다. 총괄·부총괄 직책과 슈퍼 관리자 모드는 모든 기수의 상세를, 그 외 운영진은 선택한 직책이 속한 기수의 상세를 조회할 수 있다.
 - 서버는 로그인 회원이 요청한 직책을 보유하는지 검증한다. 직책 ID를 생략한 경우 서버가 `SUPER_ADMIN` 권한을 확인한다. 일반 운영진의 ID 생략, 미존재 직책 ID, 타인 직책 ID는 `403 AUTHORIZATION-0002`를 반환한다.
 - `challengerRoleId` 값이 `0`, 음수 또는 정수로 변환할 수 없는 형식이면 `400 COMMON-400`을 반환한다.
-- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. 연결 데이터가 있으면 삭제가 거부된다.
+- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. `canEditParts`는 같은 관리 권한이 있을 때 활성 상태에 관계없이 `true`다. 활동 종료 시각부터는 `canDelete`가 `false`이며 삭제는 `409 ORGANIZATION-0106`으로 거부된다. 연결 데이터 조건은 삭제 요청에서 확인한다.
 - 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
@@ -218,7 +218,15 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RECRUITING-ADMIN-203` (`POST /api/v2/recruiting/admin/gisus`)은 기존 기수의 본인 총괄·부총괄 직책을 `challengerRoleId` 쿼리 값으로 전달해야 생성할 수 있다. 슈퍼 관리자 모드는 직책 ID를 생략한다. 총괄단 직책을 보유한 회원도 학교 회장 등 다른 직책으로 요청하면 `403 AUTHORIZATION-0002`를 반환한다.
 
+생성 요청의 `parts`에 활동 파트 이름을 보내면 기수와 함께 저장한다. 이름의 앞뒤 공백을 제거한 뒤 빈 이름과 중복 이름은 `400 RECRUITING-0600`으로 거부한다. 기존 요청은 `parts`를 생략할 수 있다. 생성과 상세 조회의 `parts` 응답은 `partId`, `name`을 등록 순서대로 제공한다.
+
 비활성 기수를 생성한 총괄·부총괄은 기존 총괄단 역할이 유효한 동안 그 기수의 리크루팅 설정을 초기화할 수 있다. 기수를 처음 활성화하면 초기화 권한이 종료된다.
+
+### V2 관리자 활동 파트 이름 수정
+
+`RECRUITING-ADMIN-204` (`PATCH /api/v2/recruiting/admin/gisus/{gisuId}`)의 선택 필드 `parts`에 `[{"partId":34,"name":"Web PE"}]`를 보내면 해당 파트의 이름을 수정한다. ID와 등록 순서가 유지되며, 보내지 않은 파트는 기존 이름을 유지한다. `parts` 생략이나 빈 배열은 활동 파트를 바꾸지 않는다.
+
+대상 기수의 기존 수정 권한을 적용한다. 활성 기수는 이름 변경만 허용하며, 기수 번호 또는 기간을 함께 보내면 기존 오류인 `409 ORGANIZATION-0101`을 반환한다. 대상 기수에 없는 파트 ID는 `404 RECRUITING-0601`, 중복된 파트 ID나 공백·중복 이름은 `400 RECRUITING-0600`을 반환한다. 성공 응답 형식은 기존과 같으며 바뀐 이름은 기수 상세의 `parts`나 파트별 커리큘럼 조회에서 확인할 수 있다.
 
 ### V2 기수별 학교 설정
 
@@ -229,6 +237,89 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 목록은 학교명·약칭 검색, `chapterId` 필터와 이름·지부·인원 정렬을 지원한다. `memberCount`는 대상 기수에서 활동 중이거나 수료한 학교 회원 수다. 학교 정보 수정은 대상 기수 참여에 적용된다. 기수가 삭제되면 그 기수의 학교 참여와 설정을 함께 정리한다. 신규 학교 등록에는 확인된 로고가 필요하며, 기존 학교 연결에는 `schoolId`만 전달한다.
 
 기존 학교의 로고 업로드 준비와 확인에는 `schoolId` 쿼리 값을 함께 전달한다. 신규 학교용 로고를 업로드할 때는 생략한다. 로고 준비 요청은 PNG·SVG와 최대 5 MiB를 지원한다. SVG는 응답의 업로드 헤더에 포함된 `Content-Disposition` 값을 그대로 전달한다. 학교 수정 요청의 `logoFileId`로 교체하고 `removeLogo: true`로 제거한다.
+
+### V2 지원자 공고 조회
+
+지원자 API는 로그인 회원의 학교(`Member.schoolId`)와 오늘 날짜의 기수(`GetGisuUseCase.findGisuByDate`)로 범위를 정한다. 학교가 없는 회원은 `400 MEMBER-0009`, 미로그인은 `401`이다. 공고 ID(`noticeId`)는 회차(Round) ID이고, 공고 제목은 회차 제목이다.
+
+| operationId | API | 응답 |
+|---|---|---|
+| `RECRUITING-NOTICE-201` | `GET /api/v2/recruiting/notices/open` | 지금 서류를 접수하는 공고 하나. 여러 건이면 먼저 만든 공고(경고 로그). 없으면 `notice`가 `null`이다. |
+| `RECRUITING-NOTICE-202` | `GET /api/v2/recruiting/notices/closed` | 마감된 공고 목록(`notices[]`). 정규 모집 → 추가 모집 1차 → 2차 순이고, 없으면 빈 배열이다. |
+| `RECRUITING-NOTICE-203` | `GET /api/v2/recruiting/notices/{noticeId}` | 공고 본문(`RecruitingNoticeDetailV2Response`). 진행 중·마감 탭에 보이는 공고만 볼 수 있다. 진행 중 공고는 `/notices/open`이 보여주는 공고뿐이다. |
+
+- 기수 사이 공백기에는 `generation`이 `null`이고 공고는 비어 있다.
+- 마감은 `RecruitingRound.isClosedAt(now)`가 판정한다. 회차 상태가 `CLOSED`이거나 서류 접수 종료 시각이 지났으면 마감이다. v1 공개 목록의 마감 필터도 같은 메서드를 쓴다.
+- 표시 순서는 `RecruitingRound.DISPLAY_ORDER`(정규 먼저 → 차수 번호 → ID)다. v1 공개 목록도 학교·시즌 정렬 뒤에 이 비교자를 쓴다.
+- 초안(회차 `DRAFT`, 지원 양식이 없거나 `DRAFT`)은 목록과 본문에서 모두 제외한다.
+- 본문은 다른 학교 공고, 지난 기수 공고, 기수 사이 공백기, 초안, 접수 시작 전 공고, 진행 중이지만 `/notices/open`이 고르지 않은 공고, 없는 공고에 모두 `404 RECRUITING-0002`를 반환한다. 존재 여부를 숨기려고 사유를 나누지 않는다.
+- 목록 카드는 학교 이름·로고, 모집 파트, 서류 접수 기간을 보여 준다. 마감 공고가 한 건이면 화면이 본문 API를 바로 호출한다. 서버는 건수와 무관하게 목록만 준다.
+
+`RecruitingNoticeV2Controller`가 `GetRecruitingNoticeV2UseCase`를 호출하고, `RecruitingNoticeV2QueryService`가 학교·기수 범위를 확인한다. 진행 중 공고 선택, 마감 목록, 공고가 탭에 보이는지는 `RecruitingNoticeV2Finder`가 판단하며 지원하기도 같은 Finder를 쓴다. 응답 스키마는 `RecruitingOpenNoticeV2Response`, `RecruitingClosedNoticesV2Response`, `RecruitingNoticeDetailV2Response`다.
+
+### V2 지원하기
+
+로그인 회원이 내 학교 공고에 지원서를 한 번에 제출한다. 임시저장·수정·철회와 익명 지원은 없다. 요청은 희망 파트(`firstChoice`) 하나와 답변만 받는다. 지원서 이름·이메일은 회원 이름(`Member.name`)·계정 이메일이고 2지망은 없다. 지원자 이름에는 공백을 쓸 수 없으므로 회원 이름의 공백 문자를 모두 지워 쓴다(`RecruitingApplicant.of`, `김 철수` → `김철수`). 양식의 이름 문항 답은 답변으로만 저장하고 회원 이름과 비교하지 않는다. 지원자에게 보이는 지원서 상태(`applicationState`)는 `NONE`·`SUBMITTED` 둘뿐이다(`RecruitingApplicationState.from`, 작성 중·철회는 `NONE`).
+
+| operationId | API | 응답 |
+|---|---|---|
+| `RECRUITING-APPLICATION-201` | `GET /api/v2/recruiting/applications/eligibility?noticeId=` | `applicationState`, `canApply`, `applicationId`(제출했을 때만), `reasons[]`(지원할 수 없는 사유 전부) |
+| `RECRUITING-NOTICE-204` | `GET /api/v2/recruiting/notices/{noticeId}/application-form` | 양식 섹션(COMMON·TRACK+파트, 모든 파트)·문항·선택지와 면접 가능 시간 칸(`interviewSlots`) |
+| `RECRUITING-APPLICATION-202` | `POST /api/v2/recruiting/applications` | `201`, `applicationId`, `applicationState: SUBMITTED`, `appliedTrack` |
+
+지원할 수 없는 사유는 `RecruitingApplicationEligibilityPolicy`가 아래 순서로 모두 모은다. 조회는 사유를 그대로 돌려주고, 제출은 첫 사유의 오류로 거절한다.
+
+| 순서 | 사유 | 조건 | 제출 오류 |
+|---|---|---|---|
+| 1 | `NOT_MY_SCHOOL` | 공고 학교 ≠ 회원 학교 | `409 RECRUITING-0331` |
+| 2 | `APPLICATION_CLOSED` | 회차 OPEN + 양식 PUBLISHED + 서류 접수 기간 안이 아님 | `409 RECRUITING-0332` |
+| 3 | `ALREADY_APPLIED` | 이 공고에 지원서가 있음(철회 포함). 본인 작성 중 지원서는 제외 | `409 RECRUITING-0301` |
+| 4 | `ACTIVE_IN_OTHER_SCHOOL` | 같은 기수 다른 학교(다른 회차)에 막는 지원서 | `409 RECRUITING-0302` |
+| 5 | `ACTIVE_IN_GISU` | 같은 기수 다른 회차에 막는 지원서 | `409 RECRUITING-0303` |
+
+- 이 공고(같은 회차)의 지원서는 `ALREADY_APPLIED`로만 세고 4·5번에서는 뺀다. 다른 학교 지원서는 `[ACTIVE_IN_OTHER_SCHOOL, ACTIVE_IN_GISU]`, 같은 학교 다른 회차 지원서는 `[ACTIVE_IN_GISU]`다.
+- 막는 지원서는 `RecruitingApplication.blocksReapplicationAt(now)`가 판단한다. 작성 중·제출·면접 단계·최종 합격은 막는다(`RecruitingApplicationStatus.blocksReapplication`). 서류·최종 불합격은 그 결과의 발표 시각 전까지 막고(`RecruitingRound.isDocumentResultPublishedAt`·`isFinalResultPublishedAt`), 발표 시각이 비어 있으면 계속 막는다. 접수가 끝난 회차에 남은 작성 중 지원서는 막지 않는다.
+- 같은 사람은 회원 ID 또는 정규화 이메일이 같은 지원서다(`listByGisuIdAndApplicant`).
+- 같은 공고에 v1로 만든 본인 작성 중 지원서가 있으면 그 지원서를 이어서 제출한다. 이름·이메일은 회원 정보로, 희망 파트와 답변은 요청 값으로 바꾼다.
+- 공고는 `RecruitingNoticeV2Finder`로 찾으므로 탭에 보이지 않는 공고는 `404 RECRUITING-0002`다. 다른 학교 공고는 지원 가능 여부 조회·제출에서는 `NOT_MY_SCHOOL` 사유이고, 양식 조회에서는 공고 본문과 같이 `404`다(`RecruitingNoticeV2Finder.getVisibleNoticeOfSchool`). 양식 조회는 마감 공고에 `409 RECRUITING-0332`를 반환한다. 마감 판정은 정책과 같은 `RecruitingApplicationForm.isAcceptingAt`이다.
+- 제출은 요청 시각을 한 번 잡아 판단과 제출 시각(`submittedAt`)에 같은 값을 쓴다. 지원자 락(`lockNewApplicant`)을 잡은 뒤 같은 기수 지원서를 읽는다. 동시에 두 번 보내도 지원서는 하나이고 다른 요청은 `409 RECRUITING-0301` 또는 `0322`다. DB 유니크 충돌도 새 지원서 저장(`saveNew`)에서 `409 RECRUITING-0301`로 바꾼다.
+- 판정 뒤 운영진이 회차를 마감해 form이 닫히면 form 응답 생성·답변 저장·제출에서 나오는 `409 FORM-0028`을 `409 RECRUITING-0332`로 바꾼다(`RecruitingApplicationFormResponseWriter`). 다른 form 오류는 그대로이고, 회차 행은 잠그지 않으며 트랜잭션 전체가 롤백된다.
+- 답변 목록(`selectedOptionIds`·`fileIds`·`times`)에 빈 값이 있으면 요청 검증에서 `400 COMMON-400`이다. 답변은 form에 넘기기 전에 `RecruitingApplicationAnswerGuard`가 본다: 고른 파트 밖 문항 `400 RECRUITING-0324`, 면접 칸 밖 시각 `400 RECRUITING-0333`, 포트폴리오가 아닌 파일 `403 STORAGE-0016`. 형식·필수 문항은 form이 본다(필수 누락 `400 FORM-0010`). 실패하면 지원서·form 응답·답변을 하나도 남기지 않는다.
+- 체크박스 문항에 같은 선택지 ID를 두 번 보내면 form에 넘기기 전에 한 번으로 줄인다(`RecruitingApplicationQuestionScopeInfo.withoutRepeatedCheckboxOptions`). 라디오처럼 하나만 고르는 문항의 중복은 그대로 넘겨 `400 FORM-0023`이다.
+- 면접 가능 시간 칸(`RecruitingInterviewSlots`)은 회차 면접 기간의 날짜마다 한국 시간 09:00~20:00을 30분으로 나눈 칸 중 면접 기간 안에 완전히 들어가는 칸의 시작 시각이다(첫날은 시작 시각부터, 마지막 날은 칸 끝이 종료 시각을 넘지 않는 칸까지). 면접이 없는 회차는 칸이 없다. 양식 조회의 `interviewSlots`와 제출 검사(`0333`)가 같은 계산을 쓴다.
+- 지원자에게 보이는 결과는 `RecruitingApplicantResult.of(status, round, now)`가 발표 시각을 반영해 `PENDING`·`ACCEPTED`·`REJECTED`로 계산한다. 발표 시각 정각부터 발표 후다. 작성 중·철회 지원서는 지원자 화면에 나오지 않으므로 계산하지 않는다(`400 RECRUITING-0300`). 부르는 쪽이 미리 거른다.
+- 면접 쪽은 `GetRecruitingApplicationInterviewAvailabilityUseCase.getByApplicationId`로 제출한 지원서의 면접 가능 시간(SCHEDULE 답, 같은 시각은 한 번, 오름차순)을 읽는다. 웹 API는 없고 권한 검사는 부르는 쪽이 한다.
+- 운영 확인: 발표 시각이 비어 있는 회차의 불합격 지원서는 같은 기수 재지원을 계속 막는다. 회차 발행 때 발표 시각이 필수인지 확인한다.
+
+`RecruitingApplicationV2Controller`가 `GetRecruitingApplicationEligibilityUseCase`와 `SubmitRecruitingApplicationV2UseCase`를, `RecruitingNoticeV2Controller`가 `GetRecruitingApplicationFormV2UseCase`를 호출한다. `RecruitingApplicationEligibilityEvaluator`가 회원 → 지원자, 공고 ID → 공고, 같은 기수 지원서 → 정책 순서로 판단 재료를 모으고, `RecruitingApplicationV2CommandService`는 제출 순서만 잡는다.
+
+### V2 내 지원서
+
+로그인 회원이 제출한 지원서와 그 답변을 본다. 기수·학교와 상관없이 내가 제출한 지원서를 모두 보여 주며, v1로 낸 지원서와 지난 기수·전학 전 학교 지원서도 들어간다.
+
+| operationId | API | 응답 |
+|---|---|---|
+| `RECRUITING-APPLICATION-203` | `GET /api/v2/recruiting/applications` | `applications[]`: `applicationId`, `submittedAt`, `result`, `noticeStatus`, `notice`(마감 공고 카드 모양) |
+| `RECRUITING-APPLICATION-204` | `GET /api/v2/recruiting/applications/{applicationId}` | `applicationId`, `appliedTrack`(1지망), `submittedAt`, `result`, `noticeStatus`, `notice`(공고 본문 모양) |
+| `RECRUITING-APPLICATION-205` | `GET /api/v2/recruiting/applications/{applicationId}/answers` | 공고·학교·지원 파트, `interviewSlots`, 지원서 양식 모양의 `sections[].questions[].answer` |
+
+- 보이는 지원서는 `RecruitingApplication.isShownToApplicant(memberId)`가 판단한다. 본인 지원서이고, 지원자 상태가 `SUBMITTED`(작성 중·철회가 아님)이며, 회차가 지워지지 않았어야 한다. 결과(`RecruitingApplicantResult.of`)를 계산하기 전에 거른다. 그러지 않으면 작성 중·철회 지원서 하나 때문에 목록 전체가 `400 RECRUITING-0300`으로 실패한다.
+- 없는 지원서, 남의 지원서, 작성 중·철회 지원서, 지워진 회차의 지원서는 모두 `404 RECRUITING-0004`로 같은 응답이다. 답변 조회는 지원서에 연결된 form 응답의 ID·폼 ID·응답자가 지원서와 다를 때도 같은 404다(`isAnsweredBy`).
+- 목록은 제출 시각이 늦은 것부터 정렬한다. 제출 시각이 같으면 ID가 큰 것이 먼저이고, 제출 시각이 없으면 맨 뒤다(`RecruitingApplication.NEWEST_SUBMITTED_FIRST`). 공고 칩(`noticeStatus`, `RecruitingNoticeStatus`)은 공고 탭과 같은 `RecruitingRound.isClosedAt(now)`로 `OPEN`·`CLOSED`를 정한다. 공고 값은 지금 회차 값이다.
+- 학교는 지원한 회차 시즌의 `schoolId`로 학교 원장(`GetSchoolUseCase.listDetailsByIds`)을 한 번에 읽는다(`RecruitingApplicationSchoolReader`). 이 조회는 기수 참여(`gisu_school_participation`)·지부 배정을 조건으로 하지 않는다. 그래서 학교가 기수 참여에서 빠지거나 지부 배정이 풀려도 이름과 로고가 그대로 보인다. 회원의 지금 학교도 보지 않으므로 전학한 회원에게도 원래 학교가 보인다. 학교 행 자체가 없으면 학교 이름·로고만 `null`로 두고 지원서는 그대로 보인다.
+- 답변의 섹션은 공통 섹션과 지원한 파트(1지망·2지망) 섹션이다(`RecruitingApplicationFormSectionAssembler.assembleFor`). 문항은 지금 활성 문항이 아니라 내가 답한 문항이다(`GetFormUseCase.getFormWithStructureByQuestionIds`). 화면에 나오는 섹션의 답만 파일을 읽고 조립한다. 지원 파트 밖 섹션에 남은 파일은 서명하지 않는다.
+- 답이 하나도 없는 지원서는 form이 모든 섹션을 문항 없이 돌려준다. 그래서 공통·지원 파트 섹션이 빈 채로 나온다. 답이 하나라도 있으면 답한 문항이 없는 섹션은 빠진다. v1·v2 제출은 허용 문항의 빈 답을 저장하므로 실제로는 거의 생기지 않는다. 지금 동작 그대로 둔다.
+- 지워진 선택지는 답할 때 남긴 내용과 `optionId: null`로 준다. 제출 뒤 지운 첨부 파일은 `deleted: true`이고 이름·주소는 `null`이다. 파일은 답 전체에서 ID를 모아 `GetFileUseCase.findAllByIds`로 한 번에 읽는다(`RecruitingAnswerFileReader`).
+- 면접 칸(`interviewSlots`)은 지금 회차 기준으로 지원서 양식 조회와 같은 계산이다. 고른 시각(`answer.times`)은 칸 밖이어도 모두 오름차순으로 준다.
+- 쿼리 수는 지원서 수·문항 수와 상관없이 고정이다. 목록과 상세는 각각 4번, 답변은 13번이다. 자동 테스트가 아니라 통합 테스트를 돌릴 때의 SQL 로그(`LOGGING_LEVEL_ORG_HIBERNATE_SQL=DEBUG`)로 한 번 확인했다.
+
+`RecruitingMyApplicationV2Controller`가 `ListMyRecruitingApplicationsV2UseCase`, `GetMyRecruitingApplicationV2UseCase`, `GetMyRecruitingApplicationAnswersV2UseCase`를 호출한다. `RecruitingMyApplicationV2QueryService`와 `RecruitingSubmittedAnswersV2QueryService`는 순서만 잡는다. 실제 일은 아래 컴포넌트가 나눠 맡는다.
+
+- 보이는 지원서 읽기: `RecruitingMyApplicationReader`
+- 학교 읽기: `RecruitingApplicationSchoolReader`
+- 파일 읽기: `RecruitingAnswerFileReader`
+- 섹션 조립: `RecruitingApplicationFormSectionAssembler`
+- 답 조립: `RecruitingSubmittedAnswerAssembler`
 
 ### V2 후속 작업
 
@@ -244,9 +335,13 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 ### V2 기수별 커리큘럼
 
-대상 기수의 운영진은 목록과 상세를 조회할 수 있다. 파트별 편집 데이터 조회와 저장은 중앙 운영진에게 허용된다. 일반 운영진은 선택한 직책의 `challengerRoleId` 쿼리 값을 보내며, 슈퍼 관리자 모드는 이 값을 생략한다. 파트마다 하나의 커리큘럼이 있으며 화면의 카드는 그 커리큘럼의 주차에 대응한다. 목록은 카드별 워크북·미션 수를, 상세는 워크북별 미션을 제공한다.
+대상 기수의 운영진은 목록과 상세를 조회할 수 있다. 파트별 편집 데이터 조회와 저장은 중앙 운영진에게 허용된다. 일반 운영진은 선택한 직책의 `challengerRoleId` 쿼리 값을 보내며, 슈퍼 관리자 모드는 이 값을 생략한다. 기존 코드 기반 파트 API는 파트마다 커리큘럼 한 건을 관리하고, 화면의 카드는 그 커리큘럼의 주차에 대응한다. 목록은 카드별 워크북·미션 수를, 상세는 워크북별 미션을 제공한다.
 
 파트 저장 시 `weeks`와 `workbooks` 배열 순서가 화면 표시 순서가 된다. 주차 번호와 활동 기간은 배포 일정에 사용된다. 한 요청에서 기존 주차의 번호를 서로 바꿀 수 있으며 최종 번호와 부록 여부가 겹치면 저장이 거부된다. 워크북의 `missions`를 생략하면 기존 미션을 유지하고 빈 배열을 보내면 삭제 가능한 미션을 제거한다. 기존 배포 및 제출 데이터 관련 변경 제한과 `revision` 검증을 적용한다.
+
+활동 파트를 등록한 기수는 `GET /api/v2/recruiting/admin/gisus/{gisuId}/activity-parts/{partId}/curriculums`로 조회하고 같은 경로의 `PUT`으로 편집본을 저장한다. 활동 파트는 `curriculums[].workbooks[].missions[]` 구조를 사용한다. 최초 `revision`은 `"0"`이고, 오래된 버전으로 저장하면 `409 CURRICULUM-0040`을 반환한다. 저장된 항목의 UUID는 이후 수정에서 유지하며 배열 순서와 누락된 항목의 삭제를 반영한다. 최고 관리자와 중앙 운영진은 편집할 수 있고, 대상 기수 지부장과 학교 운영진은 조회할 수 있다.
+
+같은 경로의 `POST .../curriculums/publish`로 현재 편집본의 `revision`을 보내면 다음 날 한국 시간 00:00 반영을 예약한다. 응답은 `revision`, `updatedAt`, `requestedAt`, `effectiveAt`을 제공한다. 같은 버전으로 재요청하면 기존 예약을 돌려준다. 목록의 `currentPublication`과 `pendingPublication`으로 현재 공개 버전과 예약 버전을 확인한다. 편집 권한이 없는 운영진에게는 반영 시각이 지난 게시본만 내려준다.
 
 ## GraphQL API
 

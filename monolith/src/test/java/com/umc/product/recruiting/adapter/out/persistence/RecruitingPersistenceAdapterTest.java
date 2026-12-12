@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,6 +21,8 @@ import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
+import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
+import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 import com.umc.product.support.PersistenceAdapterTest;
 
 import ch.qos.logback.classic.Level;
@@ -268,6 +271,73 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
             "identity.passed@example.com",
             null
         )).isTrue();
+    }
+
+    @Test
+    @DisplayName("같은 기수 지원자 지원서는 회원 ID나 이메일이 같으면 상태·학교와 관계없이 모두 조회한다")
+    void listByGisuIdAndApplicantMatchesMemberIdOrEmail() {
+        RecruitingGraph sameEmail = persistApplicationGraph(
+            1L,
+            10L,
+            1,
+            "gisu:mine",
+            RecruitingApplicationStatus.DOCUMENT_FAILED
+        );
+        RecruitingGraph sameMember = persistApplicationGraph(
+            1L,
+            11L,
+            1,
+            "gisu:renamed",
+            RecruitingApplicationStatus.DRAFT
+        );
+        persistApplicationGraph(1L, 10L, 2, "gisu:other", RecruitingApplicationStatus.SUBMITTED);
+        persistApplicationGraph(2L, 10L, 1, "gisu:mine", RecruitingApplicationStatus.SUBMITTED);
+        em.flush();
+        em.clear();
+
+        List<RecruitingApplication> result = applicationAdapter.listByGisuIdAndApplicant(
+            1L,
+            sameMember.application().getApplicantMemberId(),
+            "gisu.mine@example.com"
+        );
+
+        assertThat(result)
+            .extracting(RecruitingApplication::getId)
+            .containsExactly(sameEmail.application().getId(), sameMember.application().getId());
+        assertThat(result)
+            .extracting(application -> application.getRound().getSeason().getSchoolId())
+            .containsExactly(10L, 11L);
+    }
+
+    @Test
+    @DisplayName("새 지원서 저장에서 같은 회차·같은 회원의 지원서가 이미 있으면 409 RECRUITING-0301로 바꾼다")
+    void saveNewTranslatesDuplicateApplicantToConflict() {
+        RecruitingGraph existing = persistApplicationGraph(
+            1L,
+            10L,
+            1,
+            "duplicate:first",
+            RecruitingApplicationStatus.SUBMITTED
+        );
+        em.flush();
+        RecruitingApplication duplicate = RecruitingApplication.createMemberDraft(
+            existing.form(),
+            99_999L,
+            existing.application().getApplicantMemberId(),
+            RecruitingApplicantProfile.create(
+                existing.round(),
+                "중복지원자",
+                RecruitingApplicantEmail.from("duplicate.second@example.com"),
+                ChallengerTrack.WEB_PRODUCT_ENGINEER,
+                null
+            ),
+            "Z9Z9Z9"
+        );
+
+        assertThatThrownBy(() -> applicationAdapter.saveNew(duplicate))
+            .isInstanceOf(RecruitingDomainException.class)
+            .extracting("baseCode")
+            .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_ALREADY_EXISTS);
     }
 
     @Test

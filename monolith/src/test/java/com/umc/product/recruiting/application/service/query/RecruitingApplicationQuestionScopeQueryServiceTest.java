@@ -15,10 +15,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
+import com.umc.product.form.application.port.in.command.dto.AnswerCommand;
 import com.umc.product.form.application.port.in.query.GetFormUseCase;
 import com.umc.product.form.application.port.in.query.dto.FormWithStructureInfo;
 import com.umc.product.form.application.port.in.query.dto.FormWithStructureInfo.QuestionWithOptions;
 import com.umc.product.form.application.port.in.query.dto.FormWithStructureInfo.SectionWithQuestions;
+import com.umc.product.form.domain.enums.QuestionType;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationQuestionScopeInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingFormSectionPolicyPort;
@@ -66,6 +68,37 @@ class RecruitingApplicationQuestionScopeQueryServiceTest {
         assertThat(result.requiredQuestionIds()).containsExactlyInAnyOrder(1L, 3L);
     }
 
+    @Test
+    @DisplayName("체크박스 답의 같은 선택지는 한 번으로 줄이고, 라디오 답의 중복은 form이 400으로 거절하도록 그대로 둔다")
+    void collapsesRepeatedCheckboxOptionsOnly() {
+        // given
+        RecruitingApplicationForm form = applicationForm();
+        given(loadApplicationFormPort.getById(100L)).willReturn(form);
+        given(loadPolicyPort.listByApplicationFormId(100L)).willReturn(List.of(
+            RecruitingFormSectionPolicy.createCommon(form, 10L)
+        ));
+        given(getFormUseCase.getFormWithStructure(500L)).willReturn(FormWithStructureInfo.builder()
+            .formId(500L)
+            .sections(List.of(section(
+                10L,
+                question(1L, QuestionType.CHECKBOX),
+                question(2L, QuestionType.RADIO)
+            )))
+            .build());
+        RecruitingApplicationQuestionScopeInfo scope = sut.getQuestionScope(100L, ChallengerTrack.PLAN, null);
+
+        // when
+        List<AnswerCommand> answers = scope.withoutRepeatedCheckboxOptions(List.of(
+            AnswerCommand.builder().questionId(1L).selectedOptionIds(List.of(7L, 7L, 8L)).build(),
+            AnswerCommand.builder().questionId(2L).selectedOptionIds(List.of(9L, 9L)).build()
+        ));
+
+        // then
+        assertThat(answers)
+            .extracting(AnswerCommand::selectedOptionIds)
+            .containsExactly(List.of(7L, 8L), List.of(9L, 9L));
+    }
+
     private RecruitingApplicationForm applicationForm() {
         RecruitingRound round = RecruitingRound.createRegular(
             RecruitingSeason.create(1L, 10L),
@@ -105,6 +138,14 @@ class RecruitingApplicationQuestionScopeQueryServiceTest {
         return SectionWithQuestions.builder()
             .sectionId(sectionId)
             .questions(List.of(questions))
+            .build();
+    }
+
+    private QuestionWithOptions question(Long questionId, QuestionType type) {
+        return QuestionWithOptions.builder()
+            .questionId(questionId)
+            .type(type)
+            .options(List.of())
             .build();
     }
 

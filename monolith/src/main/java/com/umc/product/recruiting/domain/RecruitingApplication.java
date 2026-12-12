@@ -1,11 +1,14 @@
 package com.umc.product.recruiting.domain;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import com.umc.product.common.BaseEntity;
 import com.umc.product.common.domain.enums.ChallengerTrack;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationRegistrationStatus;
+import com.umc.product.recruiting.domain.enums.RecruitingApplicationState;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
 import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
@@ -51,6 +54,13 @@ import lombok.NoArgsConstructor;
 public class RecruitingApplication extends BaseEntity {
 
     private static final Pattern APPLICATION_KEY_PATTERN = Pattern.compile("[A-Z0-9]{6}");
+
+    /**
+     * 내 지원서 목록 순서. 제출 시각이 늦은 것 먼저, 같으면 ID가 큰 것 먼저, 제출 시각이 없으면 맨 뒤다.
+     */
+    public static final Comparator<RecruitingApplication> NEWEST_SUBMITTED_FIRST = Comparator
+        .comparing(RecruitingApplication::getSubmittedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+        .thenComparing(RecruitingApplication::getId, Comparator.reverseOrder());
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -213,9 +223,16 @@ public class RecruitingApplication extends BaseEntity {
     }
 
     public void submit(Long memberId) {
+        submit(memberId, Instant.now());
+    }
+
+    /**
+     * 요청에서 한 번 잡은 시각을 제출 시각으로 남긴다.
+     */
+    public void submit(Long memberId, Instant submittedAt) {
         validateApplicant(memberId);
         transitionTo(RecruitingApplicationStatus.SUBMITTED, memberId, null);
-        this.submittedAt = Instant.now();
+        this.submittedAt = submittedAt;
     }
 
     public void submitAnonymous(String credentialEmail) {
@@ -280,11 +297,51 @@ public class RecruitingApplication extends BaseEntity {
     }
 
     public boolean allowsReapplication() {
-        return RecruitingApplicationLifecyclePolicy.allowsReapplication(status);
+        return !blocksReapplication();
     }
 
     public boolean blocksReapplication() {
-        return !allowsReapplication();
+        return status.blocksReapplication();
+    }
+
+    /**
+     * 지금 이 지원서가 같은 기수의 다른 지원을 막는지 본다.
+     * 서류·최종 불합격은 그 결과의 발표 전까지 막고(결과를 짐작하지 못하게),
+     * 접수가 끝난 회차에 남은 작성 중 지원서는 막지 않는다(v2에는 철회가 없어 풀 방법이 없으므로).
+     */
+    public boolean blocksReapplicationAt(Instant currentTime) {
+        return switch (status) {
+            case DRAFT -> !round.isClosedAt(currentTime);
+            case DOCUMENT_FAILED -> !round.isDocumentResultPublishedAt(currentTime);
+            case FINAL_FAILED -> !round.isFinalResultPublishedAt(currentTime);
+            default -> status.blocksReapplication();
+        };
+    }
+
+    public boolean isMemberDraftOf(Long memberId) {
+        return status == RecruitingApplicationStatus.DRAFT
+            && memberId != null
+            && memberId.equals(applicantMemberId);
+    }
+
+    /**
+     * 내 지원서 화면에 보이는지 본다. 본인이 제출한 지원서이고 회차가 지워지지 않았을 때만 보인다.
+     * 작성 중·철회 지원서는 지원자에게 없는 것으로 본다({@link RecruitingApplicationState#from}).
+     */
+    public boolean isShownToApplicant(Long memberId) {
+        return memberId != null
+            && memberId.equals(applicantMemberId)
+            && RecruitingApplicationState.from(status) == RecruitingApplicationState.SUBMITTED
+            && !round.isDeleted();
+    }
+
+    /**
+     * 이 지원서에 연결된 form 응답인지 본다. 응답 ID·폼 ID·응답자가 모두 같아야 한다.
+     */
+    public boolean isAnsweredBy(Long answeredFormResponseId, Long answeredFormId, Long respondentMemberId) {
+        return Objects.equals(formResponseId, answeredFormResponseId)
+            && Objects.equals(applicationForm.getFormId(), answeredFormId)
+            && Objects.equals(applicantMemberId, respondentMemberId);
     }
 
     private static void validateRequired(

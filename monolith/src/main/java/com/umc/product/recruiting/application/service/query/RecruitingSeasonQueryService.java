@@ -59,7 +59,6 @@ import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
 import com.umc.product.recruiting.domain.enums.RecruitingRoundPhase;
 import com.umc.product.recruiting.domain.enums.RecruitingRoundSort;
 import com.umc.product.recruiting.domain.enums.RecruitingRoundStatus;
-import com.umc.product.recruiting.domain.enums.RecruitingRoundType;
 
 import lombok.RequiredArgsConstructor;
 
@@ -77,9 +76,7 @@ public class RecruitingSeasonQueryService implements
     private static final Comparator<RecruitingRound> ROUND_ORDER = Comparator
         .comparing((RecruitingRound round) -> round.getSeason().getSchoolId())
         .thenComparing(round -> round.getSeason().getId())
-        .thenComparingInt(round -> round.getType() == RecruitingRoundType.REGULAR ? 0 : 1)
-        .thenComparing(RecruitingRound::getRoundNo)
-        .thenComparing(RecruitingRound::getId);
+        .thenComparing(RecruitingRound.DISPLAY_ORDER);
 
     private final LoadRecruitingSeasonPort loadSeasonPort;
     private final LoadRecruitingSeasonTrackQuotaPort loadQuotaPort;
@@ -393,8 +390,7 @@ public class RecruitingSeasonQueryService implements
         if (phase == RecruitingRoundPhase.OPEN) {
             return round.isLocalApplicationPeriodOpenAt(now, form.getStatus());
         }
-        return round.getStatus() == RecruitingRoundStatus.CLOSED
-            || (round.getDocumentEndAt() != null && !now.isBefore(round.getDocumentEndAt()));
+        return round.isClosedAt(now);
     }
 
     private List<RecruitingRound> listRounds(List<VisibleSeason> visibleSeasons) {

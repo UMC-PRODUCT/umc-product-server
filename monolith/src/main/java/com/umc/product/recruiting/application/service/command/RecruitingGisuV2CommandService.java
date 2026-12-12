@@ -1,5 +1,12 @@
 package com.umc.product.recruiting.application.service.command;
 
+import java.time.Clock;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,9 +18,15 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
+import com.umc.product.recruiting.application.port.in.command.dto.RenameRecruitingActivityPartCommand;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingActivityPartInfo;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuWithPartsInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
 import com.umc.product.recruiting.application.port.out.RecruitingSettingsInitializerPort;
 import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
+import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
+import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,28 +40,80 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     private final LoadRecruitingSeasonPort seasons;
     private final RecruitingSettingsInitializerPort initializers;
     private final RecruitingSettingsRoleSelection roleSelection;
+    private final RecruitingActivityPartPort activityParts;
+    private final Clock clock;
 
     @Override
-    public GisuInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command) {
+    public RecruitingGisuWithPartsInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command, List<String> partNames) {
         var role = roleSelection.selectForGlobalSettings(memberId, challengerRoleId);
         RecruitingSettingsRoleSelection.require(role.centralCore());
+        List<String> names = partNames.stream().map(String::strip).toList();
+        if (names.stream().anyMatch(this::invalidPartName) || new HashSet<>(names).size() != names.size()) {
+            throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
+        }
         Long gisuId = manageGisu.create(command);
+        activityParts.saveAll(gisuId, names);
         if (challengerRoleId != null) {
             initializers.save(gisuId, memberId);
         }
-        return getGisu.getById(gisuId);
+        return RecruitingGisuWithPartsInfo.of(getGisu.getById(gisuId), activityParts.listByGisuId(gisuId));
     }
 
     @Override
-    public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command) {
+    public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command,
+                           List<RenameRecruitingActivityPartCommand> partRenames) {
         requireManager(memberId, gisuId, challengerRoleId);
-        manageGisu.update(gisuId, command);
-        return getGisu.getById(gisuId);
+        boolean revisingGisuInfo = partRenames.isEmpty() || command.generation() != null
+            || command.startAt() != null || command.endAt() != null;
+        if (!partRenames.isEmpty()) {
+            manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
+            requireManager(memberId, gisuId, challengerRoleId);
+        }
+        if (revisingGisuInfo) {
+            manageGisu.update(gisuId, command);
+        }
+        GisuInfo updated = getGisu.getById(gisuId);
+        if (!partRenames.isEmpty()) {
+            renameParts(gisuId, partRenames);
+        }
+        return updated;
+    }
+
+    private void renameParts(Long gisuId, List<RenameRecruitingActivityPartCommand> partRenames) {
+        var current = activityParts.listByGisuIdForUpdate(gisuId).stream()
+            .collect(Collectors.toMap(RecruitingActivityPartInfo::partId, RecruitingActivityPartInfo::name));
+        Map<Long, String> requested = new LinkedHashMap<>();
+        for (var part : partRenames) {
+            String name = part.name().strip();
+            if (!current.containsKey(part.partId())) {
+                throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NOT_FOUND);
+            }
+            if (requested.putIfAbsent(part.partId(), name) != null) {
+                throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID,
+                    "같은 활동 파트는 한 번만 수정할 수 있어요.");
+            }
+        }
+
+        var finalNames = current.entrySet().stream()
+            .map(part -> requested.getOrDefault(part.getKey(), part.getValue())).toList();
+        if (finalNames.stream().anyMatch(this::invalidPartName) || new HashSet<>(finalNames).size() != finalNames.size()) {
+            throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
+        }
+
+        requested.entrySet().removeIf(part -> part.getValue().equals(current.get(part.getKey())));
+        activityParts.renameAll(gisuId, requested);
+    }
+
+    private boolean invalidPartName(String name) {
+        return name.isBlank() || name.indexOf(0) >= 0;
     }
 
     @Override
     public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
         requireManager(memberId, gisuId, challengerRoleId);
+        if (!clock.instant().isBefore(getGisu.getById(gisuId).endAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
+        }
         if (!seasons.listByGisuId(gisuId).isEmpty()) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS,
                 "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요.");
