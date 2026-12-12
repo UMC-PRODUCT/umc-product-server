@@ -1,9 +1,11 @@
 package com.umc.product.community.adapter.in.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.BDDMockito.given;
 
 import java.sql.Connection;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
@@ -51,7 +53,8 @@ class CommunityChatRealtimeExecutorConfigTest {
 
             // then
             assertThat(registry.get("community.chat.realtime.queue.wait").timer().count()).isEqualTo(1);
-            assertThat(registry.get("community.chat.realtime.execution").timer().count()).isEqualTo(1);
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                assertThat(registry.get("community.chat.realtime.execution").timer().count()).isEqualTo(1));
             assertThat(registry.get("community.chat.realtime.jdbc.acquire").timer().count()).isEqualTo(1);
         } finally {
             executor.shutdown();
