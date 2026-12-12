@@ -48,7 +48,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         var role = roleSelection.selectForGlobalSettings(memberId, challengerRoleId);
         RecruitingSettingsRoleSelection.require(role.centralCore());
         List<String> names = partNames.stream().map(String::strip).toList();
-        if (names.stream().anyMatch(String::isBlank) || new HashSet<>(names).size() != names.size()) {
+        if (names.stream().anyMatch(this::invalidPartName) || new HashSet<>(names).size() != names.size()) {
             throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
         }
         Long gisuId = manageGisu.create(command);
@@ -63,7 +63,13 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command,
                            List<RenameRecruitingActivityPartCommand> partRenames) {
         requireManager(memberId, gisuId, challengerRoleId);
-        if (partRenames.isEmpty() || command.generation() != null || command.startAt() != null || command.endAt() != null) {
+        boolean revisingGisuInfo = partRenames.isEmpty() || command.generation() != null
+            || command.startAt() != null || command.endAt() != null;
+        if (!partRenames.isEmpty()) {
+            manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
+            requireManager(memberId, gisuId, challengerRoleId);
+        }
+        if (revisingGisuInfo) {
             manageGisu.update(gisuId, command);
         }
         GisuInfo updated = getGisu.getById(gisuId);
@@ -90,12 +96,16 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
 
         var finalNames = current.entrySet().stream()
             .map(part -> requested.getOrDefault(part.getKey(), part.getValue())).toList();
-        if (finalNames.stream().anyMatch(String::isBlank) || new HashSet<>(finalNames).size() != finalNames.size()) {
+        if (finalNames.stream().anyMatch(this::invalidPartName) || new HashSet<>(finalNames).size() != finalNames.size()) {
             throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
         }
 
         requested.entrySet().removeIf(part -> part.getValue().equals(current.get(part.getKey())));
         activityParts.renameAll(gisuId, requested);
+    }
+
+    private boolean invalidPartName(String name) {
+        return name.isBlank() || name.indexOf(0) >= 0;
     }
 
     @Override

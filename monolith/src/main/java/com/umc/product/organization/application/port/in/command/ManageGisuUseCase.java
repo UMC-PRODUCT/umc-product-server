@@ -9,6 +9,8 @@ public interface ManageGisuUseCase {
 
     void update(Long gisuId, ReviseGisuCommand command);
 
+    void lockForSettingsUpdate(Long gisuId, boolean revisingGisuInfo);
+
     void deleteGisu(Long gisuId);
 
     void deleteGisuForSettings(Long gisuId);

@@ -1,7 +1,9 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,6 +16,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,8 +28,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerPart;
@@ -63,8 +71,14 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ObjectMapper mapper;
 
-    @Autowired
+    @MockitoSpyBean
     private ManageGisuUseCase manageGisu;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private SaveGisuPort saveGisu;
@@ -208,6 +222,49 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("기수 활성화와 경합하면 잠금 획득 후 초기화 권한을 다시 확인한다")
+    void rechecksInitializerAuthorityAfterConcurrentActivation() throws Exception {
+        // given
+        Long memberId = memberFixture.일반("concurrent-gisu-initializer").getId();
+        Long roleId = challengerRoleFixture.중앙운영사무국_총괄(
+            registerChallenger(memberId, gisu), gisu.getId()).getId();
+        var created = createAsMember(memberId, roleId).andExpect(status().isCreated()).andReturn();
+        long targetId = mapper.readTree(created.getResponse().getContentAsString())
+            .path("result").path("gisuId").asLong();
+        activityParts.saveAll(targetId, List.of("PM"));
+        long partId = activityParts.listByGisuId(targetId).getFirst().partId();
+        CountDownLatch renameReachedLock = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            renameReachedLock.countDown();
+            return invocation.callRealMethod();
+        }).when(manageGisu).lockForSettingsUpdate(targetId, false);
+
+        // when
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var activation = new TransactionTemplate(transactionManager);
+            var rename = activation.execute(transaction -> {
+                jdbcTemplate.update("UPDATE gisu SET is_active = true WHERE id = ?", targetId);
+                var pending = executor.submit(() -> mockMvc.perform(
+                    patch(PATH, targetId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .param("challengerRoleId", roleId.toString()).contentType(MediaType.APPLICATION_JSON).content("""
+                            {"parts":[{"partId":%d,"name":"Design"}]}
+                            """.formatted(partId))));
+                try {
+                    assertThat(renameReachedLock.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                return pending;
+            });
+
+            // then
+            rename.get(10, TimeUnit.SECONDS).andExpect(status().isForbidden());
+        }
+        assertThat(activityParts.listByGisuId(targetId).getFirst().name()).isEqualTo("PM");
+    }
+
+    @Test
     @DisplayName("활동 파트 이름을 맞바꿔도 ID와 등록 순서를 유지한다")
     void swapsActivityPartNamesInRegistrationOrder() throws Exception {
         Long adminId = registerSuperAdmin();
@@ -250,7 +307,7 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {" Design ", "   "})
+    @ValueSource(strings = {" Design ", "   ", "PM\\u0000Design"})
     @DisplayName("변경하지 않는 파트와 이름이 겹치거나 새 이름이 비어 있으면 거부한다")
     void rejectsInvalidActivityPartRename(String name) throws Exception {
         Long adminId = registerSuperAdmin();

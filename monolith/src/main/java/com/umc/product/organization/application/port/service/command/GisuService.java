@@ -57,6 +57,15 @@ public class GisuService implements ManageGisuUseCase {
     }
 
     @Override
+    public void lockForSettingsUpdate(Long gisuId, boolean revisingGisuInfo) {
+        // 기수 정보 수정과 같은 순서로 잠근다.
+        if (revisingGisuInfo) {
+            loadGisuPort.lockGenerationChanges();
+        }
+        loadGisuPort.getByIdForUpdate(gisuId);
+    }
+
+    @Override
     public void deleteGisu(Long gisuId) {
         Gisu gisu = loadGisuPort.getById(gisuId);
         validateNoChapters(gisuId);
