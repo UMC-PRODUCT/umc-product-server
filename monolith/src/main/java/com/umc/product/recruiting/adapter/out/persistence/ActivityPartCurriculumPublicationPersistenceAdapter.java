@@ -37,9 +37,12 @@ public class ActivityPartCurriculumPublicationPersistenceAdapter implements Acti
     @Override
     public List<ActivityPartCurriculumPublicationInfo> listCurrentAndPending(Long partId, Instant now) {
         return jdbc.sql("""
-                SELECT DISTINCT ON (effective_at <= :now) snapshot, requested_at, effective_at
-                FROM recruiting_activity_part_curriculum_publication WHERE activity_part_id = :partId
-                ORDER BY (effective_at <= :now), effective_at DESC, id DESC
+                SELECT DISTINCT ON (effective) snapshot, requested_at, effective_at
+                FROM (
+                    SELECT id, snapshot, requested_at, effective_at, effective_at <= :now AS effective
+                    FROM recruiting_activity_part_curriculum_publication WHERE activity_part_id = :partId
+                ) versions
+                ORDER BY effective, effective_at DESC, id DESC
                 """).param("partId", partId).param("now", now.atOffset(ZoneOffset.UTC)).query(this::map).list();
     }
 

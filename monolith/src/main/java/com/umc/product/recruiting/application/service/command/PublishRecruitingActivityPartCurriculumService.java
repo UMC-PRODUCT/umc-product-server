@@ -2,6 +2,7 @@ package com.umc.product.recruiting.application.service.command;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,7 @@ public class PublishRecruitingActivityPartCurriculumService implements PublishRe
                 "저장한 커리큘럼과 워크북, 미션의 이름을 확인해주세요.");
         }
 
-        var now = clock.instant();
+        var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var effectiveAt = now.atZone(KOREA).toLocalDate().plusDays(1).atStartOfDay(KOREA).toInstant();
         var publication = new ActivityPartCurriculumPublicationInfo(draft, now, effectiveAt);
         publications.save(partId, publication);
