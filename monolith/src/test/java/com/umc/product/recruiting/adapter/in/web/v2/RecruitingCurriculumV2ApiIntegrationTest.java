@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChallengerRoleFixture;
@@ -49,6 +50,9 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ChallengerRoleFixture roles;
 
+    @Autowired
+    private RecruitingActivityPartPort activityParts;
+
     private Long gisuId;
 
     private Long adminId;
@@ -65,6 +69,42 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @Test
+    @DisplayName("활동 파트 초안은 주차 없이 저장하고 순서와 버전을 유지한다")
+    void savesActivityPartDraft() throws Exception {
+        String endpoint = activityEndpoint();
+        String draft = """
+            {"revision":"0","curriculums":[{"title":"시니어","workbooks":[
+              {"title":"워크북","missions":[{"title":"미션"}]}
+            ]},{"title":"주니어","workbooks":[]}]}
+            """;
+        var saved = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(draft))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.updatedAt").isNotEmpty())
+            .andExpect(jsonPath("$.result.curriculums[0].title").value("시니어"))
+            .andExpect(jsonPath("$.result.curriculums[0].missionCount").value(1))
+            .andExpect(jsonPath("$.result.curriculums[0].workbooks[0].workbookId").isNotEmpty())
+            .andExpect(jsonPath("$.result.curriculums[1].title").value("주니어")).andReturn();
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(draft))
+            .andExpect(status().isConflict());
+        var result = mapper.readTree(saved.getResponse().getContentAsString()).path("result");
+        var replacement = mapper.createObjectNode().put("revision", result.path("revision").asText());
+        replacement.putArray("curriculums").add(result.path("curriculums").get(1));
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(replacement)))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(endpoint).headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums.length()").value(1))
+            .andExpect(jsonPath("$.result.curriculums[0].curriculumId")
+                .value(result.path("curriculums").get(1).path("curriculumId").asText()));
+    }
+
+    private String activityEndpoint() {
+        activityParts.saveAll(gisuId, List.of("PM"));
+        return path + "/activity-parts/" + activityParts.listByGisuId(gisuId).getFirst().partId() + "/curriculums";
     }
 
     @Test
