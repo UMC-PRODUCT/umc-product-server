@@ -189,6 +189,21 @@ class ProjectApplicationCommandServiceTest {
                 .extracting("baseCode")
                 .isEqualTo(ProjectErrorCode.PROJECT_APPLICATION_MEMBER_ALREADY_IN_TEAM);
         }
+
+        @Test
+        @DisplayName("프로젝트 미참여자는 지원서 초안을 만들 수 없다")
+        void 프로젝트_미참여자는_지원서_초안을_만들_수_없다() {
+            ProjectApplicationForm form = givenCreateApplication(openRound(MatchingType.PLAN_DEVELOPER));
+            given(getChallengerUseCase.getByMemberIdAndGisuId(APPLICANT_MEMBER_ID, form.getProject().getGisuId()))
+                .willReturn(ChallengerInfo.builder().part(ChallengerPart.WEB).projectNonParticipant(true).build());
+
+            assertThatThrownBy(() -> sut.create(createCommand()))
+                .isInstanceOf(ProjectDomainException.class)
+                .extracting("baseCode")
+                .isEqualTo(ProjectErrorCode.PROJECT_APPLICATION_PARTICIPATION_EXCLUDED);
+
+            then(manageFormResponseUseCase).shouldHaveNoInteractions();
+        }
     }
 
     @Nested
@@ -418,6 +433,30 @@ class ProjectApplicationCommandServiceTest {
 
             then(manageFormResponseUseCase).should(never()).submitDraft(any());
         }
+        @Test
+        @DisplayName("프로젝트 미참여자는 지원서를 제출할 수 없다")
+        void 프로젝트_미참여자는_지원서를_제출할_수_없다() {
+            ProjectApplication application = applicationWithStatus(ProjectApplicationStatus.DRAFT);
+            ReflectionTestUtils.setField(application.getAppliedMatchingRound(), "endsAt", NOW.plusSeconds(43_200));
+            given(loadProjectApplicationPort.findByIdWithDetails(APPLICATION_ID))
+                .willReturn(Optional.of(application));
+            given(getChallengerUseCase.getByMemberIdAndGisuId(APPLICANT_MEMBER_ID,
+                application.getApplicationForm().getProject().getGisuId()))
+                .willReturn(ChallengerInfo.builder().part(ChallengerPart.WEB).projectNonParticipant(true).build());
+
+            assertThatThrownBy(() -> sut.submit(SubmitProjectApplicationCommand.builder()
+                .projectId(PROJECT_ID)
+                .applicationId(APPLICATION_ID)
+                .requesterMemberId(APPLICANT_MEMBER_ID)
+                .build()))
+                .isInstanceOf(ProjectDomainException.class)
+                .extracting("baseCode")
+                .isEqualTo(ProjectErrorCode.PROJECT_APPLICATION_PARTICIPATION_EXCLUDED);
+
+            assertThat(application.getStatus()).isEqualTo(ProjectApplicationStatus.DRAFT);
+            then(manageFormResponseUseCase).shouldHaveNoInteractions();
+        }
+
     }
 
     @Nested
