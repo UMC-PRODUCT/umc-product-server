@@ -22,11 +22,7 @@ import com.umc.product.audit.application.port.in.annotation.Audited;
 import com.umc.product.audit.domain.AuditAction;
 import com.umc.product.authorization.application.port.in.query.GetChallengerRoleUseCase;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
-import com.umc.product.challenger.application.port.in.query.SearchChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerInfo;
-import com.umc.product.challenger.application.port.in.query.dto.SearchChallengerCursorResult;
-import com.umc.product.challenger.application.port.in.query.dto.SearchChallengerItemInfo;
-import com.umc.product.challenger.application.port.in.query.dto.SearchChallengerQuery;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.common.domain.enums.ChallengerStatus;
 import com.umc.product.global.exception.constant.Domain;
@@ -46,7 +42,6 @@ import com.umc.product.project.application.service.policy.AutoDecisionResult;
 import com.umc.product.project.application.service.policy.MatchingDecisionPolicy;
 import com.umc.product.project.application.service.policy.MatchingSchoolContext;
 import com.umc.product.project.application.service.policy.ProjectMatchingChapterResolver;
-import com.umc.product.project.application.service.policy.ProjectMatchingChapterResolver.ChapterTransferDelta;
 import com.umc.product.project.domain.Project;
 import com.umc.product.project.domain.ProjectApplication;
 import com.umc.product.project.domain.ProjectMatchingRound;
@@ -73,7 +68,6 @@ import lombok.extern.slf4j.Slf4j;
 public class ProjectMatchingRoundFinalizationCommandService implements
     AutoDecideProjectMatchingRoundUseCase {
 
-    private static final int RANDOM_ASSIGNMENT_SEARCH_PAGE_SIZE = 500;
     // 랜덤 매칭 개발자 배정은 WEB_PRODUCT_ENGINEER·MOBILE_PRODUCT_ENGINEER만 대상으로 하며, 과거 개발 파트는 조회에서만 지원한다.
     private static final Set<ChallengerPart> RANDOM_ASSIGNMENT_DEVELOPER_PARTS = Set.of(
         ChallengerPart.WEB_PRODUCT_ENGINEER,
@@ -93,7 +87,6 @@ public class ProjectMatchingRoundFinalizationCommandService implements
     private final GetChallengerRoleUseCase getChallengerRoleUseCase;
     private final GetChallengerUseCase getChallengerUseCase;
     private final GetMemberUseCase getMemberUseCase;
-    private final SearchChallengerUseCase searchChallengerUseCase;
     private final ProjectMatchingChapterResolver matchingChapterResolver;
     private final ScheduleRandomMatchingPort scheduleRandomMatchingPort;
     private final GetChapterUseCase getChapterUseCase;
@@ -374,7 +367,7 @@ public class ProjectMatchingRoundFinalizationCommandService implements
         Set<Long> alreadyMatchedMemberIds = new HashSet<>(loadProjectMemberPort.listAssignedMemberIdsByGisuId(gisuId));
 
         List<RandomAssignmentCandidate> candidates = new ArrayList<>(
-            listActiveChallengersInChapter(gisuId, round.getChapterId())
+            listRandomAssignmentCandidates(gisuId, round.getChapterId())
         );
         Set<Long> candidateMemberIds = candidates.stream()
             .map(RandomAssignmentCandidate::memberId).collect(Collectors.toSet());
@@ -449,58 +442,16 @@ public class ProjectMatchingRoundFinalizationCommandService implements
     }
 
     /**
-     * 매칭 지부 이동을 반영해 해당 기수·지부의 ACTIVE 챌린저 후보를 구성한다.
-     * 학교 기준 지부 목록에서 전출자를 제외하고 전입자를 추가하며, 같은 회원은 한 번만 포함한다.
+     * 매칭 지부 이동을 반영한 뒤 해당 기수의 활동 중인 챌린저에서 프로젝트 미참여자를 제외한다.
      */
-    private List<RandomAssignmentCandidate> listActiveChallengersInChapter(Long gisuId, Long chapterId) {
-        ChapterTransferDelta delta = matchingChapterResolver.deltaOf(chapterId);
-
-        List<RandomAssignmentCandidate> candidates = new ArrayList<>();
-        Set<Long> addedMemberIds = new HashSet<>();
-        for (SearchChallengerItemInfo info : searchActiveChallengersBySchoolChapter(gisuId, chapterId)) {
-            if (!delta.outboundMemberIds().contains(info.memberId()) && addedMemberIds.add(info.memberId())) {
-                candidates.add(new RandomAssignmentCandidate(info.memberId(), info.part()));
-            }
-        }
-        for (ChallengerInfo inbound : delta.inboundChallengers()) {
-            if (inbound.challengerStatus() == ChallengerStatus.ACTIVE && addedMemberIds.add(inbound.memberId())) {
-                candidates.add(new RandomAssignmentCandidate(inbound.memberId(), inbound.part()));
-            }
-        }
-        return candidates;
-    }
-
-    /**
-     * 해당 기수의 학교 기준 지부에 속한 ACTIVE 챌린저를 조회한다.
-     * 조회 순서대로 배정하지 않도록 모든 페이지를 모은 뒤 호출부에서 후보 순서를 섞는다.
-     */
-    private List<SearchChallengerItemInfo> searchActiveChallengersBySchoolChapter(Long gisuId, Long chapterId) {
-        SearchChallengerQuery query = new SearchChallengerQuery(
-            null,
-            null,
-            null,
-            null,
-            null,
-            chapterId,
-            null,
-            gisuId,
-            List.of(ChallengerStatus.ACTIVE)
-        );
-
-        List<SearchChallengerItemInfo> result = new ArrayList<>();
-        Long cursor = null;
-        boolean hasNext;
-        do {
-            SearchChallengerCursorResult page = searchChallengerUseCase.cursorSearch(
-                query,
-                cursor,
-                RANDOM_ASSIGNMENT_SEARCH_PAGE_SIZE
-            );
-            result.addAll(page.content());
-            cursor = page.nextCursor();
-            hasNext = page.hasNext() && cursor != null;
-        } while (hasNext);
-        return result;
+    private List<RandomAssignmentCandidate> listRandomAssignmentCandidates(Long gisuId, Long chapterId) {
+        return matchingChapterResolver.deltaOf(chapterId)
+            .apply(getChallengerUseCase.listByChapterId(chapterId)).stream()
+            .filter(challenger -> gisuId.equals(challenger.gisuId()))
+            .filter(challenger -> challenger.challengerStatus() == ChallengerStatus.ACTIVE)
+            .filter(challenger -> !challenger.projectNonParticipant())
+            .map(challenger -> new RandomAssignmentCandidate(challenger.memberId(), challenger.part()))
+            .toList();
     }
 
     /**
