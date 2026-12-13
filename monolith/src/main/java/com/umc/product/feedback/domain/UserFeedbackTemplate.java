@@ -1,5 +1,7 @@
 package com.umc.product.feedback.domain;
 
+import java.time.Instant;
+
 import com.umc.product.common.BaseEntity;
 import com.umc.product.feedback.domain.enums.UserFeedbackContext;
 import com.umc.product.feedback.domain.enums.UserFeedbackTargetType;
@@ -43,6 +45,15 @@ public class UserFeedbackTemplate extends BaseEntity {
 
     @Column(nullable = false)
     private boolean isActive;
+
+    @Column(length = 500)
+    private String description;
+
+    private Instant publishAt;
+
+    public boolean isVisibleAt(Instant now) {
+        return isActive && (publishAt == null || !publishAt.isAfter(now));
+    }
 
     public static UserFeedbackTemplate create(UserFeedbackContext context, UserFeedbackTargetType targetType, Long formId) {
         return UserFeedbackTemplate.builder()
