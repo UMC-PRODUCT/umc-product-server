@@ -329,6 +329,53 @@ class ProjectCommandServiceTest {
         }
 
         @Test
+        void 지부장은_본인_지부로_매칭_지부를_옮겨_온_PLAN_챌린저를_PO로_지정할_수_있다() {
+            var command = CreateDraftProjectCommand.builder()
+                .gisuId(1L)
+                .productOwnerMemberId(100L)
+                .requesterMemberId(200L)
+                .build();
+            given(getGisuUseCase.getById(1L)).willReturn(gisuInfo());
+            given(getChallengerUseCase.getByMemberIdAndGisuId(100L, 1L))
+                .willReturn(challengerInfo(100L, ChallengerPart.PLAN));
+            given(getMemberUseCase.getById(100L)).willReturn(memberInfo(10L));
+            given(matchingChapterResolver.findActiveTransfer(100L, 1L)).willReturn(java.util.Optional.of(
+                com.umc.product.project.domain.ProjectMatchingChapterTransfer.create(1L, 100L, 5L, 6L, null, 1L)));
+            given(getChallengerRoleUseCase.findAllByMemberId(200L)).willReturn(java.util.List.of(
+                roleInfo(ChallengerRoleType.CHAPTER_PRESIDENT, OrganizationType.CHAPTER, 6L, 1L)
+            ));
+            given(saveProjectPort.save(any())).willAnswer(inv -> inv.getArgument(0));
+
+            sut.create(command);
+
+            then(saveProjectPort).should().save(org.mockito.ArgumentMatchers.argThat(
+                saved -> saved.getChapterId().equals(6L)));
+        }
+
+        @Test
+        void 원래_지부_지부장은_다른_지부로_매칭_지부를_옮긴_PLAN_챌린저를_PO로_지정할_수_없다() {
+            var command = CreateDraftProjectCommand.builder()
+                .gisuId(1L)
+                .productOwnerMemberId(100L)
+                .requesterMemberId(200L)
+                .build();
+            given(getGisuUseCase.getById(1L)).willReturn(gisuInfo());
+            given(getChallengerUseCase.getByMemberIdAndGisuId(100L, 1L))
+                .willReturn(challengerInfo(100L, ChallengerPart.PLAN));
+            given(getMemberUseCase.getById(100L)).willReturn(memberInfo(10L));
+            given(matchingChapterResolver.findActiveTransfer(100L, 1L)).willReturn(java.util.Optional.of(
+                com.umc.product.project.domain.ProjectMatchingChapterTransfer.create(1L, 100L, 5L, 6L, null, 1L)));
+            given(getChallengerRoleUseCase.findAllByMemberId(200L)).willReturn(java.util.List.of(
+                roleInfo(ChallengerRoleType.CHAPTER_PRESIDENT, OrganizationType.CHAPTER, 5L, 1L)
+            ));
+
+            assertThatThrownBy(() -> sut.create(command))
+                .isInstanceOf(ProjectDomainException.class)
+                .extracting("baseCode")
+                .isEqualTo(ProjectErrorCode.PROJECT_ACCESS_DENIED);
+        }
+
+        @Test
         void 학교_회장도_본인_학교의_대리_등록은_거부() {
             var command = CreateDraftProjectCommand.builder()
                 .gisuId(1L)

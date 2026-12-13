@@ -37,6 +37,11 @@ public class ProjectMatchingChapterTransferPersistenceAdapter
     }
 
     @Override
+    public List<ProjectMatchingChapterTransfer> listActiveByGisuId(Long gisuId) {
+        return jpaRepository.findAllByGisuIdAndReleasedAtIsNull(gisuId);
+    }
+
+    @Override
     public ProjectMatchingChapterTransfer save(ProjectMatchingChapterTransfer transfer) {
         return jpaRepository.save(transfer);
     }

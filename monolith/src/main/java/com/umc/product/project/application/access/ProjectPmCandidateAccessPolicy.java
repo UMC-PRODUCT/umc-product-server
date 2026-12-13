@@ -1,5 +1,6 @@
 package com.umc.product.project.application.access;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +40,14 @@ public class ProjectPmCandidateAccessPolicy {
         }
         return new Scope(
             chapters.stream().map(ChapterWithSchoolsInfo::chapterId).collect(Collectors.toSet()),
-            schoolNames(chapters), schoolNames(gisuChapters));
+            schoolChapterIds(gisuChapters), schoolNames(gisuChapters));
+    }
+
+    private static Map<Long, Long> schoolChapterIds(List<ChapterWithSchoolsInfo> chapters) {
+        Map<Long, Long> chapterIdBySchool = new HashMap<>();
+        chapters.forEach(chapter -> chapter.schools()
+            .forEach(school -> chapterIdBySchool.putIfAbsent(school.schoolId(), chapter.chapterId())));
+        return chapterIdBySchool;
     }
 
     private static Map<Long, String> schoolNames(List<ChapterWithSchoolsInfo> chapters) {
@@ -47,6 +55,6 @@ public class ProjectPmCandidateAccessPolicy {
             .collect(Collectors.toMap(SchoolInfo::schoolId, SchoolInfo::schoolName, (first, second) -> first));
     }
 
-    public record Scope(Set<Long> chapterIds, Map<Long, String> accessibleSchoolNames, Map<Long, String> schoolNamesInGisu) {
+    public record Scope(Set<Long> chapterIds, Map<Long, Long> schoolChapterIds, Map<Long, String> schoolNamesInGisu) {
     }
 }

@@ -1,11 +1,10 @@
 package com.umc.product.project.application.service.query;
 
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -44,12 +43,7 @@ public class ProjectPmCandidateQueryService implements SearchProjectPmCandidateU
         if (scope.chapterIds().isEmpty()) {
             return Page.empty(pageable);
         }
-        Set<Long> movedIn = new HashSet<>();
-        Set<Long> movedOut = new HashSet<>();
-        scope.chapterIds().stream().map(matchingChapterResolver::deltaOf).forEach(delta -> {
-            delta.inboundChallengers().forEach(challenger -> movedIn.add(challenger.memberId()));
-            movedOut.addAll(delta.outboundMemberIds());
-        });
+        Map<Long, Long> transferredChapterIds = matchingChapterResolver.activeTransferChapterIds(gisuId);
         var challengers = getChallengerUseCase.listBasicByGisuId(gisuId).stream()
             .filter(challenger -> Objects.equals(challenger.gisuId(), gisuId))
             .filter(challenger -> challenger.part() == ChallengerPart.PLAN
@@ -60,9 +54,8 @@ public class ProjectPmCandidateQueryService implements SearchProjectPmCandidateU
         List<ProjectPmCandidateInfo> candidates = challengers.stream()
             .filter(challenger -> members.containsKey(challenger.memberId()))
             .filter(challenger -> members.get(challenger.memberId()).status() == MemberStatus.ACTIVE)
-            .filter(challenger -> movedIn.contains(challenger.memberId())
-                || (scope.accessibleSchoolNames().containsKey(members.get(challenger.memberId()).schoolId())
-                    && !movedOut.contains(challenger.memberId())))
+            .filter(challenger -> scope.chapterIds().contains(transferredChapterIds.getOrDefault(challenger.memberId(),
+                scope.schoolChapterIds().get(members.get(challenger.memberId()).schoolId()))))
             .map(challenger -> {
                 var member = members.get(challenger.memberId());
                 return new ProjectPmCandidateInfo(member.memberId(), challenger.challengerId(), member.name(),

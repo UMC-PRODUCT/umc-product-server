@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
  * 프로젝트 매칭에서 챌린저가 어느 지부 소속으로 취급되는지 계산합니다.
  * <p>
  * 규칙은 하나입니다. 기수 내 활성 매칭 지부 이동이 있으면 이동지부, 없으면 회원 학교 기준 지부(원지부)입니다.
- * 지원 검증, 지원 가능 플래그, 매칭 통계 모집단, 랜덤매칭 후보는 모두 이 클래스를 통해 지부를 판단해야 하며,
+ * 지원 검증, 지원 가능 플래그, 매칭 통계 모집단, 랜덤매칭 후보, 프로젝트 생성·PM 위임 지부, PM 후보 범위는 모두 이 클래스를 통해 지부를 판단해야 하며,
  * project 도메인 안에서 학교 기준 지부를 직접 계산해 매칭 판단에 쓰지 않습니다.
  */
 @Component
@@ -53,6 +53,15 @@ public class ProjectMatchingChapterResolver {
      */
     public Optional<ProjectMatchingChapterTransfer> findActiveTransfer(Long memberId, Long gisuId) {
         return loadTransferPort.findActiveByGisuIdAndMemberId(gisuId, memberId);
+    }
+
+    /**
+     * 기수 내 활성 이동을 회원 ID → 이동지부 ID 로 모읍니다. 여러 회원의 매칭 지부를 한 번에 계산할 때 원지부와 함께 씁니다.
+     */
+    public Map<Long, Long> activeTransferChapterIds(Long gisuId) {
+        return loadTransferPort.listActiveByGisuId(gisuId).stream()
+            .collect(Collectors.toMap(ProjectMatchingChapterTransfer::getMemberId,
+                ProjectMatchingChapterTransfer::getToChapterId));
     }
 
     /**
