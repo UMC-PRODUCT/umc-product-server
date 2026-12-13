@@ -51,6 +51,12 @@ public class Challenger extends BaseEntity {
     @Column(nullable = false, name = "gisu_id")
     private Long gisuId;
 
+    /**
+     * 프로젝트 미참여로 지정하면 true, 지정하지 않았거나 해제하면 null입니다.
+     */
+    @Column(name = "project_non_participant")
+    private Boolean projectNonParticipant;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, name = "status")
     private ChallengerStatus status;
@@ -153,5 +159,19 @@ public class Challenger extends BaseEntity {
         this.status = newStatus;
         this.modifiedBy = modifiedBy;
         this.modificationReason = reason;
+    }
+
+    /**
+     * 챌린저가 프로젝트 미참여자로 지정되었는지 확인합니다.
+     */
+    public boolean isProjectNonParticipant() {
+        return Boolean.TRUE.equals(projectNonParticipant);
+    }
+
+    /**
+     * 챌린저를 프로젝트 미참여자로 지정하거나 지정 해제합니다.
+     */
+    public void changeProjectNonParticipation(boolean nonParticipant) {
+        this.projectNonParticipant = nonParticipant ? Boolean.TRUE : null;
     }
 }
