@@ -533,7 +533,7 @@ public class ProjectMatchingRoundFinalizationCommandService implements
     private boolean isRandomAssignmentPart(ChallengerPart part, MatchingType type) {
         return switch (type) {
             case PLAN_DESIGN -> part == ChallengerPart.DESIGN;
-            case PLAN_DEVELOPER -> RANDOM_ASSIGNMENT_DEVELOPER_PARTS.contains(part);
+            case PLAN_DEVELOPER -> part != null && RANDOM_ASSIGNMENT_DEVELOPER_PARTS.contains(part);
         };
     }
 
