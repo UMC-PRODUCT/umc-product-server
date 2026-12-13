@@ -141,6 +141,8 @@ public enum ProjectErrorCode implements BaseCode {
         "선택한 매칭 차수가 프로젝트 지부의 차수가 아니에요. 매칭 차수를 다시 선택해주세요."),
     PROJECT_APPLICATION_APPROVAL_CONFLICT(HttpStatus.CONFLICT, "PROJECT-0219",
         "이미 팀에 배정되었거나 다른 합격 내역이 있어 합격 처리할 수 없어요."),
+    PROJECT_APPLICATION_PARTICIPATION_EXCLUDED(HttpStatus.FORBIDDEN, "PROJECT-0220",
+        "해당 기수의 프로젝트 참여자가 아니에요."),
 
     // ProjectMatchingChapterTransfer
     CHAPTER_TRANSFER_NOT_FOUND(HttpStatus.NOT_FOUND, "PROJECT-0400", "매칭 지부 이동 기록을 찾을 수 없어요. 선택한 기록을 확인해주세요."),

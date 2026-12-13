@@ -116,6 +116,11 @@ public interface GetChallengerUseCase {
     List<ChallengerInfo> getAllByGisuId(Long gisuId);
 
     /**
+     * 기수 ID로 챌린저 목록을 조회한다. 별도 상벌점 조회는 생략한다.
+     */
+    List<ChallengerInfo> listByGisuId(Long gisuId);
+
+    /**
      * 지부 ID로 해당 지부에 속한 모든 챌린저 정보 조회 (상벌점 제외)
      * <p>
      * 지부의 기수와 일치하고, 회원의 학교가 해당 지부 소속 학교에 포함되는 챌린저를 반환합니다.

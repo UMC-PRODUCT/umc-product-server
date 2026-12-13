@@ -309,6 +309,37 @@ class ProjectStatisticsQueryServiceTest {
     }
 
     @Test
+    @DisplayName("프로젝트 미참여자는 차수별 매칭 대기 인원에서 제외한다")
+    void 프로젝트_미참여자는_차수별_매칭_대기_인원에서_제외한다() {
+        // given
+        given(getChallengerUseCase.listByChapterId(CHAPTER_ID))
+            .willReturn(List.of(challenger(1L, ChallengerPart.WEB), nonParticipant(2L)));
+
+        // when
+        var result = sut.getMatchingStatisticsByChapterId(CHAPTER_ID);
+
+        // then
+        assertThat(result.roundMatchingStatistics()).extracting("availableMemberCount")
+            .containsExactly(1L, 1L, 1L);
+    }
+
+    @Test
+    @DisplayName("프로젝트 미참여자는 학교별 매칭 대상 총원에서 제외한다")
+    void 프로젝트_미참여자는_학교별_매칭_대상_총원에서_제외한다() {
+        // given
+        given(getChallengerUseCase.listByChapterId(CHAPTER_ID))
+            .willReturn(List.of(challenger(1L, ChallengerPart.WEB), nonParticipant(2L)));
+        given(getMemberUseCase.findAllSchoolIdsByIds(any())).willReturn(Map.of(1L, 501L, 2L, 501L));
+
+        // when
+        var result = sut.getMatchingStatisticsByChapterId(CHAPTER_ID);
+
+        // then
+        assertThat(result.schoolMatchingStatistics()).extracting("schoolId", "totalMemberCount")
+            .contains(tuple(501L, 1L));
+    }
+
+    @Test
     @DisplayName("디자인 매칭 통계는 개발 차수·인원·TO를 제외하고 지원 통계와 같은 유형을 선택한다")
     void 디자인_매칭_통계_유형_분리() {
         // given
@@ -473,6 +504,37 @@ class ProjectStatisticsQueryServiceTest {
             .extracting(ApplicationPhaseCountInfo::applicantCount).containsExactly(1L, 1L, 0L);
         assertThat(result.summary().projectRoundStatistics().get(1).rounds())
             .extracting(ApplicationPhaseCountInfo::applicantCount).containsExactly(2L, 0L, 0L);
+    }
+
+    @Test
+    @DisplayName("프로젝트 미참여자는 차수별 지원 가능 인원에서 제외한다")
+    void 프로젝트_미참여자는_차수별_지원_가능_인원에서_제외한다() {
+        // given
+        given(getChallengerUseCase.listByChapterId(CHAPTER_ID))
+            .willReturn(List.of(challenger(1L, ChallengerPart.WEB), nonParticipant(2L)));
+
+        // when
+        var result = sut.getApplicationStatisticsByChapterId(CHAPTER_ID, REQUESTER_ID);
+
+        // then
+        assertThat(result.summary().roundApplicationStatistics())
+            .extracting(RoundApplicationStatisticsInfo::availableMemberCount).containsExactly(1L, 1L, 1L);
+    }
+
+    @Test
+    @DisplayName("프로젝트 미참여자는 학교별 지원 가능 총원에서 제외한다")
+    void 프로젝트_미참여자는_학교별_지원_가능_총원에서_제외한다() {
+        // given
+        given(getChallengerUseCase.listByChapterId(CHAPTER_ID))
+            .willReturn(List.of(challenger(1L, ChallengerPart.WEB), nonParticipant(2L)));
+        given(getMemberUseCase.findAllSchoolIdsByIds(any())).willReturn(Map.of(1L, 501L, 2L, 501L));
+
+        // when
+        var result = sut.getApplicationStatisticsByChapterId(CHAPTER_ID, REQUESTER_ID);
+
+        // then
+        assertThat(result.summary().schoolApplicationStatistics()).extracting("schoolId", "totalMemberCount")
+            .contains(tuple(501L, 1L));
     }
 
     @Test
@@ -863,6 +925,11 @@ class ProjectStatisticsQueryServiceTest {
     private static ChallengerInfo challenger(Long memberId, ChallengerPart part) {
         return ChallengerInfo.builder().memberId(memberId).gisuId(GISU_ID).part(part)
             .challengerStatus(ChallengerStatus.ACTIVE).build();
+    }
+
+    private static ChallengerInfo nonParticipant(Long memberId) {
+        return ChallengerInfo.builder().memberId(memberId).gisuId(GISU_ID).part(ChallengerPart.WEB)
+            .challengerStatus(ChallengerStatus.ACTIVE).projectNonParticipant(true).build();
     }
 
     private static ProjectStatisticsApplicationRow application(Long projectId, Long memberId, Long roundId,
