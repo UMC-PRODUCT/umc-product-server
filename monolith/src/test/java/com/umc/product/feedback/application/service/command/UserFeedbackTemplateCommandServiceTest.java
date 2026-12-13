@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.inOrder;
 
 import java.time.Instant;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -123,11 +125,12 @@ class UserFeedbackTemplateCommandServiceTest {
         sut.delete(new DeleteUserFeedbackTemplateCommand(MEMBER_ID, TEMPLATE_ID));
 
         // Then
-        then(saveUserFeedbackTemplatePort).should().deleteById(TEMPLATE_ID);
-        then(manageFormUseCase).should().deleteForm(DeleteFormCommand.builder()
+        InOrder deletionOrder = inOrder(manageFormUseCase, saveUserFeedbackTemplatePort);
+        then(manageFormUseCase).should(deletionOrder).deleteForm(DeleteFormCommand.builder()
             .formId(FORM_ID)
             .requesterMemberId(MEMBER_ID)
             .build());
+        then(saveUserFeedbackTemplatePort).should(deletionOrder).deleteById(TEMPLATE_ID);
     }
 
     @Test

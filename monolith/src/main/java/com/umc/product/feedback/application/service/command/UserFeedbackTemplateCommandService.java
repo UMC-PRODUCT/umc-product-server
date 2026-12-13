@@ -124,11 +124,12 @@ public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTem
             throw new FeedbackDomainException(FeedbackErrorCode.USER_FEEDBACK_TEMPLATE_HAS_RESPONSES);
         }
 
-        saveUserFeedbackTemplatePort.deleteById(command.templateId());
         manageFormUseCase.deleteForm(DeleteFormCommand.builder()
             .formId(formId)
             .requesterMemberId(command.requesterMemberId())
             .build());
+
+        saveUserFeedbackTemplatePort.deleteById(command.templateId());
     }
 
     private void requireSuperAdmin(Long requesterMemberId) {
