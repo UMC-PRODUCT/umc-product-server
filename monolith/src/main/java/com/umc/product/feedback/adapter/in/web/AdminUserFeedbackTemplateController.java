@@ -3,6 +3,7 @@ package com.umc.product.feedback.adapter.in.web;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,8 @@ import com.umc.product.feedback.adapter.in.web.dto.request.ChangeUserFeedbackTem
 import com.umc.product.feedback.adapter.in.web.dto.request.CreateUserFeedbackTemplateRequest;
 import com.umc.product.feedback.application.port.in.command.ChangeUserFeedbackTemplateVisibilityUseCase;
 import com.umc.product.feedback.application.port.in.command.CreateUserFeedbackTemplateUseCase;
+import com.umc.product.feedback.application.port.in.command.DeleteUserFeedbackTemplateUseCase;
+import com.umc.product.feedback.application.port.in.command.dto.DeleteUserFeedbackTemplateCommand;
 import com.umc.product.feedback.application.port.in.query.ListAdminUserFeedbackTemplatesUseCase;
 import com.umc.product.feedback.application.port.in.query.dto.AdminUserFeedbackTemplateInfo;
 import com.umc.product.feedback.application.port.in.query.dto.UserFeedbackTemplateVisibilityInfo;
@@ -36,6 +39,7 @@ public class AdminUserFeedbackTemplateController {
     private final ListAdminUserFeedbackTemplatesUseCase listAdminUserFeedbackTemplatesUseCase;
     private final CreateUserFeedbackTemplateUseCase createUserFeedbackTemplateUseCase;
     private final ChangeUserFeedbackTemplateVisibilityUseCase changeUserFeedbackTemplateVisibilityUseCase;
+    private final DeleteUserFeedbackTemplateUseCase deleteUserFeedbackTemplateUseCase;
 
     @GetMapping
     @Operation(summary = "만족도 조사 목록 조회", description = "SUPER_ADMIN 전용. 등록일 내림차순으로 조회.")
@@ -63,5 +67,12 @@ public class AdminUserFeedbackTemplateController {
         return changeUserFeedbackTemplateVisibilityUseCase.changeVisibility(
             request.toCommand(memberPrincipal.getMemberId(), templateId)
         );
+    }
+
+    @DeleteMapping("/{templateId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "만족도 조사 삭제", description = "SUPER_ADMIN 전용. 응답이 없는 설문만 삭제.")
+    public void deleteTemplate(@CurrentMember MemberPrincipal memberPrincipal, @PathVariable Long templateId) {
+        deleteUserFeedbackTemplateUseCase.delete(new DeleteUserFeedbackTemplateCommand(memberPrincipal.getMemberId(), templateId));
     }
 }

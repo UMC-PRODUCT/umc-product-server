@@ -41,4 +41,9 @@ public class UserFeedbackTemplatePersistenceAdapter implements LoadUserFeedbackT
     public UserFeedbackTemplate save(UserFeedbackTemplate template) {
         return repository.save(template);
     }
+
+    @Override
+    public void deleteById(Long templateId) {
+        repository.deleteById(templateId);
+    }
 }

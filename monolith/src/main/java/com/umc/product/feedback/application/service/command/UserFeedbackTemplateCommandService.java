@@ -11,11 +11,13 @@ import com.umc.product.authorization.domain.exception.AuthorizationDomainExcepti
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.feedback.application.port.in.command.ChangeUserFeedbackTemplateVisibilityUseCase;
 import com.umc.product.feedback.application.port.in.command.CreateUserFeedbackTemplateUseCase;
+import com.umc.product.feedback.application.port.in.command.DeleteUserFeedbackTemplateUseCase;
 import com.umc.product.feedback.application.port.in.command.dto.ChangeUserFeedbackTemplateVisibilityCommand;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand.Option;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand.Question;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand.Section;
+import com.umc.product.feedback.application.port.in.command.dto.DeleteUserFeedbackTemplateCommand;
 import com.umc.product.feedback.application.port.in.query.dto.AdminUserFeedbackTemplateInfo;
 import com.umc.product.feedback.application.port.in.query.dto.UserFeedbackTemplateVisibilityInfo;
 import com.umc.product.feedback.application.port.out.LoadUserFeedbackTemplatePort;
@@ -33,14 +35,17 @@ import com.umc.product.form.application.port.in.command.dto.CreateDraftFormComma
 import com.umc.product.form.application.port.in.command.dto.CreateFormSectionCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateQuestionCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateQuestionOptionCommand;
+import com.umc.product.form.application.port.in.command.dto.DeleteFormCommand;
 import com.umc.product.form.application.port.in.command.dto.PublishFormCommand;
+import com.umc.product.form.application.port.in.query.GetFormResponseUseCase;
 
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTemplateUseCase, ChangeUserFeedbackTemplateVisibilityUseCase {
+public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTemplateUseCase,
+    ChangeUserFeedbackTemplateVisibilityUseCase, DeleteUserFeedbackTemplateUseCase {
 
     private final CheckChallengerAuthorityUseCase checkChallengerAuthorityUseCase;
     private final LoadUserFeedbackTemplatePort loadUserFeedbackTemplatePort;
@@ -49,6 +54,7 @@ public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTem
     private final ManageFormSectionUseCase manageFormSectionUseCase;
     private final ManageQuestionUseCase manageQuestionUseCase;
     private final ManageQuestionOptionUseCase manageQuestionOptionUseCase;
+    private final GetFormResponseUseCase getFormResponseUseCase;
 
     @Override
     public AdminUserFeedbackTemplateInfo create(CreateUserFeedbackTemplateCommand command) {
@@ -105,6 +111,24 @@ public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTem
         }
 
         return new UserFeedbackTemplateVisibilityInfo(template.getId(), template.isActive(), template.getPublishAt());
+    }
+
+    @Override
+    public void delete(DeleteUserFeedbackTemplateCommand command) {
+        requireSuperAdmin(command.requesterMemberId());
+        UserFeedbackTemplate template = loadUserFeedbackTemplatePort.getById(command.templateId());
+        Long formId = template.getFormId();
+
+        // Form 삭제는 응답까지 제거하므로 응답이 있는 설문은 여기서 차단
+        if (getFormResponseUseCase.existsByFormId(formId)) {
+            throw new FeedbackDomainException(FeedbackErrorCode.USER_FEEDBACK_TEMPLATE_HAS_RESPONSES);
+        }
+
+        saveUserFeedbackTemplatePort.deleteById(command.templateId());
+        manageFormUseCase.deleteForm(DeleteFormCommand.builder()
+            .formId(formId)
+            .requesterMemberId(command.requesterMemberId())
+            .build());
     }
 
     private void requireSuperAdmin(Long requesterMemberId) {

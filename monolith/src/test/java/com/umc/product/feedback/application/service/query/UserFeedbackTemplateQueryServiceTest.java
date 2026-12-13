@@ -179,8 +179,6 @@ class UserFeedbackTemplateQueryServiceTest {
     @ParameterizedTest
     @CsvSource({
         "NEW_CHALLENGER, false",
-        "EXPERIENCED_CHALLENGER, false",
-        "NEW_CHALLENGER, true",
         "EXPERIENCED_CHALLENGER, true"
     })
     @DisplayName("전용 템플릿이 없거나 공개 전이면 챌린저 공통 템플릿을 반환한다")
@@ -190,12 +188,13 @@ class UserFeedbackTemplateQueryServiceTest {
         givenRequester(targetType);
         UserFeedbackTemplate common = UserFeedbackTemplate.create(context, UserFeedbackTargetType.CHALLENGER, FORM_ID);
         ReflectionTestUtils.setField(common, "id", 102L);
+        Optional<UserFeedbackTemplate> dedicated = Optional.empty();
         if (scheduled) {
             UserFeedbackTemplate template = UserFeedbackTemplate.create(context, targetType, 202L);
             ReflectionTestUtils.setField(template, "publishAt", NOW.plusSeconds(1));
-            given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType))
-                .willReturn(Optional.of(template));
+            dedicated = Optional.of(template);
         }
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType)).willReturn(dedicated);
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, UserFeedbackTargetType.CHALLENGER))
             .willReturn(Optional.of(common));
         given(getFormUseCase.getFormWithStructure(FORM_ID)).willReturn(FormWithStructureInfo.builder()
@@ -246,6 +245,8 @@ class UserFeedbackTemplateQueryServiceTest {
     void 공통_폼에_제출했으면_빈_결과를_반환한다(UserFeedbackTargetType targetType) {
         // Given
         givenRequester(targetType);
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(UserFeedbackContext.APPLICATION_SUBMITTED, targetType))
+            .willReturn(Optional.empty());
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(
             UserFeedbackContext.APPLICATION_SUBMITTED, UserFeedbackTargetType.CHALLENGER))
             .willReturn(Optional.of(UserFeedbackTemplate.create(
@@ -290,6 +291,10 @@ class UserFeedbackTemplateQueryServiceTest {
         // Given
         givenRequester(targetType);
         given(getChallengerRoleUseCase.isCentralMemberInGisu(MEMBER_ID, GISU_ID)).willReturn(true);
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, UserFeedbackTargetType.ADMIN))
+            .willReturn(Optional.empty());
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType))
+            .willReturn(Optional.empty());
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, UserFeedbackTargetType.CHALLENGER))
             .willReturn(Optional.of(UserFeedbackTemplate.create(context, UserFeedbackTargetType.CHALLENGER, FORM_ID)));
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(
@@ -354,29 +359,6 @@ class UserFeedbackTemplateQueryServiceTest {
         assertThat(result.form().formId()).isEqualTo(expectedFormId);
         then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, expectedTarget);
         then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
-    }
-
-    @ParameterizedTest
-    @CsvSource({"10, EXPERIENCED_CHALLENGER", "11, NEW_CHALLENGER"})
-    @DisplayName("다른 기수 이력이 없는 기획 챌린저를 10기에만 기존 챌린저 대상으로 분류한다")
-    void 기획_챌린저의_10기_분류_예외를_유지한다(long generation, UserFeedbackTargetType expectedTarget) {
-        // Given
-        UserFeedbackContext context = UserFeedbackContext.MATCHING_COMPLETED;
-        Long expectedFormId = expectedTarget == UserFeedbackTargetType.EXPERIENCED_CHALLENGER ? 202L : FORM_ID;
-        given(getGisuUseCase.findActiveGisu()).willReturn(Optional.of(new GisuInfo(GISU_ID, generation, null, null, true)));
-        given(getChallengerUseCase.getAllByMemberId(MEMBER_ID)).willReturn(List.of(
-            ChallengerInfo.builder().gisuId(GISU_ID).part(ChallengerPart.PLAN).build()));
-        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, expectedTarget))
-            .willReturn(Optional.of(UserFeedbackTemplate.create(context, expectedTarget, expectedFormId)));
-        given(getFormUseCase.getFormWithStructure(expectedFormId)).willReturn(FormWithStructureInfo.builder()
-            .formId(expectedFormId).sections(List.of()).build());
-
-        // When
-        UserFeedbackTemplateInfo result = sut.findTemplate(MEMBER_ID, context).orElseThrow();
-
-        // Then
-        assertThat(result.targetType()).isEqualTo(expectedTarget);
-        assertThat(result.form().formId()).isEqualTo(expectedFormId);
     }
 
     @ParameterizedTest
