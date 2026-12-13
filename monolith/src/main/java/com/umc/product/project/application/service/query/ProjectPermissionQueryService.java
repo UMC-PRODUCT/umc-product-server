@@ -356,6 +356,9 @@ public class ProjectPermissionQueryService implements GetProjectPermissionsUseCa
         if (challenger.isEmpty()) {
             return denied(ProjectPermissionReason.NOT_PROJECT_GISU_CHALLENGER);
         }
+        if (challenger.get().projectNonParticipant()) {
+            return denied(ProjectPermissionReason.PROJECT_PARTICIPATION_EXCLUDED);
+        }
         Optional<MatchingType> matchingType = MatchingType.fromPart(challenger.get().part());
         if (matchingType.isEmpty()) {
             return denied(ProjectPermissionReason.NOT_PROJECT_GISU_CHALLENGER);

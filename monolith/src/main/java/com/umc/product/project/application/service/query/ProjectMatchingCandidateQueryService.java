@@ -68,6 +68,7 @@ public class ProjectMatchingCandidateQueryService implements SearchProjectMatchi
         assigned.add(project.getProductOwnerMemberId());
         var challengers = matchingChapterResolver.deltaOf(project.getChapterId())
             .apply(getChallengerUseCase.listByChapterId(project.getChapterId())).stream()
+            .filter(c -> !c.projectNonParticipant())
             .filter(c -> c.challengerStatus() == ChallengerStatus.ACTIVE && c.part() == part)
             .filter(c -> !assigned.contains(c.memberId())).toList();
         Set<Long> memberIds = challengers.stream().map(c -> c.memberId()).collect(Collectors.toSet());

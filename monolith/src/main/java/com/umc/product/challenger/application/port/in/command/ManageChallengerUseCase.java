@@ -9,6 +9,7 @@ import com.umc.product.challenger.application.port.in.command.dto.DeleteChalleng
 import com.umc.product.challenger.application.port.in.command.dto.GrantChallengerPointCommand;
 import com.umc.product.challenger.application.port.in.command.dto.UpdateChallengerCommand;
 import com.umc.product.challenger.application.port.in.command.dto.UpdateChallengerPointCommand;
+import com.umc.product.challenger.application.port.in.command.dto.UpdateProjectParticipationCommand;
 
 public interface ManageChallengerUseCase {
 
@@ -60,4 +61,9 @@ public interface ManageChallengerUseCase {
      * 챌린저에게 부여한 상벌점을 삭제합니다.
      */
     void deleteChallengerPoint(DeleteChallengerPointCommand command);
+
+    /**
+     * 챌린저를 프로젝트 미참여자로 지정하거나 지정 해제합니다.
+     */
+    void updateProjectParticipation(UpdateProjectParticipationCommand command);
 }

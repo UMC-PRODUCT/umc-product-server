@@ -44,8 +44,9 @@ public class ProjectPmCandidateQueryService implements SearchProjectPmCandidateU
             return Page.empty(pageable);
         }
         Map<Long, Long> transferredChapterIds = matchingChapterResolver.activeTransferChapterIds(gisuId);
-        var challengers = getChallengerUseCase.listBasicByGisuId(gisuId).stream()
+        var challengers = getChallengerUseCase.listByGisuId(gisuId).stream()
             .filter(challenger -> Objects.equals(challenger.gisuId(), gisuId))
+            .filter(challenger -> !challenger.projectNonParticipant())
             .filter(challenger -> challenger.part() == ChallengerPart.PLAN
                 && challenger.challengerStatus() == ChallengerStatus.ACTIVE).toList();
         var memberIds = challengers.stream().map(challenger -> challenger.memberId()).collect(Collectors.toSet());
