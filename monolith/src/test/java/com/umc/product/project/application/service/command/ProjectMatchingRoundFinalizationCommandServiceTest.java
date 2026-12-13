@@ -879,6 +879,22 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
         }
 
         @Test
+        void 파트가_없는_챌린저는_개발자_랜덤_매칭에서_배정하지_않는다() {
+            // given
+            ChallengerPart part = ChallengerPart.WEB_PRODUCT_ENGINEER;
+            givenRound(MatchingType.PLAN_DEVELOPER);
+            givenQuota(part, 2L);
+            givenCandidates(randomCandidate(31L, null), randomCandidate(32L, part));
+
+            // when
+            sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
+
+            // then
+            then(saveProjectMemberPort).should().saveAll(membersCaptor.capture());
+            assertThat(membersCaptor.getValue()).extracting(ProjectMember::getMemberId).containsExactly(32L);
+        }
+
+        @Test
         void 웹과_모바일_후보는_각자_파트의_정원이_있는_프로젝트에_배정한다() {
             // given
             givenRound(MatchingType.PLAN_DEVELOPER);
