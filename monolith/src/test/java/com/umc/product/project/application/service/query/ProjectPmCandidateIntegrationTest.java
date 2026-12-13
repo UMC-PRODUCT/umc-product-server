@@ -99,6 +99,18 @@ class ProjectPmCandidateIntegrationTest extends IntegrationTestSupport {
         }
     }
 
+    @Test
+    void 프로젝트_미참여자는_PM_후보에서_제외된다() throws Exception {
+        jdbc.update("UPDATE challenger SET project_non_participant = TRUE WHERE member_id = ? AND gisu_id = ?",
+            scenario.coPmId(), scenario.gisuId());
+
+        JsonNode result = query(scenario.gisuId(), null);
+
+        assertThat(result.path("content").findValuesAsText("memberId"))
+            .contains(scenario.ownerId().toString())
+            .doesNotContain(scenario.coPmId().toString());
+    }
+
     @ParameterizedTest
     @EnumSource(value = ChallengerRoleType.class, names = {"CENTRAL_PRESIDENT", "CENTRAL_VICE_PRESIDENT"})
     void 총괄단은_소속기수_전체지부를_조회하고_다른기수는_거부한다(ChallengerRoleType role) throws Exception {
