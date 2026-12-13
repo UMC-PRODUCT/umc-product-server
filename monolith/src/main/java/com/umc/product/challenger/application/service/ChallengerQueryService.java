@@ -223,6 +223,13 @@ public class ChallengerQueryService implements GetChallengerUseCase, CheckChalle
     }
 
     @Override
+    public List<ChallengerInfo> listByGisuId(Long gisuId) {
+        return loadChallengerPort.getAllByGisuId(gisuId).stream()
+            .map(c -> ChallengerInfo.from(c, List.of()))
+            .toList();
+    }
+
+    @Override
     public List<ChallengerInfo> listByChapterId(Long chapterId) {
         return loadChallengerPort.listByChapterId(chapterId).stream()
             .map(c -> ChallengerInfo.from(c, List.of()))

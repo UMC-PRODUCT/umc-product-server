@@ -142,6 +142,21 @@ class ProjectManualMatchingIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 프로젝트_미참여자는_수동_매칭_후보에서_제외된다() throws Exception {
+        Scenario scenario = fixture.준비();
+        fixture.배정_가능_기간(scenario);
+        authenticate(scenario.staffId());
+        Long eligible = fixture.회원(scenario, "수동 매칭 후보", ChallengerPart.DESIGN);
+        jdbc.update("UPDATE challenger SET project_non_participant = TRUE WHERE member_id = ? AND gisu_id = ?",
+            scenario.candidateId(), scenario.gisuId());
+
+        mockMvc.perform(get(candidates(scenario)).param("part", "DESIGN"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.totalElements").value(1))
+            .andExpect(jsonPath("$.result.content[0].memberId").value(eligible.toString()));
+    }
+
+    @Test
     void PM의_일반_팀원_조작은_기존_API에서도_막고_보조_PM_관리는_유지한다() throws Exception {
         // given
         Scenario scenario = fixture.준비();
