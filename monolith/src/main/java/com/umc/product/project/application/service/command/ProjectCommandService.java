@@ -25,7 +25,6 @@ import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberInfo;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
-import com.umc.product.organization.application.port.in.query.dto.chapter.ChapterInfo;
 import com.umc.product.project.application.port.in.command.AbortProjectUseCase;
 import com.umc.product.project.application.port.in.command.CompleteProjectsUseCase;
 import com.umc.product.project.application.port.in.command.CreateDraftProjectUseCase;
@@ -44,10 +43,12 @@ import com.umc.product.project.application.port.out.LoadProjectPort;
 import com.umc.product.project.application.port.out.LockProjectMatchingPort;
 import com.umc.product.project.application.port.out.SaveProjectMemberPort;
 import com.umc.product.project.application.port.out.SaveProjectPort;
+import com.umc.product.project.application.service.policy.ProjectMatchingChapterResolver;
 import com.umc.product.project.application.service.policy.ProjectQuotaCapacityPolicy;
 import com.umc.product.project.domain.Project;
 import com.umc.product.project.domain.ProjectApplication;
 import com.umc.product.project.domain.ProjectApplicationForm;
+import com.umc.product.project.domain.ProjectMatchingChapterTransfer;
 import com.umc.product.project.domain.ProjectMember;
 import com.umc.product.project.domain.ProjectPartQuota;
 import com.umc.product.project.domain.enums.ProjectStatus;
@@ -73,6 +74,7 @@ public class ProjectCommandService implements
     private final SaveProjectPort saveProjectPort;
     private final LoadProjectApplicationFormPort loadProjectApplicationFormPort;
     private final ProjectQuotaCapacityPolicy quotaCapacityPolicy;
+    private final ProjectMatchingChapterResolver matchingChapterResolver;
     private final LoadProjectPartQuotaPort loadProjectPartQuotaPort;
     private final LoadProjectMemberPort loadProjectMemberPort;
     private final LoadProjectApplicationPort loadProjectApplicationPort;
@@ -106,19 +108,19 @@ public class ProjectCommandService implements
         }
 
         MemberInfo member = getMemberUseCase.getById(command.productOwnerMemberId());
-        ChapterInfo chapter = getChapterUseCase.byGisuAndSchool(command.gisuId(), member.schoolId());
+        Long chapterId = ownerMatchingChapterId(command.productOwnerMemberId(), command.gisuId(), member.schoolId());
 
         // 호출자 != target 인 경우 운영진 권한 + scope 검증
         if (!Objects.equals(command.requesterMemberId(), command.productOwnerMemberId())) {
             validateRequesterCanAssignTarget(
                 command.requesterMemberId(), command.gisuId(),
-                chapter.id()
+                chapterId
             );
         }
 
         Project project = Project.createDraft(
             command.gisuId(),
-            chapter.id(),
+            chapterId,
             command.productOwnerMemberId(),
             member.schoolId(),
             command.requesterMemberId()
@@ -174,10 +176,8 @@ public class ProjectCommandService implements
         project.validateMutable();
 
         MemberInfo newOwnerMember = getMemberUseCase.getById(command.newOwnerMemberId());
-        ChapterInfo newChapter = getChapterUseCase.byGisuAndSchool(
-            project.getGisuId(), newOwnerMember.schoolId());
-        project.transferOwnership(
-            command.newOwnerMemberId(), newOwnerMember.schoolId(), newChapter.id());
+        project.transferOwnership(command.newOwnerMemberId(), newOwnerMember.schoolId(),
+            ownerMatchingChapterId(command.newOwnerMemberId(), project.getGisuId(), newOwnerMember.schoolId()));
         return project.getStatus();
     }
 
@@ -291,5 +291,11 @@ public class ProjectCommandService implements
                 application.cancel(command.requesterMemberId(), COMPLETE_APPLICATION_CANCEL_REASON);
             }
         }
+    }
+
+    private Long ownerMatchingChapterId(Long ownerMemberId, Long gisuId, Long ownerSchoolId) {
+        return matchingChapterResolver.findActiveTransfer(ownerMemberId, gisuId)
+            .map(ProjectMatchingChapterTransfer::getToChapterId)
+            .orElseGet(() -> getChapterUseCase.byGisuAndSchool(gisuId, ownerSchoolId).id());
     }
 }

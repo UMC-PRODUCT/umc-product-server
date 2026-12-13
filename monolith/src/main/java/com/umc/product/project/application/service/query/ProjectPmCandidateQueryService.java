@@ -1,9 +1,11 @@
 package com.umc.product.project.application.service.query;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -21,6 +23,7 @@ import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.project.application.access.ProjectPmCandidateAccessPolicy;
 import com.umc.product.project.application.port.in.query.SearchProjectPmCandidateUseCase;
 import com.umc.product.project.application.port.in.query.dto.ProjectPmCandidateInfo;
+import com.umc.product.project.application.service.policy.ProjectMatchingChapterResolver;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,14 +35,21 @@ public class ProjectPmCandidateQueryService implements SearchProjectPmCandidateU
     private final GetGisuUseCase getGisuUseCase;
     private final GetChallengerUseCase getChallengerUseCase;
     private final GetMemberUseCase getMemberUseCase;
+    private final ProjectMatchingChapterResolver matchingChapterResolver;
 
     @Override
     public Page<ProjectPmCandidateInfo> search(Long requesterMemberId, Long gisuId, String keyword, Pageable pageable) {
         getGisuUseCase.getById(gisuId);
-        var schools = accessPolicy.accessibleSchools(requesterMemberId, gisuId);
-        if (schools.isEmpty()) {
+        var scope = accessPolicy.accessibleScope(requesterMemberId, gisuId);
+        if (scope.chapterIds().isEmpty()) {
             return Page.empty(pageable);
         }
+        Set<Long> movedIn = new HashSet<>();
+        Set<Long> movedOut = new HashSet<>();
+        scope.chapterIds().stream().map(matchingChapterResolver::deltaOf).forEach(delta -> {
+            delta.inboundChallengers().forEach(challenger -> movedIn.add(challenger.memberId()));
+            movedOut.addAll(delta.outboundMemberIds());
+        });
         var challengers = getChallengerUseCase.listBasicByGisuId(gisuId).stream()
             .filter(challenger -> Objects.equals(challenger.gisuId(), gisuId))
             .filter(challenger -> challenger.part() == ChallengerPart.PLAN
@@ -50,11 +60,13 @@ public class ProjectPmCandidateQueryService implements SearchProjectPmCandidateU
         List<ProjectPmCandidateInfo> candidates = challengers.stream()
             .filter(challenger -> members.containsKey(challenger.memberId()))
             .filter(challenger -> members.get(challenger.memberId()).status() == MemberStatus.ACTIVE)
-            .filter(challenger -> schools.containsKey(members.get(challenger.memberId()).schoolId()))
+            .filter(challenger -> movedIn.contains(challenger.memberId())
+                || (scope.accessibleSchoolNames().containsKey(members.get(challenger.memberId()).schoolId())
+                    && !movedOut.contains(challenger.memberId())))
             .map(challenger -> {
                 var member = members.get(challenger.memberId());
                 return new ProjectPmCandidateInfo(member.memberId(), challenger.challengerId(), member.name(),
-                    member.nickname(), member.schoolId(), schools.get(member.schoolId()));
+                    member.nickname(), member.schoolId(), scope.schoolNamesInGisu().get(member.schoolId()));
             })
             .filter(candidate -> matches(candidate.name(), normalizedKeyword)
                 || matches(candidate.nickname(), normalizedKeyword))
