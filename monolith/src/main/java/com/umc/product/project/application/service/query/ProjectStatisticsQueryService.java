@@ -262,7 +262,7 @@ public class ProjectStatisticsQueryService implements GetProjectStatisticsUseCas
      * 통계 대상 인원. 매칭 지부 기준 챌린저 중 해당 기수에서 활동 중(ACTIVE)이고 기준 매칭 유형에 해당하는 파트만 포함한다.
      */
     private StatisticsPopulation resolvePopulation(Long chapterId, Long gisuId, MatchingType type) {
-        Set<Long> memberIds = listChallengersInMatchingChapter(chapterId).stream()
+        Set<Long> memberIds = listStatisticsChallengersInMatchingChapter(chapterId).stream()
             .filter(challenger -> Objects.equals(challenger.gisuId(), gisuId))
             .filter(challenger -> challenger.challengerStatus() == ChallengerStatus.ACTIVE)
             .filter(challenger -> MatchingType.fromPart(challenger.part()).filter(type::equals).isPresent())
@@ -448,7 +448,7 @@ p     * 지부 단위 통계 접근 권한 검증. SUPER_ADMIN, 중앙운영사�
             .map(ProjectStatisticsProjectRow::chapterId)
             .filter(Objects::nonNull)
             .distinct()
-            .flatMap(chapterId -> listChallengersInMatchingChapter(chapterId).stream())
+            .flatMap(chapterId -> listStatisticsChallengersInMatchingChapter(chapterId).stream())
             .filter(this::isEligibleChallenger)
             .map(ChallengerInfo::memberId)
             .filter(Objects::nonNull)
@@ -462,14 +462,16 @@ p     * 지부 단위 통계 접근 권한 검증. SUPER_ADMIN, 중앙운영사�
     }
 
     /**
-     * 매칭 지부 기준 인원. 학교 기준 지부 인원에서 다른 지부로 이동한 챌린저를 빼고, 이 지부로 이동해 온 챌린저를 더한다.
+     * 매칭 지부 기준 통계 대상 인원. 지부 이동을 반영한 뒤 프로젝트 미참여자를 제외한다.
      * <p>
      * 통계는 모집단 밖 지원자의 지원서를 버리므로({@code buildContext}), 이 보정이 없으면 이동한 챌린저의 지원서가 이동지부 통계에서 빠지고
      * 원지부 통계에는 미매칭으로 남는다.
      */
-    private List<ChallengerInfo> listChallengersInMatchingChapter(Long chapterId) {
+    private List<ChallengerInfo> listStatisticsChallengersInMatchingChapter(Long chapterId) {
         return matchingChapterResolver.deltaOf(chapterId)
-            .apply(getChallengerUseCase.listByChapterId(chapterId));
+            .apply(getChallengerUseCase.listByChapterId(chapterId)).stream()
+            .filter(challenger -> !challenger.projectNonParticipant())
+            .toList();
     }
 
     private boolean isEligibleChallenger(ChallengerInfo challenger) {
