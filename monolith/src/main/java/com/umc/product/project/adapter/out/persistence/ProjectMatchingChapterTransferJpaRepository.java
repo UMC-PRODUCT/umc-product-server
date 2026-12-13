@@ -14,6 +14,8 @@ public interface ProjectMatchingChapterTransferJpaRepository
 
     Optional<ProjectMatchingChapterTransfer> findByGisuIdAndMemberIdAndReleasedAtIsNull(Long gisuId, Long memberId);
 
+    List<ProjectMatchingChapterTransfer> findAllByGisuIdAndReleasedAtIsNull(Long gisuId);
+
     @Query("""
         select t
         from ProjectMatchingChapterTransfer t

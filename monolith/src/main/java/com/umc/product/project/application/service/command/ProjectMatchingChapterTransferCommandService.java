@@ -14,7 +14,6 @@ import com.umc.product.audit.domain.AuditAction;
 import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerInfo;
-import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.global.exception.constant.Domain;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.application.port.in.query.dto.chapter.ChapterInfo;
@@ -26,6 +25,7 @@ import com.umc.product.project.application.port.in.query.dto.ProjectMatchingChap
 import com.umc.product.project.application.port.out.LoadProjectApplicationPort;
 import com.umc.product.project.application.port.out.LoadProjectMatchingChapterTransferPort;
 import com.umc.product.project.application.port.out.LoadProjectMemberPort;
+import com.umc.product.project.application.port.out.LoadProjectPort;
 import com.umc.product.project.application.port.out.LockProjectMatchingPort;
 import com.umc.product.project.application.port.out.SaveProjectApplicationPort;
 import com.umc.product.project.application.port.out.SaveProjectMatchingChapterTransferPort;
@@ -65,6 +65,7 @@ public class ProjectMatchingChapterTransferCommandService
     private final LoadProjectApplicationPort loadProjectApplicationPort;
     private final SaveProjectApplicationPort saveProjectApplicationPort;
     private final LoadProjectMemberPort loadProjectMemberPort;
+    private final LoadProjectPort loadProjectPort;
     private final LockProjectMatchingPort lockProjectMatchingPort;
     private final ProjectMatchingChapterResolver matchingChapterResolver;
     private final GetChallengerUseCase getChallengerUseCase;
@@ -152,7 +153,7 @@ public class ProjectMatchingChapterTransferCommandService
         validateAccess(requesterId, gisuId, gisuWideAuthority, fromChapterId, toChapterId);
 
         ChallengerInfo challenger = getChallengerUseCase.getActiveByMemberIdAndGisuId(memberId, gisuId);
-        if (challenger.part() == null || challenger.part() == ChallengerPart.PLAN) {
+        if (challenger.part() == null) {
             throw new ProjectDomainException(ProjectErrorCode.CHAPTER_TRANSFER_PART_NOT_ALLOWED,
                 "memberId=" + memberId + " 는 매칭 지부를 이동할 수 없는 파트예요.");
         }
@@ -200,15 +201,16 @@ public class ProjectMatchingChapterTransferCommandService
     }
 
     /**
-     * 이미 매칭이 확정된 챌린저(팀원 또는 APPROVED 지원서 보유)는 지부를 바꿀 수 없다.
+     * 이미 매칭이 확정된 챌린저(팀원, PM 또는 APPROVED 지원서 보유)는 지부를 바꿀 수 없다.
      */
     private void validateNotMatched(Long memberId, Long gisuId) {
         boolean matched = loadProjectMemberPort.existsByGisuAndMember(gisuId, memberId)
+            || loadProjectPort.existsByOwnerAndGisu(memberId, gisuId)
             || !loadProjectApplicationPort.listByApplicantMemberIdAndGisuIdAndStatusIn(
                 memberId, gisuId, List.of(ProjectApplicationStatus.APPROVED)).isEmpty();
         if (matched) {
             throw new ProjectDomainException(ProjectErrorCode.CHAPTER_TRANSFER_ALREADY_MATCHED,
-                "memberId=" + memberId + " 는 이미 팀에 소속됐거나 합격한 지원서가 있어요.");
+                "memberId=" + memberId + " 는 이미 팀에 소속됐거나 PM을 맡았거나 합격한 지원서가 있어요.");
         }
     }
 
