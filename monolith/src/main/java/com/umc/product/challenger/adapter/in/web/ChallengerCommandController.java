@@ -18,7 +18,9 @@ import com.umc.product.challenger.adapter.in.web.assembler.ChallengerResponseAss
 import com.umc.product.challenger.adapter.in.web.dto.request.CreateChallengerInfoRequest;
 import com.umc.product.challenger.adapter.in.web.dto.request.DeactivateChallengerRequest;
 import com.umc.product.challenger.adapter.in.web.dto.request.EditChallengerPartRequest;
+import com.umc.product.challenger.adapter.in.web.dto.request.UpdateProjectParticipationRequest;
 import com.umc.product.challenger.adapter.in.web.dto.response.ChallengerInfoResponse;
+import com.umc.product.challenger.adapter.in.web.dto.response.ProjectParticipationResponse;
 import com.umc.product.challenger.application.port.in.command.ManageChallengerUseCase;
 import com.umc.product.challenger.application.port.in.command.dto.DeleteChallengerCommand;
 import com.umc.product.global.security.MemberPrincipal;
@@ -116,5 +118,20 @@ public class ChallengerCommandController {
     void deleteChallenger(@PathVariable Long challengerId) {
         DeleteChallengerCommand command = new DeleteChallengerCommand(challengerId, "관리자에 의한 삭제");
         manageChallengerUseCase.deleteChallenger(command);
+    }
+
+    @CheckAccess(
+        resourceType = ResourceType.CHALLENGER,
+        resourceId = "#challengerId",
+        permission = PermissionType.MANAGE
+    )
+    @Operation(operationId = "CHALLENGER-008", summary = "챌린저 프로젝트 미참여 지정 및 해제")
+    @PatchMapping("{challengerId}/project-participation")
+    ProjectParticipationResponse updateProjectParticipation(
+        @PathVariable Long challengerId,
+        @Valid @RequestBody UpdateProjectParticipationRequest request
+    ) {
+        manageChallengerUseCase.updateProjectParticipation(request.toCommand(challengerId));
+        return new ProjectParticipationResponse(challengerId, request.excluded());
     }
 }

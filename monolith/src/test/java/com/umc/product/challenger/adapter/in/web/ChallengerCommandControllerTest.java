@@ -28,6 +28,7 @@ import com.umc.product.challenger.adapter.in.web.dto.response.ChallengerInfoResp
 import com.umc.product.challenger.application.port.in.command.ManageChallengerUseCase;
 import com.umc.product.challenger.application.port.in.command.dto.CreateChallengerCommand;
 import com.umc.product.challenger.application.port.in.command.dto.UpdateChallengerCommand;
+import com.umc.product.challenger.application.port.in.command.dto.UpdateProjectParticipationCommand;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.global.config.JacksonConfig;
 import com.umc.product.global.security.JwtTokenProvider;
@@ -156,5 +157,32 @@ class ChallengerCommandControllerTest {
             .andExpect(status().isBadRequest());
 
         then(manageChallengerUseCase).should(never()).updateChallenger(any(UpdateChallengerCommand.class));
+    }
+
+    @Test
+    @DisplayName("경로의 챌린저 ID로 프로젝트 미참여 지정을 해제한다")
+    void 경로의_챌린저_ID로_프로젝트_미참여_지정을_해제한다() throws Exception {
+        mockMvc.perform(patch("/api/v1/challenger/{challengerId}/project-participation", 100L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"excluded":false}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.challengerId").value(100L))
+            .andExpect(jsonPath("$.result.excluded").value(false));
+
+        then(manageChallengerUseCase).should()
+            .updateProjectParticipation(new UpdateProjectParticipationCommand(100L, false));
+    }
+
+    @Test
+    @DisplayName("프로젝트 참여 설정 요청에 제외 여부가 없으면 400을 반환한다")
+    void 프로젝트_참여_설정_요청에_제외_여부가_없으면_400을_반환한다() throws Exception {
+        mockMvc.perform(patch("/api/v1/challenger/{challengerId}/project-participation", 100L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isBadRequest());
+
+        then(manageChallengerUseCase).should(never()).updateProjectParticipation(any());
     }
 }
