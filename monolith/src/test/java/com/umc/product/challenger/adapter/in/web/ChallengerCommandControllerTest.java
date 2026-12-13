@@ -162,7 +162,7 @@ class ChallengerCommandControllerTest {
     @Test
     @DisplayName("경로의 챌린저 ID로 프로젝트 미참여 지정을 해제한다")
     void 경로의_챌린저_ID로_프로젝트_미참여_지정을_해제한다() throws Exception {
-        mockMvc.perform(patch("/api/v1/challenger/{challengerId}/project-participation", 100L)
+        mockMvc.perform(patch("/api/v1/challenger/admin/{challengerId}/project-participation", 100L)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"excluded":false}
@@ -178,7 +178,7 @@ class ChallengerCommandControllerTest {
     @Test
     @DisplayName("프로젝트 참여 설정 요청에 제외 여부가 없으면 400을 반환한다")
     void 프로젝트_참여_설정_요청에_제외_여부가_없으면_400을_반환한다() throws Exception {
-        mockMvc.perform(patch("/api/v1/challenger/{challengerId}/project-participation", 100L)
+        mockMvc.perform(patch("/api/v1/challenger/admin/{challengerId}/project-participation", 100L)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
             .andExpect(status().isBadRequest());

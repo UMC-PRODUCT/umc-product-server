@@ -126,7 +126,7 @@ public class ChallengerCommandController {
         permission = PermissionType.MANAGE
     )
     @Operation(operationId = "CHALLENGER-008", summary = "챌린저 프로젝트 미참여 지정 및 해제")
-    @PatchMapping("{challengerId}/project-participation")
+    @PatchMapping("/admin/{challengerId}/project-participation")
     ProjectParticipationResponse updateProjectParticipation(
         @PathVariable Long challengerId,
         @Valid @RequestBody UpdateProjectParticipationRequest request
