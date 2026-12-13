@@ -3,8 +3,6 @@ package com.umc.product.feedback.adapter.out.persistence;
 import java.util.List;
 import java.util.Optional;
 
-import org.hibernate.exception.ConstraintViolationException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import com.umc.product.feedback.application.port.out.LoadUserFeedbackTemplatePort;
@@ -20,8 +18,6 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class UserFeedbackTemplatePersistenceAdapter implements LoadUserFeedbackTemplatePort, SaveUserFeedbackTemplatePort {
-
-    private static final String ACTIVE_TEMPLATE_UNIQUE_INDEX = "uq_user_feedback_template_active";
 
     private final UserFeedbackTemplateJpaRepository repository;
 
@@ -43,16 +39,6 @@ public class UserFeedbackTemplatePersistenceAdapter implements LoadUserFeedbackT
 
     @Override
     public UserFeedbackTemplate save(UserFeedbackTemplate template) {
-        try {
-            return repository.saveAndFlush(template);
-        } catch (DataIntegrityViolationException exception) {
-            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-                if (cause instanceof ConstraintViolationException violation
-                    && ACTIVE_TEMPLATE_UNIQUE_INDEX.equals(violation.getConstraintName())) {
-                    throw new FeedbackDomainException(FeedbackErrorCode.USER_FEEDBACK_TEMPLATE_ALREADY_ACTIVE);
-                }
-            }
-            throw exception;
-        }
+        return repository.save(template);
     }
 }

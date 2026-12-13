@@ -9,15 +9,20 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.authorization.application.port.in.query.CheckChallengerAuthorityUseCase;
 import com.umc.product.authorization.domain.exception.AuthorizationDomainException;
 import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
+import com.umc.product.feedback.application.port.in.command.ChangeUserFeedbackTemplateVisibilityUseCase;
 import com.umc.product.feedback.application.port.in.command.CreateUserFeedbackTemplateUseCase;
+import com.umc.product.feedback.application.port.in.command.dto.ChangeUserFeedbackTemplateVisibilityCommand;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand.Option;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand.Question;
 import com.umc.product.feedback.application.port.in.command.dto.CreateUserFeedbackTemplateCommand.Section;
 import com.umc.product.feedback.application.port.in.query.dto.AdminUserFeedbackTemplateInfo;
+import com.umc.product.feedback.application.port.in.query.dto.UserFeedbackTemplateVisibilityInfo;
 import com.umc.product.feedback.application.port.out.LoadUserFeedbackTemplatePort;
 import com.umc.product.feedback.application.port.out.SaveUserFeedbackTemplatePort;
 import com.umc.product.feedback.domain.UserFeedbackTemplate;
+import com.umc.product.feedback.domain.enums.UserFeedbackContext;
+import com.umc.product.feedback.domain.enums.UserFeedbackTargetType;
 import com.umc.product.feedback.domain.exception.FeedbackDomainException;
 import com.umc.product.feedback.domain.exception.FeedbackErrorCode;
 import com.umc.product.form.application.port.in.command.ManageFormSectionUseCase;
@@ -35,7 +40,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTemplateUseCase {
+public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTemplateUseCase, ChangeUserFeedbackTemplateVisibilityUseCase {
 
     private final CheckChallengerAuthorityUseCase checkChallengerAuthorityUseCase;
     private final LoadUserFeedbackTemplatePort loadUserFeedbackTemplatePort;
@@ -48,13 +53,10 @@ public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTem
     @Override
     public AdminUserFeedbackTemplateInfo create(CreateUserFeedbackTemplateCommand command) {
         Long requesterMemberId = command.requesterMemberId();
-        if (!checkChallengerAuthorityUseCase.isSuperAdmin(requesterMemberId)) {
-            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
-        }
+        requireSuperAdmin(requesterMemberId);
         validateStructure(command);
-        if (command.isActive()
-            && loadUserFeedbackTemplatePort.findByContextAndTargetType(command.context(), command.targetType()).isPresent()) {
-            throw new FeedbackDomainException(FeedbackErrorCode.USER_FEEDBACK_TEMPLATE_ALREADY_ACTIVE);
+        if (command.isActive()) {
+            requireNoActiveTemplate(command.context(), command.targetType());
         }
 
         Long formId = manageFormUseCase.createDraft(CreateDraftFormCommand.builder()
@@ -87,6 +89,34 @@ public class UserFeedbackTemplateCommandService implements CreateUserFeedbackTem
             template.getPublishAt(),
             template.getCreatedAt()
         );
+    }
+
+    @Override
+    public UserFeedbackTemplateVisibilityInfo changeVisibility(ChangeUserFeedbackTemplateVisibilityCommand command) {
+        requireSuperAdmin(command.requesterMemberId());
+        UserFeedbackTemplate template = loadUserFeedbackTemplatePort.getById(command.templateId());
+
+        if (template.isActive() != command.isActive()) {
+            if (command.isActive()) {
+                requireNoActiveTemplate(template.getContext(), template.getTargetType());
+            }
+            template.changeVisibility(command.isActive());
+            saveUserFeedbackTemplatePort.save(template);
+        }
+
+        return new UserFeedbackTemplateVisibilityInfo(template.getId(), template.isActive(), template.getPublishAt());
+    }
+
+    private void requireSuperAdmin(Long requesterMemberId) {
+        if (!checkChallengerAuthorityUseCase.isSuperAdmin(requesterMemberId)) {
+            throw new AuthorizationDomainException(AuthorizationErrorCode.RESOURCE_ACCESS_DENIED);
+        }
+    }
+
+    private void requireNoActiveTemplate(UserFeedbackContext context, UserFeedbackTargetType targetType) {
+        if (loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType).isPresent()) {
+            throw new FeedbackDomainException(FeedbackErrorCode.USER_FEEDBACK_TEMPLATE_ALREADY_ACTIVE);
+        }
     }
 
     private void createSection(Long formId, Long requesterMemberId, Section section) {

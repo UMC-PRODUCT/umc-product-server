@@ -55,6 +55,10 @@ public class UserFeedbackTemplate extends BaseEntity {
         return isActive && (publishAt == null || !publishAt.isAfter(now));
     }
 
+    public void changeVisibility(boolean active) {
+        this.isActive = active;
+    }
+
     public static UserFeedbackTemplate create(UserFeedbackContext context, UserFeedbackTargetType targetType, Long formId) {
         return create(context, targetType, formId, null, true, null);
     }
