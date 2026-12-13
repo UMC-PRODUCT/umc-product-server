@@ -99,6 +99,7 @@ public class ProjectCommandService implements
     @Override
     public Long create(CreateDraftProjectCommand command) {
         getGisuUseCase.getById(command.gisuId());
+        lockProjectMatchingPort.lockByGisuId(command.gisuId());
 
         ChallengerInfo challenger = getChallengerUseCase.getByMemberIdAndGisuId(
             command.productOwnerMemberId(), command.gisuId()
@@ -163,6 +164,7 @@ public class ProjectCommandService implements
 
     @Override
     public ProjectStatus transfer(TransferProjectOwnershipCommand command) {
+        lockProjectMatchingPort.lockByProjectId(command.projectId());
         Project project = loadProjectPort.getById(command.projectId());
 
         ChallengerInfo newOwner = getChallengerUseCase.getByMemberIdAndGisuId(
