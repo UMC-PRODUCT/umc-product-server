@@ -1,5 +1,6 @@
 package com.umc.product.feedback.adapter.out.persistence;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -18,6 +19,11 @@ import lombok.RequiredArgsConstructor;
 public class UserFeedbackTemplatePersistenceAdapter implements LoadUserFeedbackTemplatePort {
 
     private final UserFeedbackTemplateJpaRepository repository;
+
+    @Override
+    public List<UserFeedbackTemplate> listAllOrderByCreatedAtDesc() {
+        return repository.findAllByOrderByCreatedAtDescIdDesc();
+    }
 
     @Override
     public Optional<UserFeedbackTemplate> findByContextAndTargetType(UserFeedbackContext context, UserFeedbackTargetType targetType) {
