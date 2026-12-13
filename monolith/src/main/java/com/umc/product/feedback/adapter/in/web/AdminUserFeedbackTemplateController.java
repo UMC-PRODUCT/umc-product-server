@@ -2,10 +2,16 @@ package com.umc.product.feedback.adapter.in.web;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.umc.product.feedback.adapter.in.web.dto.request.CreateUserFeedbackTemplateRequest;
+import com.umc.product.feedback.application.port.in.command.CreateUserFeedbackTemplateUseCase;
 import com.umc.product.feedback.application.port.in.query.ListAdminUserFeedbackTemplatesUseCase;
 import com.umc.product.feedback.application.port.in.query.dto.AdminUserFeedbackTemplateInfo;
 import com.umc.product.global.security.MemberPrincipal;
@@ -13,6 +19,7 @@ import com.umc.product.global.security.annotation.CurrentMember;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -22,10 +29,21 @@ import lombok.RequiredArgsConstructor;
 public class AdminUserFeedbackTemplateController {
 
     private final ListAdminUserFeedbackTemplatesUseCase listAdminUserFeedbackTemplatesUseCase;
+    private final CreateUserFeedbackTemplateUseCase createUserFeedbackTemplateUseCase;
 
     @GetMapping
     @Operation(summary = "만족도 조사 목록 조회", description = "SUPER_ADMIN 전용. 등록일 내림차순으로 조회.")
     public List<AdminUserFeedbackTemplateInfo> listTemplates(@CurrentMember MemberPrincipal memberPrincipal) {
         return listAdminUserFeedbackTemplatesUseCase.listTemplates(memberPrincipal.getMemberId());
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "만족도 조사 등록", description = "SUPER_ADMIN 전용. 설문 등록 시 공개 시작 시각 지정 가능.")
+    public AdminUserFeedbackTemplateInfo createTemplate(
+        @CurrentMember MemberPrincipal memberPrincipal,
+        @Valid @RequestBody CreateUserFeedbackTemplateRequest request
+    ) {
+        return createUserFeedbackTemplateUseCase.create(request.toCommand(memberPrincipal.getMemberId()));
     }
 }

@@ -13,6 +13,8 @@ public enum FeedbackErrorCode implements BaseCode {
 
     // UserFeedback
     USER_FEEDBACK_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "FEEDBACK-0001", "피드백 양식을 찾을 수 없어요. 양식을 다시 선택해주세요."),
+    USER_FEEDBACK_TEMPLATE_ALREADY_ACTIVE(HttpStatus.CONFLICT, "FEEDBACK-0002", "이미 공개 중이거나 공개 예정인 피드백 양식이 있어요."),
+    INVALID_USER_FEEDBACK_FORM_STRUCTURE(HttpStatus.BAD_REQUEST, "FEEDBACK-0003", "피드백 양식의 문항 구조를 확인해주세요."),
 
     ;
 

@@ -56,11 +56,24 @@ public class UserFeedbackTemplate extends BaseEntity {
     }
 
     public static UserFeedbackTemplate create(UserFeedbackContext context, UserFeedbackTargetType targetType, Long formId) {
+        return create(context, targetType, formId, null, true, null);
+    }
+
+    public static UserFeedbackTemplate create(
+        UserFeedbackContext context,
+        UserFeedbackTargetType targetType,
+        Long formId,
+        String description,
+        boolean isActive,
+        Instant publishAt
+    ) {
         return UserFeedbackTemplate.builder()
             .context(context)
             .targetType(targetType)
             .formId(formId)
-            .isActive(true)
+            .description(description)
+            .isActive(isActive)
+            .publishAt(publishAt)
             .build();
     }
 }
