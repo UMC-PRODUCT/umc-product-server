@@ -47,11 +47,11 @@ public final class RecruitingApplicationEligibilityPolicy {
         if (!Objects.equals(schoolIdOf(round), applicant.schoolId())) {
             reasons.add(RecruitingIneligibleReason.NOT_MY_SCHOOL);
         }
-        if (!notice.isAcceptingAt(currentTime)) {
-            reasons.add(RecruitingIneligibleReason.APPLICATION_CLOSED);
-        }
         if (!sameRound.isEmpty()) {
             reasons.add(RecruitingIneligibleReason.ALREADY_APPLIED);
+        }
+        if (!notice.isAcceptingAt(currentTime)) {
+            reasons.add(RecruitingIneligibleReason.APPLICATION_CLOSED);
         }
         if (blocking.stream().anyMatch(application -> !isOfSchool(application, schoolIdOf(round)))) {
             reasons.add(RecruitingIneligibleReason.ACTIVE_IN_OTHER_SCHOOL);
