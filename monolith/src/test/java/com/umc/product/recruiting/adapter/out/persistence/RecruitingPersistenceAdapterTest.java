@@ -42,9 +42,9 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
     @DisplayName("회원 ID로 본인 지원서를 최신순 조회하고 다른 회원 지원서는 제외한다")
     void listApplicationsByApplicantMemberId() {
         RecruitingSeason season = seasonAdapter.save(RecruitingSeason.create(1L, 10L));
-        RecruitingApplication first = saveMemberApplication(season, 1, 200L, 1_001L, "A1B2C3");
-        RecruitingApplication second = saveMemberApplication(season, 2, 200L, 1_002L, "D4E5F6");
-        saveMemberApplication(season, 3, 201L, 1_003L, "G7H8I9");
+        RecruitingApplication first = saveMemberApplication(season, 1, 200L, 1_001L);
+        RecruitingApplication second = saveMemberApplication(season, 2, 200L, 1_002L);
+        saveMemberApplication(season, 3, 201L, 1_003L);
         em.flush();
         em.clear();
 
@@ -171,32 +171,17 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
     }
 
     @Test
-    @DisplayName("지원서_중복_및_재지원_차단_조회가_상태와_학교를_구분한다")
-    void duplicateAndReapplicationQueriesRespectStatusAndSchool() {
+    @DisplayName("최종_합격_조회는_같은_기수의_최종_합격_지원서만_찾는다")
+    void finalPassedQueryFindsOnlyFinalPassedApplication() {
         persistApplicationGraph(1L, 10L, 1, "identity:block", RecruitingApplicationStatus.SUBMITTED);
-        persistApplicationGraph(1L, 11L, 1, "identity:block", RecruitingApplicationStatus.SUBMITTED);
-        persistApplicationGraph(1L, 10L, 2, "identity:failed", RecruitingApplicationStatus.DOCUMENT_FAILED);
         persistApplicationGraph(1L, 10L, 3, "identity:passed", RecruitingApplicationStatus.FINAL_PASSED);
         em.flush();
         em.clear();
 
-        assertThat(applicationAdapter.existsBlockingApplicationByGisuIdAndApplicant(
+        assertThat(applicationAdapter.existsFinalPassedByGisuIdAndApplicant(
             1L,
             null,
             "identity.block@example.com",
-            null
-        )).isTrue();
-        assertThat(applicationAdapter.existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-            1L,
-            10L,
-            null,
-            "identity.block@example.com",
-            null
-        )).isTrue();
-        assertThat(applicationAdapter.existsBlockingApplicationByGisuIdAndApplicant(
-            1L,
-            null,
-            "identity.failed@example.com",
             null
         )).isFalse();
         assertThat(applicationAdapter.existsFinalPassedByGisuIdAndApplicant(
@@ -330,8 +315,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
         RecruitingSeason season,
         int roundNo,
         Long memberId,
-        Long formResponseId,
-        String applicationKey
+        Long formResponseId
     ) {
         RecruitingRound round = roundAdapter.save(RecruitingRound.createAdditional(
             season,

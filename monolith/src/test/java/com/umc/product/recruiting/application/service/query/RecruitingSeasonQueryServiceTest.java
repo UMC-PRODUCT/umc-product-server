@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +33,6 @@ import com.umc.product.recruiting.application.port.in.query.dto.RecruitingRoundS
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeasonConfigurationInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeasonSearchQuery;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeasonSummaryInfo;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingChapterQuotaPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
@@ -59,9 +57,6 @@ class RecruitingSeasonQueryServiceTest {
     LoadRecruitingRoundPort loadRoundPort;
 
     @Mock
-    LoadRecruitingApplicationFormPort loadApplicationFormPort;
-
-    @Mock
     LoadRecruitingApplicationPort loadApplicationPort;
 
     @Mock
@@ -78,9 +73,6 @@ class RecruitingSeasonQueryServiceTest {
 
     @Mock
     CheckPermissionUseCase checkPermissionUseCase;
-
-    @Mock
-    Clock clock;
 
     @InjectMocks
     RecruitingSeasonQueryService sut;

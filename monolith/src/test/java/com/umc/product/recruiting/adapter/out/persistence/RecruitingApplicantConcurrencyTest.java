@@ -161,8 +161,8 @@ class RecruitingApplicantConcurrencyTest {
     private DecisionFixture persistDecisionFixture() {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         return transaction.execute(status -> {
-            RecruitingApplication first = persistDocumentPassedApplication(101L, 801L, "G7H8I9");
-            RecruitingApplication second = persistDocumentPassedApplication(102L, 802L, "J1K2L3");
+            RecruitingApplication first = persistDocumentPassedApplication(101L, 801L);
+            RecruitingApplication second = persistDocumentPassedApplication(102L, 802L);
             return new DecisionFixture(first.getId(), second.getId());
         });
     }
@@ -180,8 +180,7 @@ class RecruitingApplicantConcurrencyTest {
 
     private RecruitingApplication persistDocumentPassedApplication(
         Long schoolId,
-        Long formResponseId,
-        String applicationKey
+        Long formResponseId
     ) {
         RecruitingApplicationForm form = persistOpenForm(DECISION_GISU_ID, schoolId);
         RecruitingApplication application = RecruitingApplication.createMemberDraft(

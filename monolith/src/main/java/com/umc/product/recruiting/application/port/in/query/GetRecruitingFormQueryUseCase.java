@@ -6,7 +6,7 @@ public interface GetRecruitingFormQueryUseCase {
 
     /**
      * 운영진 편집기용 지원 Form 전체 구조를 조회한다.
-     * 공개 조회와 달리 Form 상태와 지망 트랙에 관계없이 모든 section을 반환한다.
+     * Form 상태와 지망 트랙에 관계없이 모든 section을 반환한다.
      */
     RecruitingAdminFormStructureInfo getAdminFormStructure(Long seasonId, Long roundId);
 

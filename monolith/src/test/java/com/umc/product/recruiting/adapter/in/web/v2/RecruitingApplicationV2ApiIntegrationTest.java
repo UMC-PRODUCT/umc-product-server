@@ -28,7 +28,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
 import com.umc.product.form.application.port.in.command.ManageFormSectionUseCase;
 import com.umc.product.form.application.port.in.command.ManageFormUseCase;
 import com.umc.product.form.application.port.in.command.ManageQuestionUseCase;
@@ -108,8 +107,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     private ManageFormSectionUseCase manageFormSectionUseCase;
     @Autowired
     private ManageQuestionUseCase manageQuestionUseCase;
-    @Autowired
-    private ManageFormResponseUseCase manageFormResponseUseCase;
     @Autowired
     private GetFormResponseUseCase getFormResponseUseCase;
     @Autowired

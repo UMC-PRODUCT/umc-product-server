@@ -108,38 +108,6 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
-    public boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationQueryRepository.existsBlockingApplicationByGisuIdAndApplicant(
-            gisuId,
-            applicantMemberId,
-            applicantEmail,
-            excludedId
-        );
-    }
-
-    @Override
-    public boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationQueryRepository.existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-            gisuId,
-            schoolId,
-            applicantMemberId,
-            applicantEmail,
-            excludedId
-        );
-    }
-
-    @Override
     public boolean existsFinalPassedByGisuIdAndApplicant(
         Long gisuId,
         Long applicantMemberId,

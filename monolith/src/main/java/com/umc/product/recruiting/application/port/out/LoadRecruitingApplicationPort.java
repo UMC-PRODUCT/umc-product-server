@@ -39,21 +39,6 @@ public interface LoadRecruitingApplicationPort {
 
     boolean existsByRoundId(Long roundId);
 
-    boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    );
-
-    boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    );
-
     boolean existsFinalPassedByGisuIdAndApplicant(
         Long gisuId,
         Long applicantMemberId,

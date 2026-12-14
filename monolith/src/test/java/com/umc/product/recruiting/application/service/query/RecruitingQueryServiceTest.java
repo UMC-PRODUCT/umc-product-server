@@ -28,7 +28,6 @@ import com.umc.product.form.application.port.in.query.dto.FormWithStructureInfo;
 import com.umc.product.form.domain.enums.QuestionType;
 import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
-import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingAdminFormStructureInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingPartStatusSummaryInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingRoundStatusSummaryInfo;
@@ -76,9 +75,6 @@ class RecruitingQueryServiceTest {
 
     @Mock
     GetFormUseCase getFormUseCase;
-
-    @Mock
-    GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
 
     @InjectMocks
     RecruitingQueryService sut;
