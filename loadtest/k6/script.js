@@ -44,6 +44,11 @@ import loadChatReaction, {
   prepareRun as prepareReactionRun,
   getRunConditions as reactionConditions,
 } from "./scenarios/load/chat-reaction.js";
+import recruitingSubmit, {
+  requiresSeed as recruitingSubmitSeed, getOptions as recruitingSubmitOptions,
+  validateSeed as validateRecruitingSubmitSeed, prepareRun as prepareRecruitingSubmitRun,
+  getRunConditions as recruitingSubmitConditions,
+} from "./scenarios/spike/recruiting-submit.js";
 import loadChatLocks, {
   getOptions as lockOptions, validateSeed as validateLockSeed,
   prepareRun as prepareLockRun, getRunConditions as lockConditions,
@@ -87,9 +92,13 @@ const REGISTRY = {
     "project-read": { fn: loadProjectRead, requiresSeed: loadProjectReadSeed },
   },
   // spike 도 부하 패턴만 다르다 — 같은 원칙으로 load 시나리오 재사용.
+  // recruiting-submit 은 마감 시각에 맞춘 급등이라 spike 전용 시나리오다(scenarios/spike/).
   spike: {
     home: { fn: loadHome, requiresSeed: loadHomeSeed },
     "project-read": { fn: loadProjectRead, requiresSeed: loadProjectReadSeed },
+    "recruiting-submit": { fn: recruitingSubmit, requiresSeed: recruitingSubmitSeed,
+      getOptions: recruitingSubmitOptions, validateSeed: validateRecruitingSubmitSeed,
+      prepareRun: prepareRecruitingSubmitRun, getRunConditions: recruitingSubmitConditions },
   },
 };
 
@@ -111,11 +120,18 @@ if (__ENV.CHAT_RUN_DIR && typeof selected.getRunConditions !== "function") {
   throw new Error(`${PROFILE}/${SCENARIO}에 실행 조건 기록용 getRunConditions를 등록하세요`);
 }
 
+// open() 은 init 단계에서만 동작한다. 시딩이 필요한 시나리오일 때만 seed.json 을 읽는다.
+// 파일이 없으면 여기서 실패한다 — prepare-data.sh 로 먼저 시딩하거나 seed.example.json 을 복사한다.
+const seedRaw = selected.requiresSeed
+  ? open(__ENV.SEED_FILE || "./data/seed.json")
+  : null;
+
 // options는 init 단계에서 평가된다. 전용 옵션이 없는 시나리오는 RATE/DURATION으로 공통 프로필을 선택한다.
+// 전용 옵션은 시드를 받아 회원 수 등으로 부하를 정할 수 있다(recruiting-submit).
 // systemTags 에서 url/name 을 제외한다 — 쿼리스트링(memberId 등)이 URL 마다 달라
 // Prometheus 시리즈가 요청 수만큼 폭발한다(카디널리티). 시나리오 구분은 우리 scenario 태그로 충분.
 export const options = {
-  ...(selected.getOptions ? selected.getOptions() : buildOptions(PROFILE, __ENV.RATE, __ENV.DURATION)),
+  ...(selected.getOptions ? selected.getOptions(parseSeed(seedRaw)) : buildOptions(PROFILE, __ENV.RATE, __ENV.DURATION)),
   systemTags: [
     "scenario",
     "status",
@@ -129,11 +145,6 @@ export const options = {
 };
 const configuredOptionsJson = JSON.stringify(options);
 
-// open() 은 init 단계에서만 동작한다. 시딩이 필요한 시나리오일 때만 seed.json 을 읽는다.
-// 파일이 없으면 여기서 실패한다 — prepare-data.sh 로 먼저 시딩하거나 seed.example.json 을 복사한다.
-const seedRaw = selected.requiresSeed
-  ? open(__ENV.SEED_FILE || "./data/seed.json")
-  : null;
 
 export function setup() {
   // setup 반환값은 default 함수 data 인자로 전달된다. k6 는 시딩하지 않고 seed 파일만 넘긴다.
