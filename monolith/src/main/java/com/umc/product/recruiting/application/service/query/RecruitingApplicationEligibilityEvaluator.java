@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.application.service.query;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -44,16 +45,26 @@ public class RecruitingApplicationEligibilityEvaluator {
         return noticeFinder.getVisibleNotice(noticeId, now);
     }
 
+    /**
+     * @param closingGrace 접수 종료 뒤에도 받는 시간. 제출만 넘기고 화면용 조회는 {@link Duration#ZERO}다
+     */
     public RecruitingApplicationEligibility evaluate(
         RecruitingApplicationForm target,
         RecruitingApplicant applicant,
-        Instant now
+        Instant now,
+        Duration closingGrace
     ) {
         List<RecruitingApplication> applicationsInGisu = loadApplicationPort.listByGisuIdAndApplicant(
             target.getRound().getSeason().getGisuId(),
             applicant.memberId(),
             applicant.normalizedEmail()
         );
-        return RecruitingApplicationEligibilityPolicy.evaluate(target, applicant, applicationsInGisu, now);
+        return RecruitingApplicationEligibilityPolicy.evaluate(
+            target,
+            applicant,
+            applicationsInGisu,
+            now,
+            closingGrace
+        );
     }
 }

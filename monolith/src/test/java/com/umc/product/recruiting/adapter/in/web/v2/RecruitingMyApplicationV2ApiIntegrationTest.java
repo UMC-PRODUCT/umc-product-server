@@ -503,7 +503,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
         Instant submittedAt
     ) {
         RecruitingApplication application = draft(notice, memberId, formResponseId);
-        application.submit(memberId, submittedAt);
+        application.submit(memberId, submittedAt, null);
         return application;
     }
 

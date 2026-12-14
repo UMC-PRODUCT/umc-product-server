@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -26,13 +27,15 @@ public final class RecruitingApplicationEligibilityPolicy {
      * @param notice             지원하려는 공고(회차)의 지원 양식
      * @param applicant          지원하는 회원
      * @param applicationsInGisu 같은 기수에 있는 이 회원의 지원서 전부(상태 무관)
-     * @param currentTime        요청 시각
+     * @param currentTime        판정 시각. 제출은 서버 도착 시각이다
+     * @param closingGrace       접수 종료 뒤에도 받는 시간. 제출만 넘기고 화면용 조회는 {@link Duration#ZERO}다
      */
     public static RecruitingApplicationEligibility evaluate(
         RecruitingApplicationForm notice,
         RecruitingApplicant applicant,
         List<RecruitingApplication> applicationsInGisu,
-        Instant currentTime
+        Instant currentTime,
+        Duration closingGrace
     ) {
         RecruitingRound round = notice.getRound();
         List<RecruitingApplication> sameRound = applicationsInGisu.stream()
@@ -50,7 +53,7 @@ public final class RecruitingApplicationEligibilityPolicy {
         if (!sameRound.isEmpty()) {
             reasons.add(RecruitingIneligibleReason.ALREADY_APPLIED);
         }
-        if (!notice.isAcceptingAt(currentTime)) {
+        if (!notice.isAcceptingAt(currentTime, closingGrace)) {
             reasons.add(RecruitingIneligibleReason.APPLICATION_CLOSED);
         }
         if (blocking.stream().anyMatch(application -> !isOfSchool(application, schoolIdOf(round)))) {

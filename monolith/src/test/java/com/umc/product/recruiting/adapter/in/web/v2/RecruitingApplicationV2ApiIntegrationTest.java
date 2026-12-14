@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -66,6 +67,7 @@ import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.SchoolFixture;
+
 
 @DisplayName("리크루팅 V2 지원하기")
 class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
@@ -230,6 +232,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         assertThat(application.getApplicantName()).isEqualTo(MEMBER_NAME);
         assertThat(application.getSecondChoice()).isNull();
         assertThat(application.getSubmittedAt()).isBetween(before, clock.instant());
+        assertThat(application.getClientRequestedAt()).isNull();
         FormResponseWithAnswersInfo response = formResponseOf(application);
         assertThat(response.status()).isEqualTo(FormResponseStatus.SUBMITTED);
         assertThat(response.answers())
@@ -264,6 +267,79 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(availability.roundId()).isEqualTo(fixture.noticeId());
         assertThat(availability.availableTimes()).containsExactly(fixture.firstInterviewSlot(), secondSlot);
+    }
+
+    @Test
+    @DisplayName("접수 종료 몇 초 뒤 도착한 제출은 받고 누른 시각을 남기지만, 지원 가능 여부 조회는 바로 마감으로 답한다")
+    void acceptsSubmissionWithinClosingGrace() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(5));
+        Instant clientRequestedAt = now.minusSeconds(6).plusMillis(123);
+
+        // when
+        perform(get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(fixture.noticeId())), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canApply").value(false))
+            .andExpect(jsonPath("$.result.reasons[0]").value("APPLICATION_CLOSED"));
+        String body = perform(submitRequest(fixture, requiredAnswers(fixture), clientRequestedAt), memberId)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        // then
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+        RecruitingApplication application = loadApplicationPort.getById(applicationId);
+        assertThat(application.getClientRequestedAt()).isEqualTo(clientRequestedAt);
+        assertThat(application.getSubmittedAt()).isAfter(fixture.notice().getRound().getDocumentEndAt());
+    }
+
+    @Test
+    @DisplayName("유예가 지나 도착한 제출은 마감 전에 눌렀다는 시각을 보내도 409 RECRUITING-0332다")
+    void rejectsSubmissionAfterClosingGraceRegardlessOfClientTime() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(40));
+        Instant clientRequestedAt = fixture.notice().getRound().getDocumentEndAt().minus(Duration.ofHours(1));
+
+        // when & then
+        perform(submitRequest(fixture, requiredAnswers(fixture), clientRequestedAt), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0332"));
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("제출한 지원자가 유예 뒤 다시 내면 마감이 아니라 409 RECRUITING-0301이다")
+    void resubmissionAfterClosingGraceIsAlreadyApplied() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(40));
+        saveSubmittedApplication(fixture.notice(), memberId);
+
+        // when & then
+        perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0301"));
+    }
+
+    @Test
+    @DisplayName("누른 시각이 도착 시각과 하루 넘게 차이 나면 남기지 않고 제출은 받는다")
+    void dropsImplausibleClientRequestedAt() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+
+        // when
+        String body = perform(
+            submitRequest(fixture, requiredAnswers(fixture), Instant.parse("+200000-01-01T00:00:00Z")),
+            memberId
+        )
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        // then
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+        assertThat(loadApplicationPort.getById(applicationId).getClientRequestedAt()).isNull();
     }
 
     @Test
@@ -432,13 +508,25 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private MockHttpServletRequestBuilder submitRequest(NoticeFixture fixture, List<Map<String, Object>> answers)
         throws Exception {
+        return submitRequest(fixture, answers, null);
+    }
+
+    private MockHttpServletRequestBuilder submitRequest(
+        NoticeFixture fixture,
+        List<Map<String, Object>> answers,
+        Instant clientRequestedAt
+    ) throws Exception {
+        Map<String, Object> body = new HashMap<>(Map.of(
+            "noticeId", fixture.noticeId(),
+            "firstChoice", TRACK.name(),
+            "answers", answers
+        ));
+        if (clientRequestedAt != null) {
+            body.put("clientRequestedAt", clientRequestedAt.toString());
+        }
         return post(SUBMIT_PATH)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(Map.of(
-                "noticeId", fixture.noticeId(),
-                "firstChoice", TRACK.name(),
-                "answers", answers
-            )));
+            .content(objectMapper.writeValueAsString(body));
     }
 
     private static List<Map<String, Object>> requiredAnswers(NoticeFixture fixture) {

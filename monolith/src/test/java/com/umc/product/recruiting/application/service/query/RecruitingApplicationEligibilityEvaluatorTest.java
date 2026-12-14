@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -78,7 +79,8 @@ class RecruitingApplicationEligibilityEvaluatorTest {
         RecruitingApplicationEligibility eligibility = evaluator.evaluate(
             evaluator.getTarget(NOTICE_ID, DURING_APPLICATION),
             evaluator.getApplicant(APPLICANT_MEMBER_ID),
-            DURING_APPLICATION
+            DURING_APPLICATION,
+            Duration.ZERO
         );
 
         // then
