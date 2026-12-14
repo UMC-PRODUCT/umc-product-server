@@ -18,11 +18,6 @@ public interface LoadRecruitingApplicationPort {
 
     Optional<RecruitingApplication> findById(Long id);
 
-    Optional<RecruitingApplication> findByApplicantEmailAndApplicationKey(
-        String applicantEmail,
-        String applicationKey
-    );
-
     RecruitingApplication getById(Long id);
 
     Optional<RecruitingApplication> findByIdWithDetails(Long id);
@@ -43,14 +38,6 @@ public interface LoadRecruitingApplicationPort {
     Long getRoundIdByApplicationId(Long id);
 
     boolean existsByApplicantEmailAndApplicationKey(String applicantEmail, String applicationKey);
-
-    boolean existsByRoundIdAndApplicantMemberId(Long roundId, Long applicantMemberId);
-
-    boolean existsByRoundIdAndApplicantMemberIdAndIdNot(Long roundId, Long applicantMemberId, Long excludedId);
-
-    boolean existsByRoundIdAndApplicantEmail(Long roundId, String applicantEmail);
-
-    boolean existsByRoundIdAndApplicantEmailAndIdNot(Long roundId, String applicantEmail, Long excludedId);
 
     boolean existsByRoundId(Long roundId);
 

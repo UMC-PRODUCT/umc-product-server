@@ -41,17 +41,6 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
-    public Optional<RecruitingApplication> findByApplicantEmailAndApplicationKey(
-        String applicantEmail,
-        String applicationKey
-    ) {
-        return recruitingApplicationJpaRepository.findByApplicantProfile_ApplicantEmailAndApplicationKey(
-            applicantEmail,
-            applicationKey
-        );
-    }
-
-    @Override
     public RecruitingApplication getById(Long id) {
         return findById(id)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND));
@@ -110,45 +99,6 @@ public class RecruitingApplicationPersistenceAdapter
         return recruitingApplicationJpaRepository.existsByApplicantProfile_ApplicantEmailAndApplicationKey(
             applicantEmail,
             applicationKey
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantMemberId(Long roundId, Long applicantMemberId) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantMemberId(roundId, applicantMemberId);
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantMemberIdAndIdNot(
-        Long roundId,
-        Long applicantMemberId,
-        Long excludedId
-    ) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantMemberIdAndIdNot(
-            roundId,
-            applicantMemberId,
-            excludedId
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantEmail(Long roundId, String applicantEmail) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantProfile_ApplicantEmail(
-            roundId,
-            applicantEmail
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantEmailAndIdNot(
-        Long roundId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantProfile_ApplicantEmailAndIdNot(
-            roundId,
-            applicantEmail,
-            excludedId
         );
     }
 

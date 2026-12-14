@@ -1,7 +1,6 @@
 package com.umc.product.recruiting.adapter.in.graphql;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.BDDMockito.given;
 
 import java.util.List;
 import java.util.Map;
@@ -26,12 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.firebase.messaging.FirebaseMessaging;
-import com.umc.product.common.domain.enums.ChallengerTrack;
 import com.umc.product.global.security.JwtTokenProvider;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationInfo;
-import com.umc.product.recruiting.application.service.query.RecruitingQueryService;
-import com.umc.product.recruiting.domain.enums.RecruitingApplicationRegistrationStatus;
-import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.storage.application.port.out.StoragePort;
 import com.umc.product.support.TestContainersConfig;
 
@@ -64,9 +58,6 @@ class RecruitingGraphQlRandomPortIntegrationTest {
     ObjectMapper objectMapper;
 
     @MockitoBean
-    RecruitingQueryService recruitingQueryService;
-
-    @MockitoBean
     JavaMailSender mailSender;
 
     @MockitoBean
@@ -93,47 +84,6 @@ class RecruitingGraphQlRandomPortIntegrationTest {
         assertThat(body.path("errors").toString()).contains("recruitingApplicationResult");
     }
 
-    @Test
-    @DisplayName("실제 GraphQL HTTP는 JWT CurrentMember로 로그인 지원서를 조회한다")
-    void 실제_GraphQL_HTTP는_JWT_CurrentMember로_로그인_지원서를_조회한다() throws Exception {
-        given(recruitingQueryService.getById(20L, MEMBER_ID)).willReturn(applicationInfo());
-
-        ResponseEntity<String> response = post("""
-            query {
-              recruitingApplication(applicationId: 20) {
-                applicationId
-                status
-                registrationStatus
-                acceptedTrack
-              }
-            }
-            """, true);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        JsonNode application = objectMapper.readTree(response.getBody())
-            .path("data")
-            .path("recruitingApplication");
-        assertThat(application.path("applicationId").asText()).isEqualTo("20");
-        assertThat(application.path("registrationStatus").asText()).isEqualTo("READY");
-        assertThat(application.path("acceptedTrack").asText()).isEqualTo("DESIGN");
-    }
-
-    @Test
-    @DisplayName("실제 GraphQL HTTP는 비로그인 지원서 조회를 FORBIDDEN으로 거부한다")
-    void 실제_GraphQL_HTTP는_비로그인_지원서_조회를_FORBIDDEN으로_거부한다() throws Exception {
-        ResponseEntity<String> response = post("""
-            query {
-              recruitingApplication(applicationId: 20) { applicationId }
-            }
-            """, false);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        JsonNode body = objectMapper.readTree(response.getBody());
-        assertThat(body.path("errors").get(0).path("extensions").path("code").asText())
-            .isEqualTo("COMMON-403");
-        assertThat(body.path("data").isNull()).isTrue();
-    }
-
     private ResponseEntity<String> post(String query, boolean authenticated) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -142,16 +92,5 @@ class RecruitingGraphQlRandomPortIntegrationTest {
         }
         String body = objectMapper.writeValueAsString(Map.of("query", query));
         return restTemplate.exchange("/graphql", HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
-    }
-
-    private static RecruitingApplicationInfo applicationInfo() {
-        return new RecruitingApplicationInfo(
-            20L,
-            RecruitingApplicationStatus.FINAL_PASSED,
-            RecruitingApplicationRegistrationStatus.READY,
-            ChallengerTrack.PLAN,
-            ChallengerTrack.DESIGN,
-            ChallengerTrack.DESIGN
-        );
     }
 }

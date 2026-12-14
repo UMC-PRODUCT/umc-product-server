@@ -40,7 +40,6 @@ import com.umc.product.recruiting.application.service.command.RecruitingApplicat
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationFormResponseWriter;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationKeyIssuer;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationV2CommandService;
-import com.umc.product.recruiting.application.service.command.RecruitingApplicationValidationService;
 import com.umc.product.recruiting.application.service.command.RecruitingConcurrencyLockService;
 import com.umc.product.recruiting.application.service.query.RecruitingApplicationEligibilityEvaluator;
 import com.umc.product.recruiting.application.service.query.RecruitingNoticeV2Finder;
@@ -63,7 +62,6 @@ import com.umc.product.support.PersistenceAdapterTest;
     RecruitingApplicationQueryRepository.class,
     RecruitingApplicantLockPersistenceAdapter.class,
     RecruitingConcurrencyLockService.class,
-    RecruitingApplicationValidationService.class,
     RecruitingNoticeV2Finder.class,
     RecruitingApplicationEligibilityEvaluator.class,
     RecruitingApplicationAnswerGuard.class,

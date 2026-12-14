@@ -189,18 +189,6 @@ public class RecruitingApplication extends BaseEntity {
             .build();
     }
 
-    public void updateDraft(Long requesterMemberId, RecruitingApplicantProfile applicantProfile) {
-        validateEditable();
-        validateApplicant(requesterMemberId);
-        updateApplicantProfile(applicantProfile);
-    }
-
-    public void updateAnonymous(String credentialEmail, RecruitingApplicantProfile applicantProfile) {
-        validateEditable();
-        validateAnonymousApplicant(credentialEmail);
-        updateApplicantProfile(applicantProfile);
-    }
-
     public void recordPrivacyConsent(Long termId, Instant agreedAt) {
         if (termId == null || termId <= 0 || agreedAt == null) {
             throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_PRIVACY_CONSENT);
@@ -235,20 +223,9 @@ public class RecruitingApplication extends BaseEntity {
         this.submittedAt = submittedAt;
     }
 
-    public void submitAnonymous(String credentialEmail) {
-        validateAnonymousApplicant(credentialEmail);
-        transitionTo(RecruitingApplicationStatus.SUBMITTED, null, null);
-        this.submittedAt = Instant.now();
-    }
-
     public void cancel(Long memberId, String reason) {
         validateApplicant(memberId);
         transitionTo(RecruitingApplicationStatus.CANCELLED, memberId, reason);
-    }
-
-    public void cancelAnonymous(String credentialEmail) {
-        validateAnonymousApplicant(credentialEmail);
-        transitionTo(RecruitingApplicationStatus.CANCELLED, null, null);
     }
 
     public void failDocument(Long memberId, String reason) {
@@ -372,10 +349,6 @@ public class RecruitingApplication extends BaseEntity {
         return applicantMemberId == null;
     }
 
-    public boolean isEditable() {
-        return status == RecruitingApplicationStatus.DRAFT || status == RecruitingApplicationStatus.SUBMITTED;
-    }
-
     public String getApplicantName() {
         return applicantProfile.getApplicantName();
     }
@@ -396,28 +369,6 @@ public class RecruitingApplication extends BaseEntity {
         RecruitingApplicationLifecyclePolicy.requireTransition(status, targetStatus);
         this.status = targetStatus;
         recordStatusChange(memberId, reason);
-    }
-
-    private void validateEditable() {
-        if (!isEditable()) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_TRANSITION);
-        }
-    }
-
-    public void validateAnonymousApplicant(String credentialEmail) {
-        if (!isAnonymous()
-            || formResponseAccessKey == null
-            || credentialEmail == null
-            || !credentialEmail.equals(getApplicantEmail())) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND);
-        }
-    }
-
-    private void updateApplicantProfile(RecruitingApplicantProfile applicantProfile) {
-        if (applicantProfile == null) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_REQUIRED_FIELD);
-        }
-        this.applicantProfile = applicantProfile;
     }
 
     private void requireRegistrationStatus(RecruitingApplicationRegistrationStatus expectedStatus) {

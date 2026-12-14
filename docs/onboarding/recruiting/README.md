@@ -47,13 +47,6 @@ Recruiting은 학교별 모집 Season, Round, 지원서, 평가, 면접 일정, 
 
 `RECRUITING-ADMIN-011` 관리자 Round 목록은 `gisuId`를 필수로 받고 `chapterId`, `schoolId`, `seasonId`, `track`, `sort`를 선택적으로 받는다. DRAFT를 포함한 관리 설정을 Season 단위로 묶으며 학교의 현재 지부 정보를 조회 시점에 결합한다.
 
-`RECRUITING-PUBLIC-001` 공개 Round 목록은 지원자의 모집 탐색용이다. `gisuId`를 필수로 받고 `chapterId`, `schoolIds`, `roundIds`, `schoolName`, `seasonId`, `track`, `phase`, `sort`를 선택적으로 받는다. ID 목록 내부는 OR, 서로 다른 필터끼리는 AND이며 학교명은 trim 후 대소문자를 무시한 부분 일치다.
-
-- 기본 `phase=OPEN`: `Round OPEN + Form PUBLISHED + start <= now < end`인 지원 가능한 모집만 제공한다.
-- `phase=PAST`: CLOSED이거나 접수 종료 시각에 도달한 모집을 제공한다.
-- DRAFT Round와 DRAFT Form은 공개하지 않는다.
-- 정렬은 `NEWEST`, `REGISTERED`, `RECRUITMENT`만 허용한다.
-
 `RECRUITING-ADMIN-081`은 모집 목록이 아니라 운영 현황 집계다. `gisuId` 내에서 `schoolIds`, `roundIds`, `schoolName`으로 범위를 좁히며 전체 합계와 학교별·Round별 상태 합계를 함께 반환한다. 조건에 포함된 학교나 Round에 지원서가 없어도 0건 그룹을 반환한다.
 
 `RECRUITING-ADMIN-091` 평가 이력 목록과 `RECRUITING-ADMIN-092` CSV는 `chapterIds`와 `schoolIds`를 반복 쿼리 파라미터로 받는다(예: `chapterIds=1&chapterIds=2`). 각 목록 내부는 OR, 지부·학교 목록을 함께 주면 AND로 기수 내 학교 범위를 정한다. `[]` 접미사 키는 사용하지 않는다.
@@ -89,13 +82,7 @@ OPEN Round에서 면접을 껐다 다시 켜면 승계할 값이 없으므로 �
 
 ## 지원과 재지원
 
-- 로그인 지원자는 CurrentMember로 초안 생성, 수정, 제출, 철회를 수행한다.
-- 익명 지원자는 생성 시 한 번 받은 `applicationKey`와 email로 조회, 수정, 제출, 철회를 수행한다.
-- 회원·익명 지원서 조회 응답은 `gisuId`와 `roundId`를 제공하며, 화면에 필요한 모집 정보는 공개 모집 목록 API의
-  `roundIds` 필터로 분리 조회한다.
-- credential은 URL에 넣지 않고 body 또는 GraphQL variables로 전달한다.
-- credential 조회·수정·제출·철회는 client IP 기준 동일한 분당 5회 bucket을 공유한다.
-- 제출 완료 지원서도 접수 종료 전에는 Form scope를 유지해 수정할 수 있다.
+- 지원자는 로그인 회원만이고 V2 지원하기 API로 한 번에 제출한다([V2 지원하기](#v2-지원하기)). 공고 목록·본문·양식은 V2 공고 API로 조회한다.
 - 같은 Round의 중복 지원은 상태와 무관하게 금지한다.
 - 이후 Round 재지원은 이전 지원이 `DOCUMENT_FAILED`, `FINAL_FAILED`, `CANCELLED`일 때만 허용한다.
 - 같은 대상 기수의 어느 학교에서든 `FINAL_PASSED`가 있으면 재지원과 중복 합격을 금지한다.
@@ -121,22 +108,12 @@ Swagger `operationId`는 suffix 없이 숫자 3자리를 사용한다. 관리자
 Form `021`, evaluator `031~033`, 질문 `041~048`, 일정 `051~052`, 판정 `061~063`, 등록 `071~073`,
 통계 `081~082`, 히스토리 `091~092` 대역으로 구분한다.
 
-### 공개 및 지원자
+### 지원자 면접과 평가
+
+v1 지원자 API(공개 모집 목록·양식 구조, 회원·익명 지원서 작성·수정·제출·철회·조회)는 없앴다. 지원자 쪽은 V2 API를 쓴다. 아래 면접 가능 시간 제출·면접 일정 조회는 v1 그대로 남는다.
 
 | Method | URI | 역할 |
 |---|---|---|
-| GET | `/api/v1/recruiting/public/rounds` | 지원 가능 또는 지난 Round를 Season별로 조회 |
-| GET | `/api/v1/recruiting/public/forms/{applicationFormId}/structure` | 선택한 1·2지망 scope의 Form 구조 조회 |
-| POST | `/api/v1/recruiting/public/applications` | 익명 지원서 초안 생성 |
-| POST | `/api/v1/recruiting/public/applications/lookup` | email + applicationKey로 익명 지원서 조회 |
-| PUT | `/api/v1/recruiting/public/applications` | 익명 지원서 수정 |
-| POST | `/api/v1/recruiting/public/applications/submit` | 익명 지원서 제출 |
-| POST | `/api/v1/recruiting/public/applications/cancel` | 익명 지원서 철회 |
-| GET | `/api/v1/recruiting/applications` | 로그인 회원 본인 지원 내역 조회. 비회원 조회와 동일한 결과 공개 정책 적용 |
-| POST | `/api/v1/recruiting/applications` | 로그인 지원서 초안 생성 |
-| PUT | `/api/v1/recruiting/applications/{applicationId}` | 로그인 지원서 수정 |
-| POST | `/api/v1/recruiting/applications/{applicationId}/submit` | 로그인 지원서 제출 |
-| PATCH | `/api/v1/recruiting/applications/{applicationId}/cancel` | 로그인 지원서 철회 |
 | PUT | `/api/v1/recruiting/applications/{applicationId}/interview-schedule/availability` | 로그인한 면접 대상 지원자가 본인의 면접 가능 시간 제출 (`SCHEDULE-001`) |
 | GET | `/api/v1/recruiting/rounds/{roundId}/applications` | evaluator/운영진용 지원서 페이지 조회 |
 | GET | `/api/v1/recruiting/rounds/{roundId}/applications/{applicationId}` | evaluator/운영진용 지원서 답변 상세 조회 |
@@ -249,8 +226,8 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 | `RECRUITING-NOTICE-203` | `GET /api/v2/recruiting/notices/{noticeId}` | 공고 본문(`RecruitingNoticeDetailV2Response`). 진행 중·마감 탭에 보이는 공고만 볼 수 있다. 진행 중 공고는 `/notices/open`이 보여주는 공고뿐이다. |
 
 - 기수 사이 공백기에는 `generation`이 `null`이고 공고는 비어 있다.
-- 마감은 `RecruitingRound.isClosedAt(now)`가 판정한다. 회차 상태가 `CLOSED`이거나 서류 접수 종료 시각이 지났으면 마감이다. v1 공개 목록의 마감 필터도 같은 메서드를 쓴다.
-- 표시 순서는 `RecruitingRound.DISPLAY_ORDER`(정규 먼저 → 차수 번호 → ID)다. v1 공개 목록도 학교·시즌 정렬 뒤에 이 비교자를 쓴다.
+- 마감은 `RecruitingRound.isClosedAt(now)`가 판정한다. 회차 상태가 `CLOSED`이거나 서류 접수 종료 시각이 지났으면 마감이다.
+- 표시 순서는 `RecruitingRound.DISPLAY_ORDER`(정규 먼저 → 차수 번호 → ID)다.
 - 초안(회차 `DRAFT`, 지원 양식이 없거나 `DRAFT`)은 목록과 본문에서 모두 제외한다.
 - 본문은 다른 학교 공고, 지난 기수 공고, 기수 사이 공백기, 초안, 접수 시작 전 공고, 진행 중이지만 `/notices/open`이 고르지 않은 공고, 없는 공고에 모두 `404 RECRUITING-0002`를 반환한다. 존재 여부를 숨기려고 사유를 나누지 않는다.
 - 목록 카드는 학교 이름·로고, 모집 파트, 서류 접수 기간을 보여 준다. 마감 공고가 한 건이면 화면이 본문 API를 바로 호출한다. 서버는 건수와 무관하게 목록만 준다.
@@ -348,11 +325,11 @@ GraphQL은 REST V1과 같은 UseCase를 사용한다. CSV는 REST에서 제공�
 
 ### Query
 
-`publicRecruitingRounds`, `recruitingApplicationFormStructure`, `recruitingApplicationByCredential`, `recruitingApplication`, `recruitingRoundGroups`, `recruitingRoundTitleAvailable`, `recruitingSeasonConfiguration`, `recruitingRoundEvaluators`, `recruitingRoundInterviewQuestions`, `recruitingApplicationInterviewQuestions`, `recruitingApplicationEvaluations`, `recruitingInterviewSchedule`, `recruitingInterviewSession`, `recruitingInterviewSessions`, `recruitingInterviewScheduleBoard`, `recruitingStatusSummary`, `recruitingDecisionHistories`, `recruitingRoundApplications`, `recruitingRoundApplication`
+`recruitingRoundGroups`, `recruitingRoundTitleAvailable`, `recruitingSeasonConfiguration`, `recruitingRoundEvaluators`, `recruitingRoundInterviewQuestions`, `recruitingApplicationInterviewQuestions`, `recruitingApplicationEvaluations`, `recruitingInterviewSchedule`, `recruitingInterviewSession`, `recruitingInterviewSessions`, `recruitingInterviewScheduleBoard`, `recruitingStatusSummary`, `recruitingDecisionHistories`, `recruitingRoundApplications`, `recruitingRoundApplication`
 
 ### Mutation
 
-`createRecruitingSeason`, `updateRecruitingSeason`, `replaceRecruitingSeasonTrackQuotas`, `createRecruitingRound`, `updateRecruitingRoundStatus`, `updateRecruitingRound`, `upsertRecruitingApplicationForm`, `cloneRecruitingRound`, `deleteRecruitingRound`, `addRecruitingRoundEvaluator`, `removeRecruitingRoundEvaluator`, `createRecruitingRoundInterviewQuestion`, `updateRecruitingRoundInterviewQuestion`, `deactivateRecruitingRoundInterviewQuestion`, `createRecruitingApplicationInterviewQuestion`, `updateRecruitingApplicationInterviewQuestion`, `deactivateRecruitingApplicationInterviewQuestion`, `createRecruitingApplicationDraft`, `createAnonymousRecruitingApplicationDraft`, `updateRecruitingApplicationDraft`, `updateAnonymousRecruitingApplication`, `submitRecruitingApplication`, `submitAnonymousRecruitingApplication`, `cancelRecruitingApplication`, `cancelAnonymousRecruitingApplication`, `decideRecruitingDocument`, `decideRecruitingFinal`, `prepareRecruitingRegistration`, `cancelRecruitingRegistration`, `confirmRecruitingRegistration`, `skipRecruitingInterview`, `requestRecruitingInterviewAvailability`, `submitRecruitingInterviewAvailability`, `confirmRecruitingInterviewSchedule`, `createRecruitingInterviewSession`, `updateRecruitingInterviewSession`, `deleteRecruitingInterviewSession`, `confirmRecruitingInterviewSchedules`, `submitRecruitingApplicationEvaluation`
+`createRecruitingSeason`, `updateRecruitingSeason`, `replaceRecruitingSeasonTrackQuotas`, `createRecruitingRound`, `updateRecruitingRoundStatus`, `updateRecruitingRound`, `upsertRecruitingApplicationForm`, `cloneRecruitingRound`, `deleteRecruitingRound`, `addRecruitingRoundEvaluator`, `removeRecruitingRoundEvaluator`, `createRecruitingRoundInterviewQuestion`, `updateRecruitingRoundInterviewQuestion`, `deactivateRecruitingRoundInterviewQuestion`, `createRecruitingApplicationInterviewQuestion`, `updateRecruitingApplicationInterviewQuestion`, `deactivateRecruitingApplicationInterviewQuestion`, `decideRecruitingDocument`, `decideRecruitingFinal`, `prepareRecruitingRegistration`, `cancelRecruitingRegistration`, `confirmRecruitingRegistration`, `skipRecruitingInterview`, `requestRecruitingInterviewAvailability`, `submitRecruitingInterviewAvailability`, `confirmRecruitingInterviewSchedule`, `createRecruitingInterviewSession`, `updateRecruitingInterviewSession`, `deleteRecruitingInterviewSession`, `confirmRecruitingInterviewSchedules`, `submitRecruitingApplicationEvaluation`
 
 `RECRUITING-SCHEDULE-001`은 `PUT /api/v1/recruiting/applications/{applicationId}/interview-schedule/availability`로 로그인한 면접 대상 지원자 본인이 실행한다. body는 `{"times":["2026-08-12T10:00:00Z"]}`처럼 비어 있지 않은 ISO-8601 `Instant` 목록이며, `times`와 각 요소는 null일 수 없다. Round에 연결된 면접 가능 시간용 published·기명 Form에는 지정된 `SCHEDULE` 질문 하나만 필수여야 한다. 15분 단위 정렬은 이 Form의 `SCHEDULE` 답변 검증이 담당한다. 각 시간은 `interviewStartAt <= t < interviewEndAt`를 만족해야 하며, 기간 밖 시간은 `400 RECRUITING-0413`이다. 성공하면 Form에 기명 최종 응답을 즉시 제출하고 그 FormResponse ID를 일정에 저장하며 일정 상태는 `AVAILABILITY_SUBMITTED`가 된다. 일반 지원서 Form의 시간 답변, 익명/email-link, 일정 재제출은 이 계약에 포함하지 않는다.
 

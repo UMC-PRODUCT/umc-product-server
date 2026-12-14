@@ -28,8 +28,6 @@
 | `RecruitingApplicationFormStructureCommandServiceTest` | 전체 Form 생성, section client key를 실제 ID로 변환, TRACK 간 잘못된 이동 및 다른 Form ID 거부 |
 | `RecruitingApplicationFormCommandServiceTest` | Round OPEN/DRAFT/CLOSED에 사용되는 Recruiting Form과 실제 Form 게시·취소·마감 lock 및 호출 순서, Season scope, 게시 전 정책 검증 |
 | `RecruitingApplicationFormValidationServiceTest` | 모든 section 정책, 모집 트랙별 TRACK section, 조건부 이동 대상 정책 검증 |
-| `RecruitingApplicationCommandServiceTest` | 로그인·익명 초안 생성, 수정, 제출, 제출 후 수정, 개인정보 동의, credential, 익명 철회 |
-| `RecruitingApplicationValidationServiceTest` | Round·기수 내 email/member 중복, 이전 실패 후 재지원, 이전 합격/진행 지원 차단, FormResponse 소유권 |
 | `RecruitingApplicationKeyIssuerTest` | application key 충돌 재발급, 10회 실패 처리 |
 | `RecruitingRoundEvaluatorCommandServiceTest` | Round evaluator 등록 권한과 중복 처리 |
 | `RecruitingRoundEvaluatorRemovalCommandServiceTest` | evaluator 삭제 권한, 존재하지 않는 등록 처리 |
@@ -55,10 +53,9 @@
 
 | 테스트 | 검증 케이스 |
 |---|---|
-| `RecruitingSeasonQueryServiceTest` | 현재 학교 지부 결합, 관리자 Season/Round 필터, 권한 없는 Season 제외, 공개 종료 시각 OPEN/PAST 경계, 복수 학교·Round와 학교명 AND/OR 검색 |
-| `RecruitingQueryServiceTest` | 중앙 통계 권한, 복수 학교·Round와 학교명 집계, 지원서 없는 학교·Round 0건 그룹, 선택 트랙 밖 조건부 이동 option 제외 |
+| `RecruitingSeasonQueryServiceTest` | 현재 학교 지부 결합, 관리자 Season/Round 필터, 권한 없는 Season 제외 |
+| `RecruitingQueryServiceTest` | 중앙 통계 권한, 복수 학교·Round와 학교명 집계, 지원서 없는 학교·Round 0건 그룹 |
 | `RecruitingApplicationQuestionScopeQueryServiceTest` | COMMON + 1·2지망 TRACK의 allowed IDs와 Form required IDs 교집합 |
-| `RecruitingPublicApplicationQueryServiceTest` | credential 검증, email 정규화, 서류·최종 발표 직전/정시 결과 마스킹 |
 | `RecruitingApplicationReviewQueryServiceTest` | evaluator/운영진 목록·상세 권한, DRAFT 제외, 다중 상태·1·2지망 트랙 필터와 pagination count, 본인 평가 여부, 익명/회원 Form 답변 조회 |
 | `RecruitingApplicationEvaluationQueryServiceTest` | 본인 평가 제출 전 타 평가 비공개, 제출 후 공개, 관리자 bypass |
 | `RecruitingDecisionHistoryQueryServiceTest` | 평가 이력 권한·상태 집계·CSV 마스킹, 복수 지부/학교 OR와 두 목록 AND 범위 |
@@ -79,7 +76,8 @@
 | `RecruitingFormSectionPolicyPersistenceAdapterTest` | section 정책 유일성, Form 단위 조회·삭제 |
 | `RecruitingEvaluatorQuestionPersistenceAdapterTest` | evaluator와 공통·개별 질문 유일성, audit와 active 정렬 |
 | `RecruitingEvaluationSchedulePersistenceAdapterTest` | 평가 유일성, decision 필수, 질문 동결 기준, Application당 일정 하나, 확정 시간 제약 |
-| `RecruitingApplicantConcurrencyTest` | 같은 Round email/member 및 기수 재지원의 병렬 요청 직렬화 |
+| `RecruitingApplicantConcurrencyTest` | 같은 기수 지원자를 다른 학교에서 동시에 최종 합격시킬 때 직렬화 |
+| `RecruitingApplicationV2ConcurrencyTest` | V2 제출을 같은 공고로 동시에 보내도 지원서 하나 |
 | `RecruitingEvaluationQuestionConcurrencyTest` | 최초 면접 평가와 질문 변경 경합 시 동결 일관성 |
 | `RecruitingQuotaReservationConcurrencyTest` | 마지막 TO 한 자리에 대한 병렬 READY 중 하나만 성공 |
 | `RecruitingApplicationDatabaseInvariantTest` | email/key, Round email/member, 트랙·개인정보·상태 DB CHECK |
@@ -103,9 +101,6 @@ Recruiting migration은 최초 배포 전이라는 전제에서 `V2026.07.15.13.
 
 | 테스트 | 검증 케이스 |
 |---|---|
-| `RecruitingPublicControllerTest` | 공개 Round 필터, 익명 생성·조회·철회, key 비노출과 email 정규화 |
-| `RecruitingApplicationControllerTest` | 로그인 초안 생성과 인증·입력 검증 |
-| `RecruitingApplicationMutationControllerTest` | 로그인 수정·제출·철회와 CurrentMember 전달 |
 | `RecruitingInterviewScheduleControllerTest` | `SCHEDULE-001`의 times/CurrentMember command 변환, body·빈 목록·null 요소 validation, `RECRUITING-0413` error envelope |
 | `RecruitingSeasonAdminControllerTest` | Season 설정·memo·TO, 그룹 Round 조회와 필수 gisu, 제목 확인, 생성·복제·삭제 command 변환 |
 | `RecruitingRoundAdminControllerTest` | Round 생성·수정·상태 요청과 title/일정 schema |
@@ -116,11 +111,7 @@ Recruiting migration은 최초 배포 전이라는 전제에서 `V2026.07.15.13.
 | `RecruitingRestContractTest` 면접 세션 범위 | 세션 CRUD, KST 보드, batch confirmation 및 단건 confirmation의 `sessionId` contract |
 | `RecruitingApplicationReviewControllerTest` | Round 지원서 목록 필터·페이지와 CurrentMember 전달 |
 | `RecruitingEvaluationControllerTest` | 평가 `PUT`, stage/path scope, CurrentMember, 평가 조회 |
-| `RecruitingCredentialRestRateLimitInterceptorTest` | lookup/update/submit/cancel의 IP bucket 공유, 생성 제외, 429 header, 로깅보다 먼저 실행되어 요청 로그 없이 `X-Trace-Id`를 담은 429 |
 | `RecruitingRestContractTest` | 모든 admin prefix, OpenAPI description, 숫자형 operation ID의 중복·카테고리 대역, actor 및 파생 validation 필드 비노출, legacy route 제거 |
-| `RecruitingApplicationRandomPortIntegrationTest` | 실제 REST/GraphQL socket, JWT/익명 보안, malformed email, credential 조회, CSV actor, P6Spy 민감정보 비노출 |
-
-`RecruitingApplicationControllerTestSupport`와 `RecruitingHttpTestPayloads`는 web 테스트 공통 fixture다.
 
 ## GraphQL
 
@@ -128,9 +119,7 @@ Recruiting migration은 최초 배포 전이라는 전제에서 `V2026.07.15.13.
 |---|---|
 | `RecruitingGraphQlSurfaceTest` | schema Query/Mutation/enum/input/output 표면, 평가 이력 `chapterIds`·`schoolIds` 목록 입력과 제거된 legacy field |
 | `RecruitingGraphQlArchitectureTest` | GraphQL adapter가 UseCase만 의존하고 persistence를 직접 참조하지 않음 |
-| `RecruitingGraphQlSecurityTest` | 공개 Query·익명 mutation과 인증/관리 mutation 경계, CurrentMember 적용 |
 | `RecruitingGraphQlExceptionAdviceTest` | domain·validation·authorization 오류 code 변환 |
-| `RecruitingCredentialGraphQlRateLimitInterceptorTest` | alias/fragment 우회 차단, cancel 포함 credential field count, 비credential 통과 |
 | `RecruitingSeasonAdminGraphQlControllerTest` | Season별 Round 그룹, 필터, Season memo/TO, 평가 이력 다중 범위 입력과 validation |
 | `RecruitingRoundAdminGraphQlControllerTest` | Round title·생성·수정·상태·복제·삭제 mutation |
 | `RecruitingFormAdminGraphQlControllerTest` | Form 전체 구조 Upsert와 조건부 section key |
