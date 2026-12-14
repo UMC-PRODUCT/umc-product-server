@@ -1,0 +1,96 @@
+{
+  "config": {
+    "allowed4xxCodes": [
+      "RECRUITING-0301",
+      "RECRUITING-0334"
+    ],
+    "planSeed": 1,
+    "postDeadlineSeconds": 30,
+    "requestTimeoutSeconds": 30,
+    "duplicateMaxGapMs": 300,
+    "duplicateRatio": 0.2,
+    "preDeadlineSeconds": 30,
+    "rate": null,
+    "shortTimeoutMs": 50,
+    "shortTimeoutRatio": 0.1,
+    "tokenTtlMinutes": 60
+  },
+  "timing": {
+    "peakAt": "2026-12-14T11:32:10.181Z",
+    "recoveryEndAt": "2026-12-14T11:33:40.181Z",
+    "scenarioStartAt": "2026-12-14T11:32:00.181Z",
+    "deadlineAt": "2026-12-14T11:32:40.181Z",
+    "graceEndAt": "2026-12-14T11:33:10.181Z"
+  },
+  "noticeId": "1",
+  "memberCount": 600,
+  "plannedClicks": 768,
+  "duplicateMembers": 113,
+  "shortTimeoutMembers": 47,
+  "loadModel": "spike: 회원 순번 = 시나리오 iteration 번호, 회원당 한 번. 순번이 회원 수를 넘으면 아무것도 보내지 않음",
+  "profile": "spike",
+  "scenario": "recruiting-submit",
+  "k6Options": {
+    "scenarios": {
+      "spike": {
+        "executor": "ramping-arrival-rate",
+        "startRate": 1,
+        "timeUnit": "1s",
+        "stages": [
+          {
+            "target": 9,
+            "duration": "10s"
+          },
+          {
+            "target": 9,
+            "duration": "60s"
+          },
+          {
+            "target": 0,
+            "duration": "30s"
+          }
+        ],
+        "preAllocatedVUs": 10,
+        "maxVUs": 50
+      }
+    },
+    "thresholds": {
+      "recruiting_submit_5xx": [
+        "count==0"
+      ],
+      "recruiting_submit_unexpected_4xx": [
+        "count==0"
+      ]
+    },
+    "setupTimeout": "15m",
+    "systemTags": [
+      "scenario",
+      "status",
+      "method",
+      "expected_response",
+      "check",
+      "error",
+      "error_code",
+      "group"
+    ],
+    "noColor": false,
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "max",
+      "p(90)",
+      "p(95)"
+    ],
+    "summaryTimeUnit": ""
+  },
+  "comparison": {
+    "schemaVersion": 1,
+    "testId": null,
+    "serverRevision": "unverified",
+    "lockVariant": "unverified",
+    "runId": null,
+    "harnessHash": null,
+    "instrumentationHash": null
+  }
+}
