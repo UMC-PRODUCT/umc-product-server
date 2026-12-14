@@ -107,8 +107,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         ));
         em.flush();
         em.clear();
@@ -122,10 +121,6 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
         assertThat(formAdapter.findByRoundId(round.getId()))
             .map(RecruitingApplicationForm::getId)
             .contains(form.getId());
-        assertThat(applicationAdapter.existsByApplicantEmailAndApplicationKey(
-            "applicant@example.com",
-            "A1B2C3"
-        )).isTrue();
         assertThat(reloaded.getApplicationForm().getRound().getSeason().getSchoolId()).isEqualTo(10L);
     }
 
@@ -269,8 +264,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
                 RecruitingApplicantEmail.from("duplicate.second@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "Z9Z9Z9"
+            )
         );
 
         assertThatThrownBy(() -> applicationAdapter.saveNew(duplicate))
@@ -358,8 +352,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
                 RecruitingApplicantEmail.from("applicant" + memberId + "@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            applicationKey
+            )
         ));
     }
 }

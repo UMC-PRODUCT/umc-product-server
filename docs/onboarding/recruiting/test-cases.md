@@ -12,7 +12,7 @@
 | `RecruitingRoundConfigurationTest` | 모집 트랙 필수·중복·null·`INFRA_PLUS`, 면접 진행/생략 설정 |
 | `RecruitingRoundScheduleValidationTest` | 접수·서류 발표·면접·최종 발표 순서와 null 조합 |
 | `RecruitingRoundApplicationWindowTest` | DRAFT/CLOSED/Form 미게시 차단, 시작 포함·종료 제외 경계 |
-| `RecruitingFormApplicationV2DomainTest` | Round당 Form 하나, COMMON/TRACK 정책, 기본 지원자 문항과 1·2지망 제한 |
+| `RecruitingFormApplicationV2DomainTest` | Round당 Form 하나, COMMON/TRACK 정책, 기본 지원자 문항과 1·2지망 제한, 회원 ID 없는 지원서 거부 |
 | `RecruitingEvaluationDomainTest` | 평가 decision 필수, `APPROVED`/`REJECTED`, comment 2000자 경계와 수정 |
 | `RecruitingEvaluatorQuestionDomainTest` | evaluator ID, 질문 content/order, 공통 질문 생성자·최종 변경자, 비활성화 |
 | `RecruitingInterviewScheduleDomainTest` | 요청·응답·확정 상태, 시간·장소·연락처, 메일 성공/실패와 재시도 |
@@ -28,7 +28,6 @@
 | `RecruitingApplicationFormStructureCommandServiceTest` | 전체 Form 생성, section client key를 실제 ID로 변환, TRACK 간 잘못된 이동 및 다른 Form ID 거부 |
 | `RecruitingApplicationFormCommandServiceTest` | Round OPEN/DRAFT/CLOSED에 사용되는 Recruiting Form과 실제 Form 게시·취소·마감 lock 및 호출 순서, Season scope, 게시 전 정책 검증 |
 | `RecruitingApplicationFormValidationServiceTest` | 모든 section 정책, 모집 트랙별 TRACK section, 조건부 이동 대상 정책 검증 |
-| `RecruitingApplicationKeyIssuerTest` | application key 충돌 재발급, 10회 실패 처리 |
 | `RecruitingRoundEvaluatorCommandServiceTest` | Round evaluator 등록 권한과 중복 처리 |
 | `RecruitingRoundEvaluatorRemovalCommandServiceTest` | evaluator 삭제 권한, 존재하지 않는 등록 처리 |
 | `RecruitingApplicationEvaluationCommandServiceTest` | whitelist 평가 허용, 비평가자 거부, stage 상태 검증, 최종 판정 전 기존 평가 Upsert |
@@ -56,7 +55,7 @@
 | `RecruitingSeasonQueryServiceTest` | 현재 학교 지부 결합, 관리자 Season/Round 필터, 권한 없는 Season 제외 |
 | `RecruitingQueryServiceTest` | 중앙 통계 권한, 복수 학교·Round와 학교명 집계, 지원서 없는 학교·Round 0건 그룹 |
 | `RecruitingApplicationQuestionScopeQueryServiceTest` | COMMON + 1·2지망 TRACK의 allowed IDs와 Form required IDs 교집합 |
-| `RecruitingApplicationReviewQueryServiceTest` | evaluator/운영진 목록·상세 권한, DRAFT 제외, 다중 상태·1·2지망 트랙 필터와 pagination count, 본인 평가 여부, 익명/회원 Form 답변 조회 |
+| `RecruitingApplicationReviewQueryServiceTest` | evaluator/운영진 목록·상세 권한, DRAFT 제외, 다중 상태·1·2지망 트랙 필터와 pagination count, 본인 평가 여부, Form 답변 조회 |
 | `RecruitingApplicationEvaluationQueryServiceTest` | 본인 평가 제출 전 타 평가 비공개, 제출 후 공개, 관리자 bypass |
 | `RecruitingDecisionHistoryQueryServiceTest` | 평가 이력 권한·상태 집계·CSV 마스킹, 복수 지부/학교 OR와 두 목록 AND 범위 |
 | `RecruitingEvaluatorQuestionQueryServiceTest` | 공통·개별 질문 조회 scope와 active 정렬 |
@@ -80,11 +79,10 @@
 | `RecruitingApplicationV2ConcurrencyTest` | V2 제출을 같은 공고로 동시에 보내도 지원서 하나 |
 | `RecruitingEvaluationQuestionConcurrencyTest` | 최초 면접 평가와 질문 변경 경합 시 동결 일관성 |
 | `RecruitingQuotaReservationConcurrencyTest` | 마지막 TO 한 자리에 대한 병렬 READY 중 하나만 성공 |
-| `RecruitingApplicationDatabaseInvariantTest` | email/key, Round email/member, 트랙·개인정보·상태 DB CHECK |
+| `RecruitingApplicationDatabaseInvariantTest` | 최초 migration의 email/key, Round email/member, 트랙·개인정보·상태 DB CHECK |
 | `RecruitingRegistrationDatabaseInvariantTest` | FINAL_PASSED acceptedTrack과 registration 상태 DB CHECK |
 | `RecruitingLockExceptionTranslatorTest` | lock timeout/deadlock 예외를 Recruiting 충돌 오류로 변환 |
 | `RecruitingInterviewScheduleConcurrencyTest` | 다중 assignment 일괄 확정의 row lock·중복 슬롯 충돌·부분 실패 rollback을 Testcontainers PostgreSQL에서 검증한다. |
-| `RecruitingApplicationKeyGeneratorTest` | SecureRandom key 형식과 alphabet |
 
 ## Migration
 
@@ -93,9 +91,10 @@
 | `RecruitingSeasonRoundMigrationTest` | 빈 DB에서 Season/TO/Round schema와 제약 생성 |
 | `RecruitingRoundScheduleMigrationTest` | 역전 일정, 필수 시각 누락, 면접 생략/필수 조합 DB 거부 |
 | `RecruitingFormApplicationMigrationTest` | Form 정책, 지원자 기본 문항, key와 identity mode 제약 |
+| `RecruitingApplicationMemberOnlyMigrationTest` | 작성 중 지원서와 그 form 응답·답변만 삭제, 지원 키 없는 회원 지원서와 이전 이미지의 지원서 모두 저장, 익명 컬럼·제약은 다음 배포까지 유지 |
 | `RecruitingEvaluationScheduleMigrationTest` | evaluator, 질문 audit, 평가 enum/유일성, 일정 `CANCELLED`와 mail shape |
 
-Recruiting migration은 최초 배포 전이라는 전제에서 `V2026.07.15.13.30__create_recruiting_domain.sql` 하나로 통합한다. `RecruitingFormApplicationMigrationTestSupport`와 `RecruitingPersistenceAdapterTestSupport`는 fixture와 공통 검증을 제공한다.
+Recruiting 최초 스키마는 최초 배포 전이라는 전제에서 `V2026.07.15.13.30__create_recruiting_domain.sql` 하나로 통합했다. 그 뒤의 변경은 새 migration으로 더한다. `RecruitingFormApplicationMigrationTestSupport`와 `RecruitingPersistenceAdapterTestSupport`는 fixture와 공통 검증을 제공한다.
 
 ## REST와 OpenAPI
 
@@ -129,7 +128,6 @@ Recruiting migration은 최초 배포 전이라는 전제에서 `V2026.07.15.13.
 | `RecruitingDecisionGraphQlControllerTest` | 서류·최종 판정, 면접 생략, 등록 mutation |
 | `RecruitingScheduleGraphQlControllerTest` | 일정 요청·확정과 `submitRecruitingInterviewAvailability(applicationId, input { times })`의 CurrentMember 전달, `Boolean!` 반환, 누락·빈·null times validation, `RECRUITING-0413` extension |
 | `RecruitingScheduleGraphQlControllerTest` 세션 범위 | 세션 CRUD, 단건 조회 facade, KST 보드, batch confirmation의 `seasonId`/`roundId` 권한 및 `sessionId` 전달 |
-| `RecruitingGraphQlRandomPortIntegrationTest` | 실제 GraphQL HTTP 실행, schema validation과 보안 응답 |
 
 ## Event와 메일
 

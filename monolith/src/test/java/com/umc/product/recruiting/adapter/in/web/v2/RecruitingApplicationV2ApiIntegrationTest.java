@@ -427,8 +427,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
                 RecruitingApplicantEmail.from(MEMBER_EMAIL),
                 TRACK,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         application.submit(memberId);
         return saveApplicationPort.save(application);

@@ -38,7 +38,6 @@ import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplic
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationAnswerGuard;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationDraftPreparer;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationFormResponseWriter;
-import com.umc.product.recruiting.application.service.command.RecruitingApplicationKeyIssuer;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationV2CommandService;
 import com.umc.product.recruiting.application.service.command.RecruitingConcurrencyLockService;
 import com.umc.product.recruiting.application.service.query.RecruitingApplicationEligibilityEvaluator;
@@ -102,8 +101,6 @@ class RecruitingApplicationV2ConcurrencyTest {
     @MockitoBean
     GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
     @MockitoBean
-    RecruitingApplicationKeyIssuer applicationKeyIssuer;
-    @MockitoBean
     GetFileUseCase getFileUseCase;
     @MockitoBean
     Clock clock;
@@ -129,7 +126,6 @@ class RecruitingApplicationV2ConcurrencyTest {
         )));
         given(getQuestionScopeUseCase.getQuestionScope(any(), any(), any()))
             .willReturn(new RecruitingApplicationQuestionScopeInfo(Set.of(QUESTION_ID), Set.of(QUESTION_ID)));
-        given(applicationKeyIssuer.issue(MEMBER_EMAIL)).willReturn("A1B2C3");
         given(manageFormResponseUseCase.createDraft(any())).willReturn(701L);
 
         // when

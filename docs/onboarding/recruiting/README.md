@@ -25,9 +25,8 @@ Recruiting은 학교별 모집 Season, Round, 지원서, 평가, 면접 일정, 
 | `RecruitingApplicationForm` | Round당 최대 하나. Round 제목을 Form 제목으로 사용한다. 구조는 Round가 DRAFT일 때만 Upsert할 수 있다. |
 | 실제 `Form` 생명주기 | Round와 함께 `DRAFT -> PUBLISHED -> CLOSED`로 전환한다. 지원서와 FormResponse가 모두 없으면 `OPEN -> DRAFT` 게시 취소가 가능하다. CLOSED Form은 응답 생성·수정·제출과 개별 답변 변경을 거부한다. 면접 일정 Form은 이 생명주기에 포함하지 않는다. |
 | `RecruitingFormSectionPolicy` | `formSectionId`당 하나. `COMMON`은 track이 null, `TRACK`은 Round 모집 트랙이어야 한다. TRACK section의 조건부 이동은 COMMON 또는 같은 TRACK만 허용한다. |
-| `RecruitingApplication` | Round별 동일 정규화 email 또는 동일 member 지원은 한 건만 허용한다. `applicationKey`는 `[A-Z0-9]{6}`이며 `(email, key)`가 유일하다. |
+| `RecruitingApplication` | 지원자는 로그인 회원뿐이라 엔티티에서 `applicantMemberId`가 필수다. Round별 같은 회원 지원은 한 건만 허용한다(`uk_recruiting_application_round_member`). email은 trim/lowercase해 저장한다. 테이블의 익명 지원 컬럼(`form_response_access_key`, `privacy_term_id`, `privacy_agreed_at`, `application_key`)과 그 제약은 이전 이미지가 뜨도록 남겨 두었고, 다음 배포의 migration에서 지운다. |
 | `RecruitingApplication` 선택 | 1지망은 필수. 2지망은 Round가 허용할 때만 가능하고 1지망과 달라야 한다. `acceptedTrack`은 최종 합격 시 1·2지망 중 하나다. |
-| `RecruitingApplication` 익명 | 원문 email을 trim/lowercase해 저장한다. 활성 PRIVACY 약관 ID와 서버 동의 시각, 내부 Form access key가 필요하다. 지원 키와 Form access key는 관리자 응답, CSV와 로그에 노출하지 않는다. |
 | `RecruitingRoundEvaluator` | `(round, memberId)` 유일. 등록 시 DOCUMENT와 INTERVIEW 평가 및 관련 조회가 모두 가능하지만 합불 판정 권한은 없다. |
 | `RecruitingRoundInterviewQuestion` | content 비공백, `orderNo >= 0`, active. 생성자와 최종 변경자 member ID를 저장한다. 최초 면접 평가 후에는 비활성화만 가능하다. |
 | `RecruitingApplicationInterviewQuestion` | Application별 개별 질문. content 비공백, `orderNo >= 0`, active. 최초 면접 평가 후 변경을 제한한다. |
@@ -250,7 +249,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 |---|---|---|---|
 | 1 | `NOT_MY_SCHOOL` | 공고 학교 ≠ 회원 학교 | `409 RECRUITING-0331` |
 | 2 | `APPLICATION_CLOSED` | 회차 OPEN + 양식 PUBLISHED + 서류 접수 기간 안이 아님 | `409 RECRUITING-0332` |
-| 3 | `ALREADY_APPLIED` | 이 공고에 지원서가 있음(철회 포함). 본인 작성 중 지원서는 제외 | `409 RECRUITING-0301` |
+| 3 | `ALREADY_APPLIED` | 이 공고에 지원서가 있음(철회 포함) | `409 RECRUITING-0301` |
 | 4 | `ACTIVE_IN_OTHER_SCHOOL` | 같은 기수 다른 학교(다른 회차)에 막는 지원서 | `409 RECRUITING-0302` |
 | 5 | `ACTIVE_IN_GISU` | 같은 기수 다른 회차에 막는 지원서 | `409 RECRUITING-0303` |
 
@@ -349,12 +348,11 @@ CSV header는 다음으로 고정한다.
 gisuId,schoolId,roundType,roundNo,applicationId,maskedEmail,firstChoiceTrack,secondChoiceTrack,acceptedTrack,status,registrationStatus,submittedAt
 ```
 
-원문 email, 이름, application key, Form access key, Form 답변, 평가 comment와 면접 질문은 포함하지 않는다.
+원문 email, 이름, Form 답변, 평가 comment와 면접 질문은 포함하지 않는다.
 
 ## 후속 작업
 
 - Form 시작·종료 기한 공개 UseCase가 생기면 Round 접수 기간과 Form window를 동기화한다.
-- 익명 FormResponse를 로그인 회원에게 이전하는 공개 UseCase가 생기면 claim을 구현한다.
 - Form schedule question과 응답 교집합은 GitHub Issue #1146 범위다.
 - Thymeleaf HTML 메일 계약 강화와 확정 메일은 GitHub Issue #1147 범위다.
 - 통합 모집 권한 조회 API는 policy engine 변경이 반영된 뒤 구현한다.

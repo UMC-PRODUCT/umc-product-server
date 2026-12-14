@@ -29,8 +29,6 @@ class RecruitingApplicationDraftPreparerTest {
     @Mock
     SaveRecruitingApplicationPort saveApplicationPort;
     @Mock
-    RecruitingApplicationKeyIssuer applicationKeyIssuer;
-    @Mock
     RecruitingApplicationFormResponseWriter formResponseWriter;
 
     @InjectMocks
@@ -43,7 +41,6 @@ class RecruitingApplicationDraftPreparerTest {
     @DisplayName("form 응답을 회원 ID·폼 ID로 만들고 새 지원서를 저장한다")
     void createsNewDraftWithFormResponse() {
         // given
-        given(applicationKeyIssuer.issue(APPLICANT_EMAIL)).willReturn("A1B2C3");
         given(formResponseWriter.createDraft(notice.getFormId(), APPLICANT_MEMBER_ID)).willReturn(500L);
         given(saveApplicationPort.saveNew(any())).willAnswer(invocation -> invocation.getArgument(0));
 

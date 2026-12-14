@@ -174,8 +174,7 @@ class RecruitingQuotaReservationConcurrencyTest {
                 RecruitingApplicantEmail.from(email),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 ChallengerTrack.DESIGN
-            ),
-            applicationKey
+            )
         );
         application.submit(memberId);
         application.skipInterview(EXECUTOR_MEMBER_ID, "면접 미진행");

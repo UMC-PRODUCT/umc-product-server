@@ -194,8 +194,7 @@ class RecruitingApplicantConcurrencyTest {
                 RecruitingApplicantEmail.from(APPLICANT_EMAIL),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            applicationKey
+            )
         );
         application.submit(APPLICANT_MEMBER_ID);
         application.skipInterview(DECIDER_MEMBER_ID, "면접 미진행");

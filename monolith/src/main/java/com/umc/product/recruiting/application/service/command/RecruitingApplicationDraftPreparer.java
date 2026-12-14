@@ -18,7 +18,6 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingApplicationDraftPreparer {
 
     private final SaveRecruitingApplicationPort saveApplicationPort;
-    private final RecruitingApplicationKeyIssuer applicationKeyIssuer;
     private final RecruitingApplicationFormResponseWriter formResponseWriter;
 
     public RecruitingApplication prepare(
@@ -26,14 +25,12 @@ public class RecruitingApplicationDraftPreparer {
         RecruitingApplicant applicant,
         RecruitingApplicantProfile profile
     ) {
-        String applicationKey = applicationKeyIssuer.issue(applicant.normalizedEmail());
         Long formResponseId = formResponseWriter.createDraft(notice.getFormId(), applicant.memberId());
         return saveApplicationPort.saveNew(RecruitingApplication.createMemberDraft(
             notice,
             formResponseId,
             applicant.memberId(),
-            profile,
-            applicationKey
+            profile
         ));
     }
 }

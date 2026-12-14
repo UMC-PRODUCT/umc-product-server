@@ -14,8 +14,6 @@ import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 
 public interface RecruitingApplicationJpaRepository extends JpaRepository<RecruitingApplication, Long> {
 
-    boolean existsByApplicantProfile_ApplicantEmailAndApplicationKey(String applicantEmail, String applicationKey);
-
     boolean existsByRound_Id(Long roundId);
 
     @Query("SELECT DISTINCT a.round.id FROM RecruitingApplication a WHERE a.round.id IN :roundIds")

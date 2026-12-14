@@ -95,14 +95,6 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
-    public boolean existsByApplicantEmailAndApplicationKey(String applicantEmail, String applicationKey) {
-        return recruitingApplicationJpaRepository.existsByApplicantProfile_ApplicantEmailAndApplicationKey(
-            applicantEmail,
-            applicationKey
-        );
-    }
-
-    @Override
     public boolean existsByRoundId(Long roundId) {
         return recruitingApplicationJpaRepository.existsByRound_Id(roundId);
     }

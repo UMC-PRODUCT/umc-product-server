@@ -488,8 +488,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
                 RecruitingApplicantEmail.from("applicant" + number + "@test.com"),
                 TRACK,
                 null
-            ),
-            String.format("K%05d", number)
+            )
         );
     }
 
