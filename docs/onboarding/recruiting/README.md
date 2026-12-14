@@ -239,17 +239,17 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 | operationId | API | 응답 |
 |---|---|---|
-| `RECRUITING-APPLICATION-201` | `GET /api/v2/recruiting/applications/eligibility?noticeId=` | `applicationState`, `canApply`, `applicationId`(제출했을 때만), `reasons[]`(지원할 수 없는 사유 전부) |
-| `RECRUITING-NOTICE-204` | `GET /api/v2/recruiting/notices/{noticeId}/application-form` | 양식 섹션(COMMON·TRACK+파트, 모든 파트)·문항·선택지와 면접 가능 시간 칸(`interviewSlots`) |
-| `RECRUITING-APPLICATION-202` | `POST /api/v2/recruiting/applications` | `201`, `applicationId`, `applicationState: SUBMITTED`, `appliedTrack` |
+| `RECRUITING-APPLICATION-201` | `GET /api/v2/recruiting/applications/eligibility?noticeId=` | `applicationState`, `canApply`, `applicationId`(제출했을 때만), `reasons[]`(지원할 수 없는 사유 전부), `serverTime` |
+| `RECRUITING-NOTICE-204` | `GET /api/v2/recruiting/notices/{noticeId}/application-form` | 양식 섹션(COMMON·TRACK+파트, 모든 파트)·문항·선택지와 면접 가능 시간 칸(`interviewSlots`), `serverTime` |
+| `RECRUITING-APPLICATION-202` | `POST /api/v2/recruiting/applications` | 요청에 `clientRequestedAt`(선택). `201`, `applicationId`, `applicationState: SUBMITTED`, `appliedTrack` |
 
 지원할 수 없는 사유는 `RecruitingApplicationEligibilityPolicy`가 아래 순서로 모두 모은다. 조회는 사유를 그대로 돌려주고, 제출은 첫 사유의 오류로 거절한다.
 
 | 순서 | 사유 | 조건 | 제출 오류 |
 |---|---|---|---|
 | 1 | `NOT_MY_SCHOOL` | 공고 학교 ≠ 회원 학교 | `409 RECRUITING-0331` |
-| 2 | `APPLICATION_CLOSED` | 회차 OPEN + 양식 PUBLISHED + 서류 접수 기간 안이 아님 | `409 RECRUITING-0332` |
-| 3 | `ALREADY_APPLIED` | 이 공고에 지원서가 있음(철회 포함) | `409 RECRUITING-0301` |
+| 2 | `ALREADY_APPLIED` | 이 공고에 지원서가 있음(철회 포함) | `409 RECRUITING-0301` |
+| 3 | `APPLICATION_CLOSED` | 회차 OPEN + 양식 PUBLISHED + 서류 접수 기간 안이 아님(제출은 종료 뒤 유예까지 접수 중) | `409 RECRUITING-0332` |
 | 4 | `ACTIVE_IN_OTHER_SCHOOL` | 같은 기수 다른 학교(다른 회차)에 막는 지원서 | `409 RECRUITING-0302` |
 | 5 | `ACTIVE_IN_GISU` | 같은 기수 다른 회차에 막는 지원서 | `409 RECRUITING-0303` |
 
@@ -257,7 +257,13 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 막는 지원서는 `RecruitingApplication.blocksReapplicationAt(now)`가 판단한다. 작성 중·제출·면접 단계·최종 합격은 막는다(`RecruitingApplicationStatus.blocksReapplication`). 서류·최종 불합격은 그 결과의 발표 시각 전까지 막고(`RecruitingRound.isDocumentResultPublishedAt`·`isFinalResultPublishedAt`), 발표 시각이 비어 있으면 계속 막는다. 접수가 끝난 회차에 남은 작성 중 지원서는 막지 않는다.
 - 같은 사람은 회원 ID 또는 정규화 이메일이 같은 지원서다(`listByGisuIdAndApplicant`).
 - 공고는 `RecruitingNoticeV2Finder`로 찾으므로 탭에 보이지 않는 공고는 `404 RECRUITING-0002`다. 다른 학교 공고는 지원 가능 여부 조회·제출에서는 `NOT_MY_SCHOOL` 사유이고, 양식 조회에서는 공고 본문과 같이 `404`다(`RecruitingNoticeV2Finder.getVisibleNoticeOfSchool`). 양식 조회는 마감 공고에 `409 RECRUITING-0332`를 반환한다. 마감 판정은 정책과 같은 `RecruitingApplicationForm.isAcceptingAt`이다.
-- 제출은 요청 시각을 한 번 잡아 판단과 제출 시각(`submittedAt`)에 같은 값을 쓴다. 지원자 락(`lockNewApplicant`)을 잡은 뒤 같은 기수 지원서를 읽는다. 동시에 두 번 보내도 지원서는 하나이고 다른 요청은 `409 RECRUITING-0301` 또는 `0322`다. DB 유니크 충돌도 새 지원서 저장(`saveNew`)에서 `409 RECRUITING-0301`로 바꾼다.
+- `ALREADY_APPLIED`를 `APPLICATION_CLOSED`보다 앞에 둔다. 저장된 지원자가 응답을 못 받고 마감 뒤 다시 내면 "마감"이 아니라 "이미 지원"을 받아야 한다.
+- 마감은 서버 도착 시각으로 판정한다. 컨트롤러가 트랜잭션 밖에서 도착 시각을 찍어 명령에 넣고(`arrivedAt`), 판정과 제출 시각(`submittedAt`)에 같은 값을 쓴다. 연결이나 락을 기다린 시간은 판정에 들어가지 않는다. `open-in-view`가 꺼져 있어 컨트롤러에서는 아직 DB 연결을 빌리지 않았다.
+- 제출만 서류 접수 종료 뒤 유예(`app.recruiting.submission.closing-grace`, 기본 30초)까지 도착한 요청을 받는다. 화면 버튼은 종료 시각에 닫히고, 그 전에 누른 요청이 늦게 도착해도 받으려는 값이다. 지원 가능 여부 조회와 양식 조회에는 유예가 없다. 운영진이 회차를 CLOSED로 바꾸면 유예 없이 마감이다.
+- 요청의 `clientRequestedAt`(지원자가 누른 시각, 응답의 `serverTime` + 그 뒤 지난 시간)은 `recruiting_application.client_requested_at`에 남기기만 한다. 분쟁 근거와 유예 조정용이고 판정에는 쓰지 않는다. 보내지 않거나 도착 시각과 하루 넘게 차이 나면 `null`이다(조작한 값이 DB 범위를 넘어 제출을 실패시키지 않게).
+- 락은 둘이다(`RecruitingConcurrencyLockService.lockNewApplicant`). 먼저 회차·회원 제출 락을 기다리지 않고 잡는다(`pg_try_advisory_xact_lock`). 못 잡으면 같은 회원의 제출이 처리 중이므로 바로 `409 RECRUITING-0334`다. 연타 요청이 DB 연결을 오래 쥐지 않게 하려는 것이다. 다음 기수·회원 락은 운영진 작업과 겹쳐도 거절하지 않도록 `app.recruiting.submission.applicant-lock-timeout`(기본 10초)까지 기다린다. 회원 키와 이메일 키를 차례로 잡으므로 키마다 이 시간까지 기다린다. 넘기면 `409 RECRUITING-0322`이고, 운영진 경로는 3초 그대로다. 대기 시간은 `SET LOCAL lock_timeout`이라 그 트랜잭션의 다른 락 대기에도 적용된다. 두 설정은 부팅 때 범위를 검사한다(유예 0~10분, 락 대기 1ms~30초). 락을 잡은 뒤 같은 기수 지원서를 읽는다. 동시에 여러 번 보내도 지원서는 하나이고, 다른 요청은 `0334`(앞 요청이 처리 중) 또는 `0301`(앞 요청이 끝남)이다. DB 유니크 충돌도 새 지원서 저장(`saveNew`)에서 `409 RECRUITING-0301`로 바꾼다.
+- 서버 탓으로 끝난 제출(5xx, 락 대기 초과 `0322`, 연결 대기 초과, 커밋 실패)은 `RecruitingSubmissionFailureRecorder`가 구조화 로그 `recruiting_application_submit_failed`와 지표 `recruiting.application.submit.failures{code}`로 남긴다. 회원 ID, 공고 ID, 도착 시각, 오류 코드(또는 예외 이름)만 담고 답변·이메일·예외 메시지는 남기지 않는다. 마감 뒤 누락을 찾을 때 이 기록으로 회원을 찾는다.
+- 프론트는 응답의 `serverTime`으로 기기 시계와의 차이를 구해 종료 시각에 버튼을 닫는다. 제출을 자동으로 다시 보내지 않고, 응답이 애매하면 내 지원서 목록을 조회한다.
 - 판정 뒤 운영진이 회차를 마감해 form이 닫히면 form 응답 생성·답변 저장·제출에서 나오는 `409 FORM-0028`을 `409 RECRUITING-0332`로 바꾼다(`RecruitingApplicationFormResponseWriter`). 다른 form 오류는 그대로이고, 회차 행은 잠그지 않으며 트랜잭션 전체가 롤백된다.
 - 답변 목록(`selectedOptionIds`·`fileIds`·`times`)에 빈 값이 있으면 요청 검증에서 `400 COMMON-400`이다. 답변은 form에 넘기기 전에 `RecruitingApplicationAnswerGuard`가 본다: 고른 파트 밖 문항 `400 RECRUITING-0324`, 면접 칸 밖 시각 `400 RECRUITING-0333`, 포트폴리오가 아닌 파일 `403 STORAGE-0016`. 형식·필수 문항은 form이 본다(필수 누락 `400 FORM-0010`). 실패하면 지원서·form 응답·답변을 하나도 남기지 않는다.
 - 체크박스 문항에 같은 선택지 ID를 두 번 보내면 form에 넘기기 전에 한 번으로 줄인다(`RecruitingApplicationQuestionScopeInfo.withoutRepeatedCheckboxOptions`). 라디오처럼 하나만 고르는 문항의 중복은 그대로 넘겨 `400 FORM-0023`이다.
