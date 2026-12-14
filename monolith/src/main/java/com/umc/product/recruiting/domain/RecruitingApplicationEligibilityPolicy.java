@@ -11,10 +11,9 @@ import com.umc.product.recruiting.domain.enums.RecruitingApplicationState;
 import com.umc.product.recruiting.domain.enums.RecruitingIneligibleReason;
 
 /**
- * 공고 하나에 지금 지원할 수 있는지 판단한다. 사유를 판정 순서대로 모두 모으고, 이어서 제출할 본인 작성 중 지원서를 찾는다.
+ * 공고 하나에 지금 지원할 수 있는지 판단한다. 사유를 판정 순서대로 모두 모은다.
  * <p>
  * 접수 기간은 회차가, 막는 상태와 발표 전 숨김은 지원서가 판단한다. 같은 사람의 지원서인지는 조회 쿼리가 이미 걸러서 넘긴다.
- * 이어서 제출할 본인 작성 중 지원서는 어느 사유에도 세지 않는다.
  * 이 공고(같은 회차)의 지원서는 {@code ALREADY_APPLIED}로만 세고,
  * 같은 기수 사유({@code ACTIVE_IN_OTHER_SCHOOL}·{@code ACTIVE_IN_GISU})에서는 뺀다.
  */
@@ -36,17 +35,10 @@ public final class RecruitingApplicationEligibilityPolicy {
         Instant currentTime
     ) {
         RecruitingRound round = notice.getRound();
-        Optional<RecruitingApplication> resumableDraft = applicationsInGisu.stream()
-            .filter(application -> isOfRound(application, round))
-            .filter(application -> application.isMemberDraftOf(applicant.memberId()))
-            .findFirst();
-        List<RecruitingApplication> others = applicationsInGisu.stream()
-            .filter(application -> resumableDraft.map(draft -> draft != application).orElse(true))
-            .toList();
-        List<RecruitingApplication> sameRound = others.stream()
+        List<RecruitingApplication> sameRound = applicationsInGisu.stream()
             .filter(application -> isOfRound(application, round))
             .toList();
-        List<RecruitingApplication> blocking = others.stream()
+        List<RecruitingApplication> blocking = applicationsInGisu.stream()
             .filter(application -> !isOfRound(application, round))
             .filter(application -> application.blocksReapplicationAt(currentTime))
             .toList();
@@ -75,8 +67,7 @@ public final class RecruitingApplicationEligibilityPolicy {
         return new RecruitingApplicationEligibility(
             submitted.isPresent() ? RecruitingApplicationState.SUBMITTED : RecruitingApplicationState.NONE,
             submitted.map(RecruitingApplication::getId).orElse(null),
-            List.copyOf(reasons),
-            resumableDraft.map(RecruitingApplication::getId).orElse(null)
+            List.copyOf(reasons)
         );
     }
 

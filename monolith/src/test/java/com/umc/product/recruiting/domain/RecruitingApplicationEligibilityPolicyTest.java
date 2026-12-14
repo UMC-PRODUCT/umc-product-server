@@ -42,7 +42,6 @@ class RecruitingApplicationEligibilityPolicyTest {
         assertThat(eligibility.canApply()).isTrue();
         assertThat(eligibility.state()).isEqualTo(RecruitingApplicationState.NONE);
         assertThat(eligibility.applicationId()).isNull();
-        assertThat(eligibility.resumableDraftId()).isNull();
     }
 
     @Test
@@ -78,19 +77,6 @@ class RecruitingApplicationEligibilityPolicyTest {
     }
 
     @Test
-    @DisplayName("이 공고의 본인 작성 중 지원서는 사유가 아니라 이어서 제출할 지원서다")
-    void ownDraftInSameRoundIsResumable() {
-        RecruitingApplication draft = application(11L, notice, RecruitingApplicationStatus.DRAFT);
-
-        RecruitingApplicationEligibility eligibility = evaluate(notice, List.of(draft), DURING_APPLICATION);
-
-        assertThat(eligibility.canApply()).isTrue();
-        assertThat(eligibility.state()).isEqualTo(RecruitingApplicationState.NONE);
-        assertThat(eligibility.applicationId()).isNull();
-        assertThat(eligibility.resumableDraftId()).isEqualTo(11L);
-    }
-
-    @Test
     @DisplayName("같은 기수 다른 학교에 막는 지원서가 있으면 ACTIVE_IN_OTHER_SCHOOL과 ACTIVE_IN_GISU다")
     void blockingInOtherSchool() {
         RecruitingApplication submitted = application(12L, otherSchoolNotice, RecruitingApplicationStatus.SUBMITTED);
@@ -120,7 +106,6 @@ class RecruitingApplicationEligibilityPolicyTest {
         RecruitingApplicationEligibility eligibility = evaluate(notice, List.of(draft), DURING_APPLICATION);
 
         assertThat(eligibility.canApply()).isTrue();
-        assertThat(eligibility.resumableDraftId()).isNull();
     }
 
     @Test

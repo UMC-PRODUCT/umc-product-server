@@ -87,8 +87,7 @@ class RecruitingApplicationV2CommandServiceTest {
     void rejectsBeforeAnyFormWrite() {
         // given
         given(eligibilityEvaluator.evaluate(notice, applicant, DURING_APPLICATION)).willReturn(eligibility(
-            List.of(RecruitingIneligibleReason.APPLICATION_CLOSED, RecruitingIneligibleReason.ACTIVE_IN_GISU),
-            null
+            List.of(RecruitingIneligibleReason.APPLICATION_CLOSED, RecruitingIneligibleReason.ACTIVE_IN_GISU)
         ));
 
         // when & then
@@ -104,7 +103,7 @@ class RecruitingApplicationV2CommandServiceTest {
     void locksBeforeEvaluatingAndUsesOneRequestTime() {
         // given
         given(eligibilityEvaluator.evaluate(notice, applicant, DURING_APPLICATION))
-            .willReturn(eligibility(List.of(), null));
+            .willReturn(eligibility(List.of()));
         given(getQuestionScopeUseCase.getQuestionScope(notice.getId(), ChallengerTrack.WEB_PRODUCT_ENGINEER, null))
             .willReturn(new RecruitingApplicationQuestionScopeInfo(Set.of(QUESTION_ID), Set.of(QUESTION_ID)));
         RecruitingApplication draft = RecruitingApplicationFixtures.application(
@@ -112,7 +111,7 @@ class RecruitingApplicationV2CommandServiceTest {
             notice,
             RecruitingApplicationStatus.DRAFT
         );
-        given(draftPreparer.prepare(any(), any(), any(), any())).willReturn(draft);
+        given(draftPreparer.prepare(any(), any(), any())).willReturn(draft);
         given(saveApplicationPort.save(draft)).willReturn(draft);
 
         // when
@@ -126,11 +125,8 @@ class RecruitingApplicationV2CommandServiceTest {
         assertThat(draft.getSubmittedAt()).isEqualTo(DURING_APPLICATION);
     }
 
-    private static RecruitingApplicationEligibility eligibility(
-        List<RecruitingIneligibleReason> reasons,
-        Long resumableDraftId
-    ) {
-        return new RecruitingApplicationEligibility(RecruitingApplicationState.NONE, null, reasons, resumableDraftId);
+    private static RecruitingApplicationEligibility eligibility(List<RecruitingIneligibleReason> reasons) {
+        return new RecruitingApplicationEligibility(RecruitingApplicationState.NONE, null, reasons);
     }
 
     private static SubmitRecruitingApplicationV2Command command() {

@@ -318,12 +318,6 @@ public class RecruitingApplication extends BaseEntity {
         };
     }
 
-    public boolean isMemberDraftOf(Long memberId) {
-        return status == RecruitingApplicationStatus.DRAFT
-            && memberId != null
-            && memberId.equals(applicantMemberId);
-    }
-
     /**
      * 내 지원서 화면에 보이는지 본다. 본인이 제출한 지원서이고 회차가 지워지지 않았을 때만 보인다.
      * 작성 중·철회 지원서는 지원자에게 없는 것으로 본다({@link RecruitingApplicationState#from}).
