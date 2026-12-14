@@ -1,0 +1,317 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: script.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 50 max VUs, 2m10s max duration (incl. graceful stop):
+              * spike: Up to 9.00 iterations/s for 1m40s over 3 stages (maxVUs: 10-50, gracefulStop: 30s)
+
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+Run     [ 100% ] setup()
+
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:34+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:34+09:00"}
+
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:37+09:00"}
+
+
+
+
+
+
+
+
+
+
+{"error":"request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:47+09:00"}
+
+
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:49+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:50+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:51+09:00"}
+
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:54+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:54+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:56+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:57+09:00"}
+
+
+{"error":"request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:58+09:00"}
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:59+09:00"}
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:19:59+09:00"}
+
+
+
+
+
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:20:05+09:00"}
+
+
+
+
+
+
+
+
+
+
+
+
+{"error":"Post \"http://127.0.0.1:52990/api/v2/recruiting/applications\": request timeout","level":"warning","msg":"Request Failed","time":"2026-12-14T20:20:18+09:00"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      data_received.............................: 825 kB 4.6 kB/s
+      data_sent.................................: 637 kB 3.5 kB/s
+      http_req_blocked..........................: avg=22.26µs  min=0s      med=4µs     max=1ms      p(90)=18µs    p(95)=29µs    
+      http_req_connecting.......................: avg=11.51µs  min=0s      med=0s      max=801µs    p(90)=0s      p(95)=0s      
+      http_req_duration.........................: avg=24.62ms  min=712µs   med=15.97ms max=362.18ms p(90)=58.3ms  p(95)=80.61ms 
+        { expected_response:true }..............: avg=23.03ms  min=712µs   med=2.61ms  max=362.18ms p(90)=71.28ms p(95)=93.86ms 
+      http_req_failed...........................: 33.52% ✓ 464      ✗ 920 
+      http_req_receiving........................: avg=455.74µs min=0s      med=306.5µs max=4.13ms   p(90)=1.26ms  p(95)=1.45ms  
+      http_req_sending..........................: avg=28.37µs  min=1µs     med=18µs    max=340µs    p(90)=69µs    p(95)=80µs    
+      http_req_tls_handshaking..................: avg=0s       min=0s      med=0s      max=0s       p(90)=0s      p(95)=0s      
+      http_req_waiting..........................: avg=24.14ms  min=688µs   med=15.52ms max=360.98ms p(90)=57.56ms p(95)=79.96ms 
+      http_reqs.................................: 1384   7.718149/s
+      iteration_duration........................: avg=72.72ms  min=60.83µs med=40.02ms max=600.88ms p(90)=201.6ms p(95)=310.14ms
+      iterations................................: 724    4.037529/s
+      recruiting_submit_201.....................: 304    1.695316/s
+    ✓ recruiting_submit_5xx.....................: 0      0/s
+      recruiting_submit_allowed_4xx.............: 77     0.429406/s
+      recruiting_submit_client_error............: 16     0.089227/s
+      recruiting_submit_duration................: avg=41.48ms  min=8.32ms  med=36.47ms max=362.18ms p(90)=75.33ms p(95)=96.69ms 
+      recruiting_submit_idle_iterations.........: 124    0.69151/s
+      recruiting_submit_late_4xx................: 16     0.089227/s
+      recruiting_submit_saved_after_timeout.....: 5      0.027883/s
+    ✗ recruiting_submit_unexpected_4xx..........: 355    1.979727/s
+      recruiting_submit_unsaved_after_timeout...: 11     0.061344/s
+      vus.......................................: 0      min=0      max=2 
+      vus_max...................................: 10     min=10     max=10
+spike ✓ [ 100% ] 00/10 VUs  1m40s  0.39 iters/s
+{"level":"error","msg":"thresholds on metrics 'recruiting_submit_unexpected_4xx' have been crossed","time":"2026-12-14T20:21:12+09:00"}
