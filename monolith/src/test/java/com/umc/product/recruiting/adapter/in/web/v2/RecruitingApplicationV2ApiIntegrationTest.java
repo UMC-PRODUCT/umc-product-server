@@ -184,6 +184,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.noticeId").value(fixture.noticeId()))
             .andExpect(jsonPath("$.result.sections.length()").value(3))
+            .andExpect(jsonPath("$.result.serverTime").isNotEmpty())
             .andExpect(jsonPath("$.result.sections[0].type").value("COMMON"))
             .andExpect(jsonPath("$.result.sections[0].questions[0].questionId").value(fixture.commonQuestionId()))
             .andExpect(jsonPath("$.result.sections[0].questions[0].type").value("SHORT_TEXT"))
@@ -293,12 +294,19 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         Long memberId = memberOf(school.getId());
         NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(5));
         Instant clientRequestedAt = now.minusSeconds(6).plusMillis(123);
+        Instant before = clock.instant();
 
         // when
-        perform(get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(fixture.noticeId())), memberId)
+        String eligibility = perform(
+            get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(fixture.noticeId())),
+            memberId
+        )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.canApply").value(false))
-            .andExpect(jsonPath("$.result.reasons[0]").value("APPLICATION_CLOSED"));
+            .andExpect(jsonPath("$.result.reasons[0]").value("APPLICATION_CLOSED"))
+            .andReturn().getResponse().getContentAsString();
+        assertThat(Instant.parse(objectMapper.readTree(eligibility).path("result").path("serverTime").asText()))
+            .isBetween(before.truncatedTo(ChronoUnit.MILLIS), clock.instant());
         String body = perform(submitRequest(fixture, requiredAnswers(fixture), clientRequestedAt), memberId)
             .andExpect(status().isCreated())
             .andReturn().getResponse().getContentAsString();

@@ -2,6 +2,7 @@ package com.umc.product.recruiting.adapter.in.web.v2;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -63,7 +64,8 @@ public class RecruitingApplicationV2Controller {
         @RequestParam Long noticeId
     ) {
         return RecruitingApplicationEligibilityV2Response.from(
-            getEligibilityUseCase.getEligibility(memberPrincipal.getMemberId(), noticeId)
+            getEligibilityUseCase.getEligibility(memberPrincipal.getMemberId(), noticeId),
+            clock.instant().truncatedTo(ChronoUnit.MILLIS)
         );
     }
 
