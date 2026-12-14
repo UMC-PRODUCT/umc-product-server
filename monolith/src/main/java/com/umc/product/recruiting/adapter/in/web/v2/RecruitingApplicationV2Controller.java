@@ -35,6 +35,7 @@ public class RecruitingApplicationV2Controller {
 
     private final GetRecruitingApplicationEligibilityUseCase getEligibilityUseCase;
     private final SubmitRecruitingApplicationV2UseCase submitApplicationUseCase;
+    private final RecruitingSubmissionFailureRecorder failureRecorder;
     private final Clock clock;
 
     @GetMapping("/eligibility")
@@ -112,8 +113,14 @@ public class RecruitingApplicationV2Controller {
         HttpServletRequest servletRequest
     ) {
         Instant arrivedAt = clock.instant();
-        return RecruitingApplicationSubmittedV2Response.from(submitApplicationUseCase.submit(
-            request.toCommand(memberPrincipal.getMemberId(), servletRequest.getRemoteAddr(), arrivedAt)
-        ));
+        Long memberId = memberPrincipal.getMemberId();
+        try {
+            return RecruitingApplicationSubmittedV2Response.from(submitApplicationUseCase.submit(
+                request.toCommand(memberId, servletRequest.getRemoteAddr(), arrivedAt)
+            ));
+        } catch (RuntimeException exception) {
+            failureRecorder.recordIfServerFault(memberId, request.noticeId(), arrivedAt, exception);
+            throw exception;
+        }
     }
 }

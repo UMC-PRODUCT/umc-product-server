@@ -17,6 +17,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,8 +28,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerTrack;
@@ -51,6 +58,7 @@ import com.umc.product.organization.domain.School;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationInterviewAvailabilityUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingInterviewAvailabilityInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
+import com.umc.product.recruiting.application.port.out.LockRecruitingApplicantPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingFormSectionPolicyPort;
@@ -68,8 +76,11 @@ import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.SchoolFixture;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 @DisplayName("리크루팅 V2 지원하기")
+@TestPropertySource(properties = "app.recruiting.submission.applicant-lock-timeout=300ms")
 class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private static final String ELIGIBILITY_PATH = "/api/v2/recruiting/applications/eligibility";
@@ -119,6 +130,12 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     private GetRecruitingApplicationInterviewAvailabilityUseCase interviewAvailabilityUseCase;
     @Autowired
     private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+    @Autowired
+    private LockRecruitingApplicantPort lockApplicantPort;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     private Instant now;
     private Gisu gisu;
@@ -343,6 +360,40 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("운영진 작업이 락을 대기 시간보다 오래 쥐면 409 RECRUITING-0322이고 서버 탓 실패로 센다")
+    void countsLockTimeoutAsServerFault() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        double failuresBefore = lockTimeoutFailures();
+        CountDownLatch staffLocked = new CountDownLatch(1);
+        CountDownLatch submitted = new CountDownLatch(1);
+        ExecutorService staff = Executors.newSingleThreadExecutor();
+        Future<?> staffWork = staff.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
+            status -> {
+                lockApplicantPort.lockByGisuAndApplicant(gisu.getId(), memberId, List.of(MEMBER_EMAIL));
+                staffLocked.countDown();
+                awaitQuietly(submitted);
+            }
+        ));
+
+        try {
+            staffLocked.await();
+
+            // when & then
+            perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RECRUITING-0322"));
+        } finally {
+            submitted.countDown();
+            staffWork.get();
+            staff.shutdownNow();
+        }
+        assertThat(lockTimeoutFailures()).isEqualTo(failuresBefore + 1);
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL)).isEmpty();
+    }
+
+    @Test
     @DisplayName("마감된 공고에 제출하면 409 RECRUITING-0332를 응답한다")
     void submitToClosedNoticeIsConflict() throws Exception {
         // given
@@ -527,6 +578,21 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         return post(SUBMIT_PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(body));
+    }
+
+    private double lockTimeoutFailures() {
+        Counter counter = meterRegistry.find("recruiting.application.submit.failures")
+            .tag("code", "RECRUITING-0322")
+            .counter();
+        return counter == null ? 0 : counter.count();
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static List<Map<String, Object>> requiredAnswers(NoticeFixture fixture) {
