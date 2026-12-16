@@ -12,6 +12,7 @@
 | `RecruitingRoundConfigurationTest` | 모집 트랙 필수·중복·null·`INFRA_PLUS`, 면접 진행/생략 설정 |
 | `RecruitingRoundScheduleValidationTest` | 접수·서류 발표·면접·최종 발표 순서와 null 조합 |
 | `RecruitingRoundApplicationWindowTest` | DRAFT/CLOSED/Form 미게시 차단, 시작 포함·종료 제외 경계 |
+| `RecruitingApplicationEligibilityPolicyTest` | 지원할 수 없는 사유와 순서, 제출 유예 30초 경계(종료 −1ms·0·+29.999s 접수, +30s 마감), 마감 뒤 재제출은 `ALREADY_APPLIED`가 첫 사유 |
 | `RecruitingFormApplicationV2DomainTest` | Round당 Form 하나, COMMON/TRACK 정책, 기본 지원자 문항과 1·2지망 제한, 회원 ID 없는 지원서 거부 |
 | `RecruitingEvaluationDomainTest` | 평가 decision 필수, `APPROVED`/`REJECTED`, comment 2000자 경계와 수정 |
 | `RecruitingEvaluatorQuestionDomainTest` | evaluator ID, 질문 content/order, 공통 질문 생성자·최종 변경자, 비활성화 |
@@ -76,7 +77,7 @@
 | `RecruitingEvaluatorQuestionPersistenceAdapterTest` | evaluator와 공통·개별 질문 유일성, audit와 active 정렬 |
 | `RecruitingEvaluationSchedulePersistenceAdapterTest` | 평가 유일성, decision 필수, 질문 동결 기준, Application당 일정 하나, 확정 시간 제약 |
 | `RecruitingApplicantConcurrencyTest` | 같은 기수 지원자를 다른 학교에서 동시에 최종 합격시킬 때 직렬화 |
-| `RecruitingApplicationV2ConcurrencyTest` | V2 제출을 같은 공고로 동시에 보내도 지원서 하나 |
+| `RecruitingApplicationV2ConcurrencyTest` | 같은 회원이 같은 공고에 동시에 10번 내도 지원서 하나, 나머지는 `0334`·`0301`. 운영진이 기수·회원 락을 2초 쥐어도 기다렸다가 도착 시각으로 판정해 저장 |
 | `RecruitingEvaluationQuestionConcurrencyTest` | 최초 면접 평가와 질문 변경 경합 시 동결 일관성 |
 | `RecruitingQuotaReservationConcurrencyTest` | 마지막 TO 한 자리에 대한 병렬 READY 중 하나만 성공 |
 | `RecruitingApplicationDatabaseInvariantTest` | 최초 migration의 email/key, Round email/member, 트랙·개인정보·상태 DB CHECK |
@@ -100,6 +101,8 @@ Recruiting 최초 스키마는 최초 배포 전이라는 전제에서 `V2026.07
 
 | 테스트 | 검증 케이스 |
 |---|---|
+| `RecruitingApplicationV2ApiIntegrationTest` | V2 지원 조회·양식·제출. 종료 20초 뒤 제출은 `201`이고 `clientRequestedAt`을 남기며 조회는 바로 `APPLICATION_CLOSED`, 40초 뒤는 `0332`, 제출한 지원자의 유예 뒤 재제출은 `0301`, 응답 `serverTime` |
+| `RecruitingSubmissionFailureRecorderTest` | 서버 탓 실패(연결 실패·`0322`)만 로그·지표로 남기고 지원자 쪽 거절(`0332`·`0301`·`0334`)은 남기지 않음. 회원·공고·도착 시각·오류 코드만 남김 |
 | `RecruitingInterviewScheduleControllerTest` | `SCHEDULE-001`의 times/CurrentMember command 변환, body·빈 목록·null 요소 validation, `RECRUITING-0413` error envelope |
 | `RecruitingSeasonAdminControllerTest` | Season 설정·memo·TO, 그룹 Round 조회와 필수 gisu, 제목 확인, 생성·복제·삭제 command 변환 |
 | `RecruitingRoundAdminControllerTest` | Round 생성·수정·상태 요청과 title/일정 schema |

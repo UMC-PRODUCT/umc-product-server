@@ -1,5 +1,8 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +30,7 @@ public class RecruitingNoticeV2Controller {
 
     private final GetRecruitingNoticeV2UseCase getRecruitingNoticeV2UseCase;
     private final GetRecruitingApplicationFormV2UseCase getApplicationFormV2UseCase;
+    private final Clock clock;
 
     @GetMapping("/open")
     @Operation(
@@ -139,7 +143,8 @@ public class RecruitingNoticeV2Controller {
         @PathVariable Long noticeId
     ) {
         return RecruitingApplicationFormV2Response.from(
-            getApplicationFormV2UseCase.getApplicationForm(memberPrincipal.getMemberId(), noticeId)
+            getApplicationFormV2UseCase.getApplicationForm(memberPrincipal.getMemberId(), noticeId),
+            clock.instant().truncatedTo(ChronoUnit.MILLIS)
         );
     }
 }

@@ -88,6 +88,11 @@ public enum RecruitingErrorCode implements BaseCode {
         "RECRUITING-0333",
         "선택할 수 없는 면접 시간이 있어요."
     ),
+    RECRUITING_APPLICATION_SUBMISSION_IN_PROGRESS(
+        HttpStatus.CONFLICT,
+        "RECRUITING-0334",
+        "지원서를 제출하고 있어요. 잠시 후 내 지원서를 확인해주세요."
+    ),
     RECRUITING_EVALUATION_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "RECRUITING-0401", "이미 확정한 지원자 평가가 있어요."),
     RECRUITING_EVALUATION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "RECRUITING-0402", "지원자 평가를 조회할 권한이 없어요."),
     RECRUITING_EVALUATION_INVALID(HttpStatus.BAD_REQUEST, "RECRUITING-0403", "지원자 평가 정보가 올바르지 않아요."),

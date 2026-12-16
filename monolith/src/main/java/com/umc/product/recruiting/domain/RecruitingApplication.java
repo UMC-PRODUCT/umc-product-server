@@ -85,6 +85,12 @@ public class RecruitingApplication extends BaseEntity {
     @Column(name = "submitted_at")
     private Instant submittedAt;
 
+    /**
+     * 지원자가 제출을 누른 시각. 클라이언트가 보낸 값이라 분쟁 근거와 마감 유예 조정에만 쓰고 판정에는 쓰지 않는다.
+     */
+    @Column(name = "client_requested_at")
+    private Instant clientRequestedAt;
+
     @Column(name = "status_changed_member_id")
     private Long statusChangedMemberId;
 
@@ -141,16 +147,17 @@ public class RecruitingApplication extends BaseEntity {
     }
 
     public void submit(Long memberId) {
-        submit(memberId, Instant.now());
+        submit(memberId, Instant.now(), null);
     }
 
     /**
-     * 요청에서 한 번 잡은 시각을 제출 시각으로 남긴다.
+     * 제출 시각은 서버 도착 시각이다. 클라이언트가 누른 시각은 함께 남기기만 한다.
      */
-    public void submit(Long memberId, Instant submittedAt) {
+    public void submit(Long memberId, Instant submittedAt, Instant clientRequestedAt) {
         validateApplicant(memberId);
         transitionTo(RecruitingApplicationStatus.SUBMITTED, memberId, null);
         this.submittedAt = submittedAt;
+        this.clientRequestedAt = clientRequestedAt;
     }
 
     public void cancel(Long memberId, String reason) {

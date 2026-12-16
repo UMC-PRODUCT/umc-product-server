@@ -586,6 +586,13 @@ app:
       guild-id: ${REPORT_DISCORD_GUILD_ID:}
       moderator-role-id: ${REPORT_DISCORD_MODERATOR_ROLE_ID:}
 
+  # 리크루팅 지원서 제출. 화면 버튼은 서류 접수 종료 시각에 닫히고, 서버는 그 뒤 closing-grace까지 도착한 제출을 받는다.
+  # applicant-lock-timeout은 같은 기수·회원 락 대기 시간이다(운영진 경로는 3초 고정).
+  recruiting:
+    submission:
+      closing-grace: ${RECRUITING_SUBMISSION_CLOSING_GRACE:30s}
+      applicant-lock-timeout: ${RECRUITING_SUBMISSION_APPLICANT_LOCK_TIMEOUT:10s}
+
   # 일반 테스트 및 인증서 PDF 미리보기 API. prod 프로필에서는 설정과 무관하게 비활성화된다.
   test-api:
     enabled: ${APP_TEST_API_ENABLED:false}

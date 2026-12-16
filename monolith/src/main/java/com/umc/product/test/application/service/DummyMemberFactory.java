@@ -68,6 +68,23 @@ public class DummyMemberFactory {
     }
 
     /**
+     * 이메일 앞부분과 이름을 호출자가 정하는 더미 회원 Command. 닉네임은 시퀀스로 만든다.
+     * 리크루팅 지원서 이름에는 공백을 쓸 수 없어(RECRUITING-0308) datafaker 이름 대신 정한 이름을 받는다.
+     */
+    public EmailRegisterMemberCommand emailCommand(
+        String emailLocalPart, String name, long nicknameSequence, Long schoolId, List<TermConsents> termConsents
+    ) {
+        return EmailRegisterMemberCommand.builder()
+            .rawPassword(properties.defaultPassword())
+            .name(name)
+            .nickname(nicknameFromSequence(nicknameSequence))
+            .email("%s@%s".formatted(emailLocalPart, properties.emailDomain()))
+            .schoolId(schoolId)
+            .termConsents(termConsents)
+            .build();
+    }
+
+    /**
      * 시퀀스를 한글 4자로 표현해 신규 가입 규칙과 시딩 닉네임의 유일성을 함께 지킨다.
      */
     private String nicknameFromSequence(long sequence) {

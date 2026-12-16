@@ -13,11 +13,14 @@ import static com.umc.product.recruiting.domain.enums.RecruitingIneligibleReason
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationState;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
@@ -29,6 +32,7 @@ class RecruitingApplicationEligibilityPolicyTest {
 
     private static final Long MY_SCHOOL = 10L;
     private static final Long OTHER_SCHOOL = 20L;
+    private static final Duration CLOSING_GRACE = Duration.ofSeconds(30);
 
     private final RecruitingApplicationForm notice = publishedNotice(1L, MY_SCHOOL);
     private final RecruitingApplicationForm otherRoundOfMySchool = publishedNotice(2L, MY_SCHOOL);
@@ -108,6 +112,55 @@ class RecruitingApplicationEligibilityPolicyTest {
         assertThat(eligibility.canApply()).isTrue();
     }
 
+    @ParameterizedTest(name = "접수 종료 시각 + {0}ms")
+    @ValueSource(longs = {-1, 0, 29_999})
+    @DisplayName("제출은 접수 종료 시각 뒤 유예 30초 안에 도착하면 받는다")
+    void acceptsWithinClosingGrace(long millisAfterEnd) {
+        RecruitingApplicationEligibility eligibility = RecruitingApplicationEligibilityPolicy.evaluate(
+            notice,
+            applicant(MY_SCHOOL),
+            List.of(),
+            DOCUMENT_END.plusMillis(millisAfterEnd),
+            CLOSING_GRACE
+        );
+
+        assertThat(eligibility.canApply()).isTrue();
+    }
+
+    @Test
+    @DisplayName("제출도 접수 종료 시각 + 30초부터는 APPLICATION_CLOSED다")
+    void closedAtEndOfClosingGrace() {
+        RecruitingApplicationEligibility eligibility = RecruitingApplicationEligibilityPolicy.evaluate(
+            notice,
+            applicant(MY_SCHOOL),
+            List.of(),
+            DOCUMENT_END.plus(CLOSING_GRACE),
+            CLOSING_GRACE
+        );
+
+        assertThat(eligibility.reasons()).containsExactly(APPLICATION_CLOSED);
+    }
+
+    @Test
+    @DisplayName("저장된 지원자가 마감 뒤 다시 내면 마감이 아니라 이미 지원으로 거절한다")
+    void alreadyAppliedComesBeforeClosed() {
+        RecruitingApplication submitted = application(11L, notice, RecruitingApplicationStatus.SUBMITTED);
+
+        RecruitingApplicationEligibility eligibility = RecruitingApplicationEligibilityPolicy.evaluate(
+            notice,
+            applicant(MY_SCHOOL),
+            List.of(submitted),
+            DOCUMENT_END.plus(CLOSING_GRACE).plusSeconds(1),
+            CLOSING_GRACE
+        );
+
+        assertThat(eligibility.reasons()).containsExactly(ALREADY_APPLIED, APPLICATION_CLOSED);
+        assertThatThrownBy(eligibility::requireApplicable)
+            .isInstanceOf(RecruitingDomainException.class)
+            .extracting("baseCode")
+            .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_ALREADY_EXISTS);
+    }
+
     @Test
     @DisplayName("제출은 모은 사유 중 첫 사유의 오류 코드로 거절한다")
     void requireApplicableThrowsFirstReason() {
@@ -125,6 +178,12 @@ class RecruitingApplicationEligibilityPolicyTest {
         List<RecruitingApplication> applicationsInGisu,
         Instant now
     ) {
-        return RecruitingApplicationEligibilityPolicy.evaluate(target, applicant(MY_SCHOOL), applicationsInGisu, now);
+        return RecruitingApplicationEligibilityPolicy.evaluate(
+            target,
+            applicant(MY_SCHOOL),
+            applicationsInGisu,
+            now,
+            Duration.ZERO
+        );
     }
 }
