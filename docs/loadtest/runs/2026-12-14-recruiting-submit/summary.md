@@ -50,9 +50,9 @@ before 전에는 작은 리허설(회원 60명)을 다른 인스턴스에서 한
 
 ## 결과 — k6 요약 + 핵심 수치
 
-산출물: `before/report.md`(요약), `before/report.json`, `before/requests.jsonl`(요청마다 회원·출발 시각·상태·오류 코드),
-`before/consistency.txt`(정합성 SQL 출력), `before/k6-summary.txt`, `before/summary.json`, `before/conditions.json`,
-`before/short-timeout-checks.txt`.
+산출물: `before/report.md`(요약), `before/report.json`, `before/consistency.txt`(정합성 SQL 출력), `before/conditions.json`,
+`before/short-timeout-checks.txt`. 요청별 기록(`requests.jsonl`), 시드(`seed.json`), k6 원본 요약(`summary.json`·`k6-summary.txt`)은
+수천 줄이라 커밋하지 않았다. `loadtest/scripts/run-recruiting-submit.sh`를 같은 조건으로 돌리면 `loadtest/k6/out/recruiting-submit/<시각>/`에 다시 생긴다.
 
 ### 상태별 (제출 요청 768건)
 
@@ -158,7 +158,7 @@ Grafana·컨테이너 지표는 로컬이라 없다.
 
 ## after — 제출 흐름 변경 뒤 (채울 곳)
 
-- 커밋: `3e993326`. 산출물은 `after/`이고 `short-timeout-checks.txt`는 `requests.jsonl`에서 before와 같은 모양으로 뽑았다.
+- 커밋: `3e993326`. 산출물은 `after/`이고 `short-timeout-checks.txt`는 요청별 기록(`requests.jsonl`, 커밋하지 않음)에서 before와 같은 모양으로 뽑았다.
 - 바뀐 점: 서버 도착 시각으로 판정, 제출만 마감 뒤 30초 유예, 이미 지원을 마감보다 먼저, 회차·회원 제출 try-lock(`0334`), 기수·회원 락 대기 10초, `client_requested_at` 저장.
 - 실행 명령: before와 같고 `RECRUITING_ALLOWED_4XX_CODES=RECRUITING-0301,RECRUITING-0334`만 더했다. k6 종료 코드 0.
 - 결론:
