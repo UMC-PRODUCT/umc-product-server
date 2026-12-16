@@ -252,8 +252,7 @@ class RecruitingDecisionCommandServiceTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 ChallengerTrack.DESIGN
-            ),
-            "A1B2C3"
+            )
         );
         ReflectionTestUtils.setField(application, "id", 900L);
         application.submit(200L);

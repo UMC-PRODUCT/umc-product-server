@@ -28,17 +28,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
 import com.umc.product.form.application.port.in.command.ManageFormSectionUseCase;
 import com.umc.product.form.application.port.in.command.ManageFormUseCase;
 import com.umc.product.form.application.port.in.command.ManageQuestionUseCase;
-import com.umc.product.form.application.port.in.command.dto.AnswerCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateDraftFormCommand;
-import com.umc.product.form.application.port.in.command.dto.CreateDraftFormResponseCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateFormSectionCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateQuestionCommand;
 import com.umc.product.form.application.port.in.command.dto.PublishFormCommand;
-import com.umc.product.form.application.port.in.command.dto.UpdateDraftFormResponseCommand;
 import com.umc.product.form.application.port.in.query.GetFormResponseUseCase;
 import com.umc.product.form.application.port.in.query.dto.AnswerInfo;
 import com.umc.product.form.application.port.in.query.dto.FormResponseWithAnswersInfo;
@@ -111,8 +107,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     private ManageFormSectionUseCase manageFormSectionUseCase;
     @Autowired
     private ManageQuestionUseCase manageQuestionUseCase;
-    @Autowired
-    private ManageFormResponseUseCase manageFormResponseUseCase;
     @Autowired
     private GetFormResponseUseCase getFormResponseUseCase;
     @Autowired
@@ -328,29 +322,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 공고에 v1로 만든 본인 작성 중 지원서가 있으면 그 지원서로 제출하고 이름·이메일과 답변을 바꾼다")
-    void resumesOwnV1Draft() throws Exception {
-        // given
-        Long memberId = memberOf(school.getId());
-        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
-        RecruitingApplication draft = saveV1Draft(fixture, memberId);
-
-        // when
-        perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.result.applicationId").value(draft.getId()));
-
-        // then
-        RecruitingApplication submitted = loadApplicationPort.getById(draft.getId());
-        assertThat(submitted.getStatus()).isEqualTo(RecruitingApplicationStatus.SUBMITTED);
-        assertThat(submitted.getApplicantName()).isEqualTo(MEMBER_NAME);
-        assertThat(submitted.getApplicantEmail()).isEqualTo(MEMBER_EMAIL);
-        List<AnswerInfo> answers = formResponseOf(submitted).answers();
-        assertThat(answers).extracting(AnswerInfo::questionId).doesNotContain(fixture.otherTrackQuestionId());
-        assertThat(answers).extracting(AnswerInfo::textValue).contains("자기소개 답", "웹 경험 답");
-    }
-
-    @Test
     @DisplayName("로그인하지 않으면 지원하기 API 모두 401을 응답한다")
     void anonymousRequestIsUnauthorized() throws Exception {
         // when & then
@@ -453,8 +424,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
                 RecruitingApplicantEmail.from(MEMBER_EMAIL),
                 TRACK,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         application.submit(memberId);
         return saveApplicationPort.save(application);
@@ -482,37 +452,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         return times == null
             ? Map.of("questionId", questionId, "textValue", textValue)
             : Map.of("questionId", questionId, "times", times.stream().map(Instant::toString).toList());
-    }
-
-    /**
-     * v1 지원서 초안 생성과 같은 모양: 회원 form 응답 초안과 다른 이메일의 작성 중 지원서, 옛 답변 하나.
-     */
-    private RecruitingApplication saveV1Draft(NoticeFixture fixture, Long memberId) {
-        Long formResponseId = manageFormResponseUseCase.createDraft(CreateDraftFormResponseCommand.builder()
-            .formId(fixture.notice().getFormId())
-            .respondentMemberId(memberId)
-            .build());
-        manageFormResponseUseCase.updateDraft(UpdateDraftFormResponseCommand.builder()
-            .formResponseId(formResponseId)
-            .requesterMemberId(memberId)
-            .answers(List.of(AnswerCommand.builder()
-                .questionId(fixture.otherTrackQuestionId())
-                .textValue("옛 답")
-                .build()))
-            .build());
-        return saveApplicationPort.save(RecruitingApplication.createMemberDraft(
-            fixture.notice(),
-            formResponseId,
-            memberId,
-            RecruitingApplicantProfile.create(
-                fixture.notice().getRound(),
-                "지원자",
-                RecruitingApplicantEmail.from("old-email@test.com"),
-                OTHER_TRACK,
-                null
-            ),
-            "Q1W2E3"
-        ));
     }
 
     private FormResponseWithAnswersInfo formResponseOf(RecruitingApplication application) {

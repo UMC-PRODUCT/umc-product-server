@@ -41,17 +41,6 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
-    public Optional<RecruitingApplication> findByApplicantEmailAndApplicationKey(
-        String applicantEmail,
-        String applicationKey
-    ) {
-        return recruitingApplicationJpaRepository.findByApplicantProfile_ApplicantEmailAndApplicationKey(
-            applicantEmail,
-            applicationKey
-        );
-    }
-
-    @Override
     public RecruitingApplication getById(Long id) {
         return findById(id)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND));
@@ -106,53 +95,6 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
-    public boolean existsByApplicantEmailAndApplicationKey(String applicantEmail, String applicationKey) {
-        return recruitingApplicationJpaRepository.existsByApplicantProfile_ApplicantEmailAndApplicationKey(
-            applicantEmail,
-            applicationKey
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantMemberId(Long roundId, Long applicantMemberId) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantMemberId(roundId, applicantMemberId);
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantMemberIdAndIdNot(
-        Long roundId,
-        Long applicantMemberId,
-        Long excludedId
-    ) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantMemberIdAndIdNot(
-            roundId,
-            applicantMemberId,
-            excludedId
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantEmail(Long roundId, String applicantEmail) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantProfile_ApplicantEmail(
-            roundId,
-            applicantEmail
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantEmailAndIdNot(
-        Long roundId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantProfile_ApplicantEmailAndIdNot(
-            roundId,
-            applicantEmail,
-            excludedId
-        );
-    }
-
-    @Override
     public boolean existsByRoundId(Long roundId) {
         return recruitingApplicationJpaRepository.existsByRound_Id(roundId);
     }
@@ -163,38 +105,6 @@ public class RecruitingApplicationPersistenceAdapter
             return Set.of();
         }
         return Set.copyOf(recruitingApplicationJpaRepository.findRoundIdsHavingApplication(roundIds));
-    }
-
-    @Override
-    public boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationQueryRepository.existsBlockingApplicationByGisuIdAndApplicant(
-            gisuId,
-            applicantMemberId,
-            applicantEmail,
-            excludedId
-        );
-    }
-
-    @Override
-    public boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationQueryRepository.existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-            gisuId,
-            schoolId,
-            applicantMemberId,
-            applicantEmail,
-            excludedId
-        );
     }
 
     @Override

@@ -12,7 +12,7 @@ import lombok.Builder;
 /**
  * 운영진 편집기에서 사용하는 지원 Form 전체 구조.
  *
- * <p>공개 조회와 달리 트랙 필터링 없이 모든 section을 담고, Form 모듈이 알지 못하는
+ * <p>트랙 필터링 없이 모든 section을 담고, Form 모듈이 알지 못하는
  * COMMON/TRACK 정책({@code type}, {@code track})을 section마다 병합해 노출한다.
  * Upsert 요청과 대칭 구조라 편집 화면에서 그대로 되돌려 보낼 수 있다.
  *

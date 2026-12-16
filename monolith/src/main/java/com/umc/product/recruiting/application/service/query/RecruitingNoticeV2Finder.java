@@ -123,7 +123,7 @@ public class RecruitingNoticeV2Finder {
     }
 
     /**
-     * 초안이 아니다: 회차와 지원 양식이 모두 있고 둘 다 DRAFT가 아니다(v1 공개 목록과 같은 기준).
+     * 초안이 아니다: 회차와 지원 양식이 모두 있고 둘 다 DRAFT가 아니다.
      */
     private static boolean isPublished(RecruitingRound round, RecruitingApplicationFormStatus formStatus) {
         return round.getStatus() != RecruitingRoundStatus.DRAFT

@@ -88,9 +88,9 @@ public class RecruitingApplicationReviewQueryService implements SearchRecruiting
             requesterMemberId
         );
         Set<RecruitingEvaluatorStage> stages = stagesByApplication.getOrDefault(applicationId, Set.of());
-        FormResponseWithAnswersInfo response = application.isAnonymous()
-            ? getFormResponseUseCase.getResponseWithAnswersByAccessKey(application.getFormResponseAccessKey())
-            : getFormResponseUseCase.getResponseWithAnswers(application.getFormResponseId());
+        FormResponseWithAnswersInfo response = getFormResponseUseCase.getResponseWithAnswers(
+            application.getFormResponseId()
+        );
         return RecruitingApplicationDetailInfo.builder()
             .application(RecruitingApplicationSummaryInfo.from(
                 application,

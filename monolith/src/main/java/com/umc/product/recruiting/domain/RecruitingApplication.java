@@ -3,7 +3,6 @@ package com.umc.product.recruiting.domain;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 import com.umc.product.common.BaseEntity;
 import com.umc.product.common.domain.enums.ChallengerTrack;
@@ -34,26 +33,14 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
     name = "recruiting_application",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uk_recruiting_application_round_email",
-            columnNames = {"recruiting_round_id", "applicant_email"}
-        ),
-        @UniqueConstraint(
-            name = "uk_recruiting_application_round_member",
-            columnNames = {"recruiting_round_id", "applicant_member_id"}
-        ),
-        @UniqueConstraint(
-            name = "uk_recruiting_application_email_key",
-            columnNames = {"applicant_email", "application_key"}
-        )
-    }
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_recruiting_application_round_member",
+        columnNames = {"recruiting_round_id", "applicant_member_id"}
+    )
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RecruitingApplication extends BaseEntity {
-
-    private static final Pattern APPLICATION_KEY_PATTERN = Pattern.compile("[A-Z0-9]{6}");
 
     /**
      * 내 지원서 목록 순서. 제출 시각이 늦은 것 먼저, 같으면 ID가 큰 것 먼저, 제출 시각이 없으면 맨 뒤다.
@@ -77,23 +64,11 @@ public class RecruitingApplication extends BaseEntity {
     @Column(nullable = false, name = "form_response_id")
     private Long formResponseId;
 
-    @Column(name = "form_response_access_key", length = 128)
-    private String formResponseAccessKey;
-
-    @Column(name = "applicant_member_id")
+    @Column(nullable = false, name = "applicant_member_id")
     private Long applicantMemberId;
 
     @Embedded
     private RecruitingApplicantProfile applicantProfile;
-
-    @Column(name = "privacy_term_id")
-    private Long privacyTermId;
-
-    @Column(name = "privacy_agreed_at")
-    private Instant privacyAgreedAt;
-
-    @Column(name = "application_key", nullable = false, length = 6)
-    private String applicationKey;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "accepted_track")
@@ -123,32 +98,17 @@ public class RecruitingApplication extends BaseEntity {
     private RecruitingApplication(
         RecruitingApplicationForm applicationForm,
         Long formResponseId,
-        String formResponseAccessKey,
         Long applicantMemberId,
-        RecruitingApplicantProfile applicantProfile,
-        String applicationKey,
-        Long privacyTermId,
-        Instant privacyAgreedAt
+        RecruitingApplicantProfile applicantProfile
     ) {
-        validateRequired(
-            applicationForm,
-            formResponseId,
-            formResponseAccessKey,
-            applicantMemberId,
-            applicantProfile,
-            applicationKey,
-            privacyTermId,
-            privacyAgreedAt
-        );
+        if (applicationForm == null || formResponseId == null || applicantMemberId == null || applicantProfile == null) {
+            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_REQUIRED_FIELD);
+        }
         this.round = applicationForm.getRound();
         this.applicationForm = applicationForm;
         this.formResponseId = formResponseId;
-        this.formResponseAccessKey = formResponseAccessKey;
         this.applicantMemberId = applicantMemberId;
         this.applicantProfile = applicantProfile;
-        this.applicationKey = applicationKey;
-        this.privacyTermId = privacyTermId;
-        this.privacyAgreedAt = privacyAgreedAt;
         this.status = RecruitingApplicationStatus.DRAFT;
         this.registrationStatus = RecruitingApplicationRegistrationStatus.NOT_READY;
     }
@@ -157,56 +117,14 @@ public class RecruitingApplication extends BaseEntity {
         RecruitingApplicationForm applicationForm,
         Long formResponseId,
         Long applicantMemberId,
-        RecruitingApplicantProfile applicantProfile,
-        String applicationKey
+        RecruitingApplicantProfile applicantProfile
     ) {
         return RecruitingApplication.builder()
             .applicationForm(applicationForm)
             .formResponseId(formResponseId)
             .applicantMemberId(applicantMemberId)
             .applicantProfile(applicantProfile)
-            .applicationKey(applicationKey)
             .build();
-    }
-
-    public static RecruitingApplication createAnonymousDraft(
-        RecruitingApplicationForm applicationForm,
-        Long formResponseId,
-        String formResponseAccessKey,
-        RecruitingApplicantProfile applicantProfile,
-        String applicationKey,
-        Long privacyTermId,
-        Instant privacyAgreedAt
-    ) {
-        return RecruitingApplication.builder()
-            .applicationForm(applicationForm)
-            .formResponseId(formResponseId)
-            .formResponseAccessKey(formResponseAccessKey)
-            .applicantProfile(applicantProfile)
-            .applicationKey(applicationKey)
-            .privacyTermId(privacyTermId)
-            .privacyAgreedAt(privacyAgreedAt)
-            .build();
-    }
-
-    public void updateDraft(Long requesterMemberId, RecruitingApplicantProfile applicantProfile) {
-        validateEditable();
-        validateApplicant(requesterMemberId);
-        updateApplicantProfile(applicantProfile);
-    }
-
-    public void updateAnonymous(String credentialEmail, RecruitingApplicantProfile applicantProfile) {
-        validateEditable();
-        validateAnonymousApplicant(credentialEmail);
-        updateApplicantProfile(applicantProfile);
-    }
-
-    public void recordPrivacyConsent(Long termId, Instant agreedAt) {
-        if (termId == null || termId <= 0 || agreedAt == null) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_PRIVACY_CONSENT);
-        }
-        this.privacyTermId = termId;
-        this.privacyAgreedAt = agreedAt;
     }
 
     public void acceptTrack(ChallengerTrack track) {
@@ -235,20 +153,9 @@ public class RecruitingApplication extends BaseEntity {
         this.submittedAt = submittedAt;
     }
 
-    public void submitAnonymous(String credentialEmail) {
-        validateAnonymousApplicant(credentialEmail);
-        transitionTo(RecruitingApplicationStatus.SUBMITTED, null, null);
-        this.submittedAt = Instant.now();
-    }
-
     public void cancel(Long memberId, String reason) {
         validateApplicant(memberId);
         transitionTo(RecruitingApplicationStatus.CANCELLED, memberId, reason);
-    }
-
-    public void cancelAnonymous(String credentialEmail) {
-        validateAnonymousApplicant(credentialEmail);
-        transitionTo(RecruitingApplicationStatus.CANCELLED, null, null);
     }
 
     public void failDocument(Long memberId, String reason) {
@@ -318,12 +225,6 @@ public class RecruitingApplication extends BaseEntity {
         };
     }
 
-    public boolean isMemberDraftOf(Long memberId) {
-        return status == RecruitingApplicationStatus.DRAFT
-            && memberId != null
-            && memberId.equals(applicantMemberId);
-    }
-
     /**
      * 내 지원서 화면에 보이는지 본다. 본인이 제출한 지원서이고 회차가 지워지지 않았을 때만 보인다.
      * 작성 중·철회 지원서는 지원자에게 없는 것으로 본다({@link RecruitingApplicationState#from}).
@@ -342,44 +243,6 @@ public class RecruitingApplication extends BaseEntity {
         return Objects.equals(formResponseId, answeredFormResponseId)
             && Objects.equals(applicationForm.getFormId(), answeredFormId)
             && Objects.equals(applicantMemberId, respondentMemberId);
-    }
-
-    private static void validateRequired(
-        RecruitingApplicationForm applicationForm,
-        Long formResponseId,
-        String formResponseAccessKey,
-        Long applicantMemberId,
-        RecruitingApplicantProfile applicantProfile,
-        String applicationKey,
-        Long privacyTermId,
-        Instant privacyAgreedAt
-    ) {
-        if (applicationForm == null
-            || formResponseId == null
-            || applicantProfile == null) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_REQUIRED_FIELD);
-        }
-        if (applicationKey == null || !APPLICATION_KEY_PATTERN.matcher(applicationKey).matches()) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_KEY);
-        }
-        if (applicantMemberId == null) {
-            if (formResponseAccessKey == null || formResponseAccessKey.isBlank()
-                || privacyTermId == null || privacyTermId <= 0 || privacyAgreedAt == null) {
-                throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_PRIVACY_CONSENT);
-            }
-            return;
-        }
-        if (formResponseAccessKey != null) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_REQUIRED_FIELD);
-        }
-    }
-
-    public boolean isAnonymous() {
-        return applicantMemberId == null;
-    }
-
-    public boolean isEditable() {
-        return status == RecruitingApplicationStatus.DRAFT || status == RecruitingApplicationStatus.SUBMITTED;
     }
 
     public String getApplicantName() {
@@ -402,28 +265,6 @@ public class RecruitingApplication extends BaseEntity {
         RecruitingApplicationLifecyclePolicy.requireTransition(status, targetStatus);
         this.status = targetStatus;
         recordStatusChange(memberId, reason);
-    }
-
-    private void validateEditable() {
-        if (!isEditable()) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_TRANSITION);
-        }
-    }
-
-    public void validateAnonymousApplicant(String credentialEmail) {
-        if (!isAnonymous()
-            || formResponseAccessKey == null
-            || credentialEmail == null
-            || !credentialEmail.equals(getApplicantEmail())) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND);
-        }
-    }
-
-    private void updateApplicantProfile(RecruitingApplicantProfile applicantProfile) {
-        if (applicantProfile == null) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_REQUIRED_FIELD);
-        }
-        this.applicantProfile = applicantProfile;
     }
 
     private void requireRegistrationStatus(RecruitingApplicationRegistrationStatus expectedStatus) {

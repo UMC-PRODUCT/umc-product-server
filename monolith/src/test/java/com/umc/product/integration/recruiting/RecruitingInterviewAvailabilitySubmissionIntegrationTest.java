@@ -298,8 +298,7 @@ class RecruitingInterviewAvailabilitySubmissionIntegrationTest extends Integrati
                 RecruitingApplicantEmail.from("availability-integration@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         application.submit(APPLICANT_MEMBER_ID);
         application.assignInterview(9001L, null);

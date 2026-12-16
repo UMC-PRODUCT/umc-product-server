@@ -29,7 +29,11 @@ abstract class RecruitingFormApplicationMigrationTestSupport {
     }
 
     void executeMigration() throws Exception {
-        String sql = new ClassPathResource(MIGRATION_PATH).getContentAsString(StandardCharsets.UTF_8);
+        executeMigration(MIGRATION_PATH);
+    }
+
+    void executeMigration(String path) throws Exception {
+        String sql = new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
         try (Connection connection = POSTGRES.createConnection(""); var statement = connection.createStatement()) {
             statement.execute(sql);
         }

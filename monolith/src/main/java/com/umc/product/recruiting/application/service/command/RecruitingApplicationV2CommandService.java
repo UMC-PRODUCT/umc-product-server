@@ -66,7 +66,6 @@ public class RecruitingApplicationV2CommandService implements SubmitRecruitingAp
         answerGuard.check(answers, scope, notice.getRound(), applicant.memberId());
 
         RecruitingApplication application = draftPreparer.prepare(
-            eligibility.resumableDraftId(),
             notice,
             applicant,
             profile
