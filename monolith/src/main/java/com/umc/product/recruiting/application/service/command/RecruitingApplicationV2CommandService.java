@@ -24,7 +24,7 @@ import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 지원서 제출 순서만 잡는다. 규칙은 판단 묶음·정책·답변 검사·작성 중 지원서 준비·form 응답 쓰기·form이 각각 맡는다.
+ * 지원서 제출 순서만 잡는다. 규칙은 판단 묶음·정책·답변 검사·form 응답 쓰기·form이 각각 맡는다.
  * 한 트랜잭션이라 중간에 실패하면 지원서·form 응답·답변이 하나도 남지 않는다.
  * 마감 판정과 제출 시각은 컨트롤러가 트랜잭션 밖에서 찍은 도착 시각을 쓴다. 연결이나 락을 기다린 시간은 판정에 들어가지 않는다.
  */
@@ -37,7 +37,6 @@ public class RecruitingApplicationV2CommandService implements SubmitRecruitingAp
     private final RecruitingConcurrencyLockService concurrencyLockService;
     private final GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
     private final RecruitingApplicationAnswerGuard answerGuard;
-    private final RecruitingApplicationDraftPreparer draftPreparer;
     private final RecruitingApplicationFormResponseWriter formResponseWriter;
     private final SaveRecruitingApplicationPort saveApplicationPort;
     private final RecruitingSubmissionProperties submissionProperties;
@@ -76,19 +75,15 @@ public class RecruitingApplicationV2CommandService implements SubmitRecruitingAp
         List<AnswerCommand> answers = scope.withoutRepeatedCheckboxOptions(command.answerCommands());
         answerGuard.check(answers, scope, notice.getRound(), applicant.memberId());
 
-        RecruitingApplication application = draftPreparer.prepare(
+        Long formResponseId = formResponseWriter.createDraft(notice.getFormId(), applicant.memberId());
+        formResponseWriter.submit(formResponseId, applicant.memberId(), answers, scope, command.submittedIp());
+        RecruitingApplication application = RecruitingApplication.createMemberDraft(
             notice,
-            applicant,
+            formResponseId,
+            applicant.memberId(),
             profile
         );
-        formResponseWriter.submit(
-            application.getFormResponseId(),
-            applicant.memberId(),
-            answers,
-            scope,
-            command.submittedIp()
-        );
         application.submit(applicant.memberId(), arrivedAt, command.clientRequestedAt());
-        return RecruitingApplicationSubmittedV2Info.from(saveApplicationPort.save(application));
+        return RecruitingApplicationSubmittedV2Info.from(saveApplicationPort.saveNew(application));
     }
 }
