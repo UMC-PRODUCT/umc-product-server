@@ -43,13 +43,25 @@ public interface RecruitingApplicationFormJpaRepository extends JpaRepository<Re
         @Param("status") RecruitingApplicationFormStatus status
     );
 
+
     @Query("""
         select applicationForm
         from RecruitingApplicationForm applicationForm
         join fetch applicationForm.round round
         join fetch round.season
-        where round.id in :roundIds
-        order by round.roundNo asc, applicationForm.id asc
+        where round.id = :roundId
+          and round.deletedAt is null
         """)
-    List<RecruitingApplicationForm> findAllByRoundIds(@Param("roundIds") List<Long> roundIds);
+    Optional<RecruitingApplicationForm> findActiveByRoundId(@Param("roundId") Long roundId);
+
+    @Query("""
+        select applicationForm
+        from RecruitingApplicationForm applicationForm
+        join fetch applicationForm.round round
+        join fetch round.season season
+        where season.id = :seasonId
+          and round.deletedAt is null
+        order by round.roundNo asc, round.id asc
+        """)
+    List<RecruitingApplicationForm> findAllActiveBySeasonId(@Param("seasonId") Long seasonId);
 }

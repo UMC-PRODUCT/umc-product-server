@@ -2,16 +2,13 @@ package com.umc.product.recruiting.application.service.query;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
@@ -33,21 +30,15 @@ import lombok.extern.slf4j.Slf4j;
 public class RecruitingNoticeV2Finder {
 
     private final GetGisuUseCase getGisuUseCase;
-    private final LoadRecruitingRoundPort loadRoundPort;
     private final LoadRecruitingApplicationFormPort loadApplicationFormPort;
 
     /**
      * 시즌에서 지금 접수 중인 공고 1건. 여러 건이면 먼저 만든 공고를 고른다.
      */
     public Optional<RecruitingRound> findOpenRound(RecruitingSeason season, Instant now) {
-        List<RecruitingRound> rounds = loadRoundPort.listBySeasonId(season.getId());
-        if (rounds.isEmpty()) {
-            return Optional.empty();
-        }
-
-        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = formStatusByRoundId(rounds);
-        List<RecruitingRound> openRounds = rounds.stream()
-            .filter(round -> round.isLocalApplicationPeriodOpenAt(now, formStatusByRoundId.get(round.getId())))
+        List<RecruitingRound> openRounds = loadApplicationFormPort.listActiveBySeasonId(season.getId()).stream()
+            .filter(form -> form.isAcceptingAt(now))
+            .map(RecruitingApplicationForm::getRound)
             .sorted(RecruitingRound.EARLIEST_CREATED)
             .toList();
 
@@ -65,13 +56,9 @@ public class RecruitingNoticeV2Finder {
      * 시즌에서 마감된 공고(초안 제외)를 표시 순서대로.
      */
     public List<RecruitingRound> listClosedRounds(RecruitingSeason season, Instant now) {
-        List<RecruitingRound> rounds = loadRoundPort.listBySeasonId(season.getId());
-        if (rounds.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = formStatusByRoundId(rounds);
-        return rounds.stream()
-            .filter(round -> isPublished(round, formStatusByRoundId.get(round.getId())))
+        return loadApplicationFormPort.listActiveBySeasonId(season.getId()).stream()
+            .filter(RecruitingNoticeV2Finder::isPublished)
+            .map(RecruitingApplicationForm::getRound)
             .filter(round -> round.isClosedAt(now))
             .sorted(RecruitingRound.DISPLAY_ORDER)
             .toList();
@@ -87,12 +74,11 @@ public class RecruitingNoticeV2Finder {
         Long gisuId = getGisuUseCase.findGisuByDate(now)
             .map(GisuInfo::gisuId)
             .orElseThrow(RecruitingNoticeV2Finder::noticeNotFound);
-        RecruitingRound round = loadRoundPort.findById(noticeId)
-            .filter(found -> found.getSeason().getGisuId().equals(gisuId))
+        RecruitingApplicationForm form = loadApplicationFormPort.findActiveByRoundId(noticeId)
+            .filter(found -> found.getRound().getSeason().getGisuId().equals(gisuId))
             .orElseThrow(RecruitingNoticeV2Finder::noticeNotFound);
-        RecruitingApplicationForm form = loadApplicationFormPort.findByRoundId(noticeId)
-            .orElseThrow(RecruitingNoticeV2Finder::noticeNotFound);
-        boolean visible = isPublished(round, form.getStatus())
+        RecruitingRound round = form.getRound();
+        boolean visible = isPublished(form)
             && (round.isClosedAt(now) || isShownAsOpenNotice(round, now));
         if (!visible) {
             throw noticeNotFound();
@@ -123,19 +109,11 @@ public class RecruitingNoticeV2Finder {
     }
 
     /**
-     * 초안이 아니다: 회차와 지원 양식이 모두 있고 둘 다 DRAFT가 아니다.
+     * 초안이 아니다: 회차와 지원 양식 둘 다 DRAFT가 아니다. 지원 양식이 없는 회차는 조회 쿼리에서 이미 빠진다.
      */
-    private static boolean isPublished(RecruitingRound round, RecruitingApplicationFormStatus formStatus) {
-        return round.getStatus() != RecruitingRoundStatus.DRAFT
-            && formStatus != null
-            && formStatus != RecruitingApplicationFormStatus.DRAFT;
-    }
-
-    private Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId(List<RecruitingRound> rounds) {
-        return loadApplicationFormPort
-            .listByRoundIds(rounds.stream().map(RecruitingRound::getId).toList())
-            .stream()
-            .collect(Collectors.toMap(form -> form.getRound().getId(), RecruitingApplicationForm::getStatus));
+    private static boolean isPublished(RecruitingApplicationForm form) {
+        return form.getRound().getStatus() != RecruitingRoundStatus.DRAFT
+            && form.getStatus() != RecruitingApplicationFormStatus.DRAFT;
     }
 
     private static RecruitingDomainException noticeNotFound() {

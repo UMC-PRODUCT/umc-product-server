@@ -43,7 +43,6 @@ import com.umc.product.recruiting.application.port.in.command.dto.SubmitRecruiti
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationQuestionScopeInfo;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationAnswerGuard;
-import com.umc.product.recruiting.application.service.command.RecruitingApplicationDraftPreparer;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationFormResponseWriter;
 import com.umc.product.recruiting.application.service.command.RecruitingApplicationV2CommandService;
 import com.umc.product.recruiting.application.service.command.RecruitingConcurrencyLockService;
@@ -73,7 +72,6 @@ import com.umc.product.support.PersistenceAdapterTest;
     RecruitingNoticeV2Finder.class,
     RecruitingApplicationEligibilityEvaluator.class,
     RecruitingApplicationAnswerGuard.class,
-    RecruitingApplicationDraftPreparer.class,
     RecruitingApplicationFormResponseWriter.class,
     RecruitingApplicationV2CommandService.class,
     RecruitingApplicationV2ConcurrencyTest.SubmissionPropertiesConfig.class

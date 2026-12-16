@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -59,8 +61,6 @@ class RecruitingApplicationV2CommandServiceTest {
     @Mock
     RecruitingApplicationAnswerGuard answerGuard;
     @Mock
-    RecruitingApplicationDraftPreparer draftPreparer;
-    @Mock
     RecruitingApplicationFormResponseWriter formResponseWriter;
     @Mock
     SaveRecruitingApplicationPort saveApplicationPort;
@@ -77,7 +77,6 @@ class RecruitingApplicationV2CommandServiceTest {
             concurrencyLockService,
             getQuestionScopeUseCase,
             answerGuard,
-            draftPreparer,
             formResponseWriter,
             saveApplicationPort,
             PROPERTIES
@@ -100,7 +99,7 @@ class RecruitingApplicationV2CommandServiceTest {
             .isInstanceOf(RecruitingDomainException.class)
             .extracting("baseCode")
             .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_NOTICE_CLOSED);
-        verifyNoInteractions(draftPreparer, formResponseWriter, saveApplicationPort);
+        verifyNoInteractions(formResponseWriter, saveApplicationPort);
     }
 
     @Test
@@ -111,13 +110,8 @@ class RecruitingApplicationV2CommandServiceTest {
             .willReturn(eligibility(List.of()));
         given(getQuestionScopeUseCase.getQuestionScope(notice.getId(), ChallengerTrack.WEB_PRODUCT_ENGINEER, null))
             .willReturn(new RecruitingApplicationQuestionScopeInfo(Set.of(QUESTION_ID), Set.of(QUESTION_ID)));
-        RecruitingApplication draft = RecruitingApplicationFixtures.application(
-            11L,
-            notice,
-            RecruitingApplicationStatus.DRAFT
-        );
-        given(draftPreparer.prepare(any(), any(), any())).willReturn(draft);
-        given(saveApplicationPort.save(draft)).willReturn(draft);
+        given(formResponseWriter.createDraft(notice.getFormId(), APPLICANT_MEMBER_ID)).willReturn(77L);
+        given(saveApplicationPort.saveNew(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         // when
         service.submit(command());
@@ -132,8 +126,12 @@ class RecruitingApplicationV2CommandServiceTest {
         );
         inOrder.verify(eligibilityEvaluator)
             .evaluate(notice, applicant, DURING_APPLICATION, PROPERTIES.closingGrace());
-        assertThat(draft.getSubmittedAt()).isEqualTo(DURING_APPLICATION);
-        assertThat(draft.getClientRequestedAt()).isEqualTo(CLIENT_REQUESTED_AT);
+        ArgumentCaptor<RecruitingApplication> saved = ArgumentCaptor.forClass(RecruitingApplication.class);
+        then(saveApplicationPort).should().saveNew(saved.capture());
+        assertThat(saved.getValue().getStatus()).isEqualTo(RecruitingApplicationStatus.SUBMITTED);
+        assertThat(saved.getValue().getFormResponseId()).isEqualTo(77L);
+        assertThat(saved.getValue().getSubmittedAt()).isEqualTo(DURING_APPLICATION);
+        assertThat(saved.getValue().getClientRequestedAt()).isEqualTo(CLIENT_REQUESTED_AT);
     }
 
     private static RecruitingApplicationEligibility eligibility(List<RecruitingIneligibleReason> reasons) {
