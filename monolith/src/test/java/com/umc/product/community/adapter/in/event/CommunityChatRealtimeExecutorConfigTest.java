@@ -40,7 +40,7 @@ class CommunityChatRealtimeExecutorConfigTest {
         P6DataSource dataSource = new P6DataSource(delegate);
         var listener = config.communityChatRealtimeConnectionMetrics(registry);
         dataSource.setJdbcEventListenerFactory(() -> listener);
-        ThreadPoolTaskExecutor executor = config.communityChatRealtimeExecutor(registry);
+        ThreadPoolTaskExecutor executor = config.communityChatRealtimeExecutor(registry, 3);
         executor.initialize();
         try {
             // when
