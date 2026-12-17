@@ -104,6 +104,29 @@ class RehearsalCastTest {
     }
 
     @Test
+    @DisplayName("디자이너는 매칭 지부 명단 순서로 PO마다 한 명씩 짝짓고 남는 디자이너는 팀 없이 둔다")
+    void designersPairWithOwnersInRosterOrder() {
+        List<StartingLinePlan> plans = CHAPTERS.stream().map(cast::startingLine).toList();
+
+        assertThat(plans).allSatisfy(plan -> {
+            assertThat(plan.designers()).hasSize(cast.matchingHeadcount(plan.chapter()).get(DESIGN));
+            assertThat(plan.designers()).allSatisfy(designer -> {
+                assertThat(roster.entry(designer).part()).isEqualTo(DESIGN);
+                assertThat(cast.matchingChapter(designer)).contains(plan.chapter());
+            });
+            assertThat(plan.designerSeats()).extracting(StartingLinePlan.DesignerSeat::designer)
+                .doesNotHaveDuplicates()
+                .containsExactlyElementsOf(plan.designers().subList(0, plan.designerSeats().size()));
+            assertThat(plan.designerSeats()).extracting(StartingLinePlan.DesignerSeat::owner)
+                .containsExactlyElementsOf(plan.owners().subList(0, plan.designerSeats().size()));
+        });
+        assertThat(plans.stream().map(plan -> plan.designers().size() - plan.designerSeats().size()))
+            .containsExactly(1, 1, 1, 3, 7);
+        assertThat(plans).as("모든 지부에 프로젝트 수 이상의 디자이너가 있어 디자인 TO가 빈 프로젝트는 없다")
+            .allSatisfy(plan -> assertThat(plan.designerSeats()).hasSameSizeAs(plan.owners()));
+    }
+
+    @Test
     @DisplayName("QA 몫 A·B·C는 지부마다 매칭 파트별 3명이고 지부 이동 4명은 들어가지 않는다")
     void qaReservedApplicantsPerChapter() {
         List<RosterKey> transferred = QaTransfers.ALL.stream().map(QaTransfers.QaTransfer::member).toList();

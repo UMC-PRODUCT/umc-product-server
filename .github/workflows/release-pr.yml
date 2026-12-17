@@ -65,9 +65,9 @@ jobs:
             exit 0
           fi
 
-          gh pr list --base main --head develop --state merged --limit 30 --json title --jq '.[].title' \
-            > "${RUNNER_TEMP}/merged-titles.txt"
-          title="$(node .github/scripts/release-pr.mjs title "${RELEASE_INTERVAL_DAYS}" "${RUNNER_TEMP}/merged-titles.txt")"
+          gh pr list --base main --head develop --state merged --limit 30 --json mergedAt --jq '.[].mergedAt' \
+            > "${RUNNER_TEMP}/merged-at.txt"
+          title="$(node .github/scripts/release-pr.mjs title "${RELEASE_INTERVAL_DAYS}" "${RUNNER_TEMP}/merged-at.txt")"
 
           : > "${RUNNER_TEMP}/existing-body.md"
           node .github/scripts/release-pr.mjs body "${RUNNER_TEMP}/existing-body.md" "${RUNNER_TEMP}/subjects.txt" \

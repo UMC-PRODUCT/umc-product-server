@@ -1,0 +1,51 @@
+package com.umc.product.recruiting.application.service.query;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+
+import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
+import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
+import com.umc.product.recruiting.domain.RecruitingApplication;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 지원서가 지원한 학교(회차 시즌의 학교)를 학교 마스터에서 읽는다.
+ * 회원의 지금 학교, 기수 참여, 지부 배정은 보지 않는다. 학교 행 자체가 없으면 결과에 그 지원서가 없다.
+ */
+@Component
+@RequiredArgsConstructor
+public class RecruitingApplicationSchoolReader {
+
+    private final GetSchoolUseCase getSchoolUseCase;
+
+    /**
+     * 지원서 ID → 지원한 학교. 학교 조회는 지원서 수와 상관없이 한 번이다.
+     */
+    public Map<Long, SchoolDetailInfo> readByApplicationId(Collection<RecruitingApplication> applications) {
+        if (applications.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> schoolIds = applications.stream()
+            .map(RecruitingApplicationSchoolReader::schoolIdOf)
+            .collect(Collectors.toSet());
+        // 학교가 활성 기수의 지부 여럿에 걸려 있으면 같은 학교가 여러 줄로 온다. 이름·로고는 같으므로 첫 줄을 쓴다.
+        Map<Long, SchoolDetailInfo> schoolById = getSchoolUseCase.listDetailsByIds(schoolIds).stream()
+            .collect(Collectors.toMap(SchoolDetailInfo::schoolId, Function.identity(), (first, second) -> first));
+        return applications.stream()
+            .filter(application -> schoolById.containsKey(schoolIdOf(application)))
+            .collect(Collectors.toMap(
+                RecruitingApplication::getId,
+                application -> schoolById.get(schoolIdOf(application))
+            ));
+    }
+
+    private static Long schoolIdOf(RecruitingApplication application) {
+        return application.getRound().getSeason().getSchoolId();
+    }
+}

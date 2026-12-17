@@ -206,8 +206,7 @@ class RecruitingDecisionHistoryRecorderTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         ReflectionTestUtils.setField(application, "id", 900L);
         application.submit(200L);

@@ -74,6 +74,23 @@ class S3StorageAdapterTest {
     }
 
     @Test
+    @DisplayName("학교 SVG 로고에 첨부 응답 메타데이터를 서명한다")
+    void signsAttachmentMetadataForSchoolLogoSvg() throws Exception {
+        // given
+        S3StorageAdapter sut = adapter();
+        ArgumentCaptor<PutObjectPresignRequest> captor = ArgumentCaptor.forClass(PutObjectPresignRequest.class);
+        given(presignedPutObjectRequest.url()).willReturn(URI.create("https://storage.example.com/upload").toURL());
+        given(s3Presigner.presignPutObject(captor.capture())).willReturn(presignedPutObjectRequest);
+
+        // when
+        FileUploadInfo result = sut.generateUploadUrl("public/school-logo/logo.svg", "image/svg+xml", 1024L, 15L);
+
+        // then
+        assertThat(result.headers()).containsEntry("Content-Disposition", "attachment");
+        assertThat(captor.getValue().putObjectRequest().contentDisposition()).isEqualTo("attachment");
+    }
+
+    @Test
     @DisplayName("서버에서 생성한 파일 바이트를 S3 객체로 저장한다")
     void 서버에서_생성한_파일_바이트를_S3_객체로_저장한다() {
         // given

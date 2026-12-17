@@ -13,6 +13,8 @@ public interface GetSchoolUseCase {
 
     List<SchoolNameInfo> getAllSchoolNames();
 
+    Map<Long, String> findNamesByIds(Set<Long> schoolIds);
+
     SchoolDetailInfo getSchoolDetail(Long schoolId);
 
     List<SchoolDetailInfo> listDetailsByIds(Set<Long> schoolIds);

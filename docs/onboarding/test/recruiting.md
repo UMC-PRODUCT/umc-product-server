@@ -28,7 +28,7 @@ Recruiting 테스트는 도메인 불변식부터 실제 PostgreSQL migration, R
 주요 보호 범위는 다음과 같다.
 
 - Season/Quota/Round: lifecycle, 트랙 subset, `INFRA_PLUS` 거부, 일정 순서와 면접 optional shape
-- Form/Application: Round당 Form 하나, section policy와 조건부 이동, 로그인·익명 Form response 연결, 제출·수정·철회, 재지원
+- Form/Application: Round당 Form 하나, section policy와 조건부 이동, 로그인 회원 Form response 연결, V2 제출과 재지원 차단
 - Evaluator/Question: Round 단위 공통 whitelist, 공통 질문 생성자·최종 변경자, 공통·개별 문항, 첫 제출 후 mutation freeze
 - Evaluation/Schedule: `DRAFT/SUBMITTED`, peer visibility, 가능 일정 요청·제출·확정, mail state shape
 - Decision/Registration: 최종 합격 track, 중복 합격, READY 예약·취소, REGISTERED 멱등 처리
@@ -44,7 +44,8 @@ DB 검증은 H2/in-memory 대체가 아니라 Testcontainers PostgreSQL을 사�
 | `RecruitingRoundScheduleMigrationTest` | 서류·면접·결과 시각의 DB invariant |
 | `RecruitingFormApplicationMigrationTest` | 빈 DB에서 최종 Recruiting schema 생성, unique/check constraint |
 | `RecruitingEvaluationScheduleMigrationTest` | legacy score/assignment 제거, 평가·일정 schema |
-| `RecruitingApplicationDatabaseInvariantTest` | 지원서 email/member/track/application key invariant |
+| `RecruitingApplicationDatabaseInvariantTest` | 최초 migration의 지원서 email/member/track/application key invariant |
+| `RecruitingApplicationMemberOnlyMigrationTest` | 작성 중 지원서와 그 Form 응답 삭제, 지원 키 없는 회원 지원서와 이전 이미지 지원서 모두 저장 |
 | `RecruitingRegistrationDatabaseInvariantTest` | `FINAL_PASSED`와 registration status/accepted track 정합성 |
 | `RecruitingApplicationFormPolicyConcurrencyTest` | PostgreSQL에서 Form 게시와 section policy 추가의 동일 root `PESSIMISTIC_WRITE` lock 직렬화 |
 | `RecruitingPersistenceAdapterTest` 및 세부 adapter tests | 실제 JPA save/load/search, scope와 ordering |
@@ -76,24 +77,15 @@ Migration 테스트는 빈 최신 schema만 확인하지 않는다. 필요한 �
 ./gradlew test --tests 'com.umc.product.recruiting.adapter.out.persistence.RecruitingApplicationFormPolicyConcurrencyTest'
 ```
 
-### RANDOM_PORT 실제 HTTP
+### 실제 HTTP
 
-`MockMvc`와 `GraphQlTester` slice 외에 실제 socket과 Spring Security filter chain을 통과한다.
+v1 지원자 API를 지우면서 Recruiting 전용 RANDOM_PORT 테스트도 지웠다. 남은 범위는 다음 테스트가 맡는다.
 
-| 테스트 | 실제 관찰 |
-|---|---|
-| `RecruitingApplicationRandomPortIntegrationTest` | JWT 지원서 생성, 익명 지원서 생성·credential 조회, 공개 Form 접근, CSV actor 결속과 exact redaction, PostgreSQL P6Spy binding redaction |
-| `RecruitingGraphQlRandomPortIntegrationTest` | `/graphql` JWT CurrentMember 성공, 비로그인 `COMMON-403`, 익명 지원서 credential 조회 |
+- CSV actor 결속과 exact redaction: `RecruitingAdminControllerTest`
+- 실제 PostgreSQL P6Spy binding redaction: `P6SpyLogRedactionIntegrationTest`
+- 제거된 GraphQL Query 부재: `RecruitingGraphQlSurfaceTest`
 
-대표 재실행:
-
-```bash
-./gradlew test \
-  --tests 'com.umc.product.recruiting.adapter.in.web.RecruitingApplicationRandomPortIntegrationTest' \
-  --tests 'com.umc.product.recruiting.adapter.in.graphql.RecruitingGraphQlRandomPortIntegrationTest'
-```
-
-실행 transcript에는 JWT, application key, 원문 email을 기록하지 않는다. SQL redaction 기준은 [P6Spy SQL 로그 보안 정책](../../guides/P6Spy_SQL_로그_보안_정책.md)을 따른다.
+실행 transcript에는 JWT와 원문 email을 기록하지 않는다. SQL redaction 기준은 [P6Spy SQL 로그 보안 정책](../../guides/P6Spy_SQL_로그_보안_정책.md)을 따른다.
 
 ## 통합 gate
 

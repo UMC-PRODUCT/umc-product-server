@@ -23,6 +23,7 @@ import com.umc.product.common.domain.enums.ChallengerRoleType;
 import com.umc.product.common.domain.enums.OrganizationType;
 import com.umc.product.notice.application.port.in.query.GetNoticeTargetUseCase;
 import com.umc.product.notice.application.port.out.LoadNoticePort;
+import com.umc.product.notice.domain.Notice;
 import com.umc.product.notice.domain.NoticeTargetInfo;
 import com.umc.product.notice.domain.enums.NoticeTab;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
@@ -128,6 +129,8 @@ class NoticePermissionEvaluatorTest {
         NoticePermissionEvaluator sut = new NoticePermissionEvaluator(getNoticeTargetUseCase, loadNoticePort, getChapterUseCase);
         given(getNoticeTargetUseCase.findByNoticeId(NOTICE_ID))
             .willReturn(new NoticeTargetInfo(10L, null, SCHOOL_ID, List.of(), NoticeTab.CHALLENGER));
+        given(loadNoticePort.findNoticeById(NOTICE_ID))
+            .willReturn(Optional.of(Notice.create("제목", "내용", 2L, false, false)));
         SubjectAttributes subject = subjectWithRole(new RoleAttribute(
             ChallengerRoleType.SCHOOL_PART_LEADER,
             OrganizationType.SCHOOL,
@@ -147,6 +150,8 @@ class NoticePermissionEvaluatorTest {
         NoticePermissionEvaluator sut = new NoticePermissionEvaluator(getNoticeTargetUseCase, loadNoticePort, getChapterUseCase);
         given(getNoticeTargetUseCase.findByNoticeId(NOTICE_ID))
             .willReturn(new NoticeTargetInfo(10L, CHAPTER_ID, null, List.of(), NoticeTab.CHALLENGER));
+        given(loadNoticePort.findNoticeById(NOTICE_ID))
+            .willReturn(Optional.of(Notice.create("제목", "내용", 2L, false, false)));
         SubjectAttributes subject = subjectWithRole(new RoleAttribute(
             ChallengerRoleType.CHAPTER_PRESIDENT,
             OrganizationType.CHAPTER,

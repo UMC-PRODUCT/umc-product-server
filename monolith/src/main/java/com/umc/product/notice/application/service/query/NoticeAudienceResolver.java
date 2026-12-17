@@ -13,6 +13,7 @@ import com.umc.product.authorization.application.port.in.query.ListChallengerRol
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerBasicInfo;
 import com.umc.product.member.application.port.in.query.GetMemberUseCase;
+import com.umc.product.notice.application.port.out.LoadNoticeReadPort;
 import com.umc.product.notice.domain.NoticeTargetInfo;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.application.port.in.query.dto.chapter.ChapterInfo;
@@ -27,16 +28,39 @@ public class NoticeAudienceResolver {
     private final ListChallengerRoleUseCase listChallengerRoleUseCase;
     private final GetMemberUseCase getMemberUseCase;
     private final GetChapterUseCase getChapterUseCase;
+    private final LoadNoticeReadPort loadNoticeReadPort;
 
     public List<Long> resolve(NoticeTargetInfo target) {
         if (target.isStaffNotice()) {
             return resolveStaff(target);
         }
-        return resolveChallengers(target);
+        return resolveChallengers(target, loadChallengers(target.targetGisuId()));
     }
 
-    private List<Long> resolveChallengers(NoticeTargetInfo target) {
-        List<ChallengerBasicInfo> challengers = loadChallengers(target.targetGisuId());
+    public List<Long> resolveSelectedUnread(Long noticeId, NoticeTargetInfo target, Set<Long> selectedChallengerIds) {
+        Map<Long, List<ChallengerBasicInfo>> histories = getChallengerUseCase
+            .getEligibleHistoriesByChallengerIds(target.targetGisuId(), selectedChallengerIds);
+        // 수신 명단에는 대상 기수의 ID를, 전체 기수 공지에는 가장 높은 기수의 ID를 표시한다.
+        List<ChallengerBasicInfo> selected = histories.values().stream()
+            .flatMap(history -> history.stream()
+                .filter(c -> target.targetGisuId() == null || target.targetGisuId().equals(c.gisuId()))
+                .findFirst().stream())
+            .filter(challenger -> selectedChallengerIds.contains(challenger.challengerId()))
+            .toList();
+        List<Long> recipients = resolveChallengers(target, selected);
+        if (recipients.isEmpty()) {
+            return List.of();
+        }
+        // 같은 회원이 다른 기수의 챌린저 ID로 읽은 경우에도 재발송하지 않는다.
+        Set<Long> historyIds = recipients.stream().flatMap(memberId -> histories.get(memberId).stream())
+            .map(ChallengerBasicInfo::challengerId).collect(Collectors.toSet());
+        Set<Long> readIds = loadNoticeReadPort.listReadChallengerIds(noticeId, historyIds);
+        return recipients.stream()
+            .filter(memberId -> histories.get(memberId).stream().noneMatch(c -> readIds.contains(c.challengerId())))
+            .toList();
+    }
+
+    private List<Long> resolveChallengers(NoticeTargetInfo target, List<ChallengerBasicInfo> challengers) {
         if (challengers.isEmpty()) {
             return List.of();
         }

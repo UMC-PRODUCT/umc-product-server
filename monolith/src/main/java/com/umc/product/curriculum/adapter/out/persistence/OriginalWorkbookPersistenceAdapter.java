@@ -22,6 +22,11 @@ public class OriginalWorkbookPersistenceAdapter implements LoadOriginalWorkbookP
     private final CurriculumQueryRepository curriculumQueryRepository;
 
     @Override
+    public List<OriginalWorkbook> listByWeeklyCurriculumIds(List<Long> ids) {
+        return ids.isEmpty() ? List.of() : originalWorkbookJpaRepository.findAllByWeeklyCurriculumIdInOrderById(ids);
+    }
+
+    @Override
     public OriginalWorkbook getById(Long id) {
         return originalWorkbookJpaRepository.findById(id)
             .orElseThrow(() -> new CurriculumDomainException(CurriculumErrorCode.WORKBOOK_NOT_FOUND));

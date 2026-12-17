@@ -33,14 +33,6 @@ public class RecruitingApplicationQueryRepository {
 
     private static final int LOCK_TIMEOUT_MILLIS = 3_000;
 
-    private static final List<RecruitingApplicationStatus> BLOCKING_STATUSES = List.of(
-        RecruitingApplicationStatus.DRAFT,
-        RecruitingApplicationStatus.SUBMITTED,
-        RecruitingApplicationStatus.INTERVIEW_ASSIGNED,
-        RecruitingApplicationStatus.INTERVIEW_SKIPPED,
-        RecruitingApplicationStatus.FINAL_PASSED
-    );
-
     private final JPAQueryFactory queryFactory;
 
     public Optional<RecruitingApplication> findByIdWithDetails(Long id) {
@@ -62,6 +54,26 @@ public class RecruitingApplicationQueryRepository {
             .innerJoin(recruitingRound.season, recruitingSeason).fetchJoin()
             .where(recruitingApplication.applicantMemberId.eq(applicantMemberId))
             .orderBy(recruitingApplication.id.desc())
+            .fetch();
+    }
+
+    /**
+     * 같은 기수에 있는 한 사람(회원 ID 또는 이메일)의 지원서를 상태와 관계없이 회차·시즌과 함께 조회한다.
+     */
+    public List<RecruitingApplication> listByGisuIdAndApplicant(
+        Long gisuId,
+        Long applicantMemberId,
+        String applicantEmail
+    ) {
+        return queryFactory
+            .selectFrom(recruitingApplication)
+            .innerJoin(recruitingApplication.round, recruitingRound).fetchJoin()
+            .innerJoin(recruitingRound.season, recruitingSeason).fetchJoin()
+            .where(
+                recruitingSeason.gisuId.eq(gisuId),
+                applicantEq(applicantMemberId, applicantEmail)
+            )
+            .orderBy(recruitingApplication.id.asc())
             .fetch();
     }
 
@@ -103,48 +115,6 @@ public class RecruitingApplicationQueryRepository {
             .from(recruitingApplication)
             .where(recruitingApplication.id.eq(applicationId))
             .fetchOne());
-    }
-
-    public boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return queryFactory
-            .selectOne()
-            .from(recruitingApplication)
-            .innerJoin(recruitingApplication.round, recruitingRound)
-            .innerJoin(recruitingRound.season, recruitingSeason)
-            .where(
-                recruitingSeason.gisuId.eq(gisuId),
-                applicantEq(applicantMemberId, applicantEmail),
-                recruitingApplication.status.in(BLOCKING_STATUSES),
-                applicationIdNotEq(excludedId)
-            )
-            .fetchFirst() != null;
-    }
-
-    public boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return queryFactory
-            .selectOne()
-            .from(recruitingApplication)
-            .innerJoin(recruitingApplication.round, recruitingRound)
-            .innerJoin(recruitingRound.season, recruitingSeason)
-            .where(
-                recruitingSeason.gisuId.eq(gisuId),
-                recruitingSeason.schoolId.ne(schoolId),
-                applicantEq(applicantMemberId, applicantEmail),
-                recruitingApplication.status.in(BLOCKING_STATUSES),
-                applicationIdNotEq(excludedId)
-            )
-            .fetchFirst() != null;
     }
 
     public boolean existsFinalPassedByGisuIdAndApplicant(

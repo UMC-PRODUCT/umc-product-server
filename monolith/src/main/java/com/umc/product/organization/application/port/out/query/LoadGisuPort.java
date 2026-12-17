@@ -35,5 +35,7 @@ public interface LoadGisuPort {
 
     boolean existsByGeneration(Long generation);
 
+    void lockGenerationChanges();
+
     Optional<Gisu> findGisuByDate(Instant targetDate);
 }

@@ -1,10 +1,12 @@
 package com.umc.product.notice.adapter.out.persistence;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -78,8 +80,18 @@ public class NoticePersistenceAdapter implements
     }
 
     @Override
+    public boolean tryReserveReminder(Long noticeId, LocalDate reminderDate) {
+        return noticeJpaRepository.reserveReminder(noticeId, reminderDate) == 1;
+    }
+
+    @Override
     public List<NoticeRead> findNoticeReadByNoticeId(Long noticeId) {
         return noticeReadJpaRepository.findAllByNoticeId(noticeId);
+    }
+
+    @Override
+    public Set<Long> listReadChallengerIds(Long noticeId, Set<Long> challengerIds) {
+        return noticeReadJpaRepository.listReadChallengerIds(noticeId, challengerIds);
     }
 
     @Override
@@ -108,8 +120,8 @@ public class NoticePersistenceAdapter implements
     }
 
     @Override
-    public NoticeRead saveRead(NoticeRead noticeRead) {
-        return noticeReadJpaRepository.save(noticeRead);
+    public void recordReadIfAbsent(Long noticeId, Long challengerId) {
+        noticeReadJpaRepository.insertIfAbsent(noticeId, challengerId);
     }
 
     @Override

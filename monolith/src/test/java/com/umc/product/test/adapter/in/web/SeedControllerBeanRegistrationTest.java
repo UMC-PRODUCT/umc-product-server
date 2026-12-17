@@ -8,6 +8,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 
+import com.umc.product.test.adapter.out.persistence.FinishedDesignMatchingPersistenceAdapter;
+import com.umc.product.test.adapter.out.persistence.MatchingRoundListPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MatchingRoundTimeRewritePersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.MemberSystemRoleSeedPersistenceAdapter;
 import com.umc.product.test.adapter.out.persistence.QaSeedMarkerPersistenceAdapter;
@@ -23,6 +25,7 @@ import com.umc.product.test.application.service.MemberSystemRoleSeedService;
 import com.umc.product.test.application.service.NoticeSeedService;
 import com.umc.product.test.application.service.ProjectSeedDataCleanupService;
 import com.umc.product.test.application.service.QaGisuIdLoader;
+import com.umc.product.test.application.service.RecruitingSubmitSeedService;
 import com.umc.product.test.application.service.SeedProperties;
 import com.umc.product.test.application.service.qa.QaSeedOrchestrator;
 import com.umc.product.test.application.service.rehearsal.MatchingRoundAdvanceService;
@@ -41,6 +44,9 @@ class SeedControllerBeanRegistrationTest {
         SeedController.class,
         QaSeedController.class,
         MatchingRoundAdvanceController.class,
+        MatchingRoundBoardController.class,
+        QaConsoleController.class,
+        MatchingRoundListPersistenceAdapter.class,
         MatchingRoundAdvanceService.class,
         MatchingRoundTimeRewritePersistenceAdapter.class,
         QaSeedOrchestrator.class,
@@ -52,8 +58,11 @@ class SeedControllerBeanRegistrationTest {
         MemberSystemRoleSeedPersistenceAdapter.class,
         ChallengerSeedService.class,
         StartingLineSeedController.class,
+        RecruitingSubmitSeedController.class,
+        RecruitingSubmitSeedService.class,
         MatchingBotController.class,
         SeedProjectReadPersistenceAdapter.class,
+        FinishedDesignMatchingPersistenceAdapter.class,
         ProjectSeedDataCleanupService.class,
         CurriculumSeedService.class,
         NoticeSeedService.class,

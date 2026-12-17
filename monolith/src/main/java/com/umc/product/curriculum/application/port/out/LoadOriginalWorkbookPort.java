@@ -7,6 +7,8 @@ import com.umc.product.curriculum.domain.OriginalWorkbook;
 
 public interface LoadOriginalWorkbookPort {
 
+    List<OriginalWorkbook> listByWeeklyCurriculumIds(List<Long> ids);
+
     OriginalWorkbook getById(Long id);
 
     /**

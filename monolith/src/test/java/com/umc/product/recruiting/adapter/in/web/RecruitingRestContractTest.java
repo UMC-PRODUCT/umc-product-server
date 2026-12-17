@@ -30,6 +30,7 @@ import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingIntervie
 import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingInterviewScheduleResponse;
 import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingInterviewSessionResponse;
 import com.umc.product.recruiting.adapter.in.web.dto.response.RecruitingSeasonConfigurationResponse;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuDetailV2Response;
 
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.annotations.Operation;
@@ -69,10 +70,10 @@ class RecruitingRestContractTest {
         assertThat(operationIds)
             .doesNotHaveDuplicates()
             .allMatch(operationId -> operationId.matches(
-                "RECRUITING-(PUBLIC|APPLICATION|SCHEDULE|EVALUATION|ADMIN)-\\d{3}"
+                "RECRUITING-(PUBLIC|APPLICATION|SCHEDULE|EVALUATION|ADMIN|NOTICE)-\\d{3}"
             ));
         assertThat(operationIds)
-            .filteredOn(operationId -> operationId.startsWith("RECRUITING-ADMIN-"))
+            .filteredOn(operationId -> operationId.startsWith("RECRUITING-ADMIN-0"))
             .containsExactlyInAnyOrder(
                 "RECRUITING-ADMIN-001",
                 "RECRUITING-ADMIN-002",
@@ -119,6 +120,14 @@ class RecruitingRestContractTest {
                 "RECRUITING-ADMIN-091",
                 "RECRUITING-ADMIN-092"
             );
+        List<String> v2AdminIds = restControllers().stream()
+            .filter(controller -> classPath(controller).startsWith("/api/v2/recruiting/admin/"))
+            .flatMap(this::mappedMethods)
+            .map(method -> method.getAnnotation(Operation.class).operationId())
+            .toList();
+        assertThat(v2AdminIds)
+            .contains("RECRUITING-ADMIN-201")
+            .allMatch(operationId -> operationId.matches("RECRUITING-ADMIN-2[0-9]{2}"));
     }
 
     @Test
@@ -129,7 +138,7 @@ class RecruitingRestContractTest {
                 .map(method -> classPath(controller) + methodPath(method)))
             .toList();
 
-        assertThat(paths).noneMatch(path -> Stream.of(
+        assertThat(paths.stream().filter(path -> path.startsWith("/api/v1/")).toList()).noneMatch(path -> Stream.of(
             "assignment",
             "score",
             "credential",
@@ -141,6 +150,13 @@ class RecruitingRestContractTest {
         assertThat(classPath(RecruitingEvaluationController.class)).isEqualTo(
             "/api/v1/recruiting/rounds/{roundId}/applications/{applicationId}/evaluations/{stage}"
         );
+    }
+
+    @Test
+    @DisplayName("관리자 기수 상세 응답의 OpenAPI 스키마 이름에 V2가 표시된다")
+    void recruitingGisuDetailSchemaIncludesVersion() {
+        assertThat(ModelConverters.getInstance().read(RecruitingGisuDetailV2Response.class))
+            .containsKey("RecruitingGisuDetailV2Response");
     }
 
     @Test

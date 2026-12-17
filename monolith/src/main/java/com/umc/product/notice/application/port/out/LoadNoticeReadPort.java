@@ -3,12 +3,15 @@ package com.umc.product.notice.application.port.out;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.umc.product.notice.domain.NoticeRead;
 
 public interface LoadNoticeReadPort {
 
     List<NoticeRead> findNoticeReadByNoticeId(Long noticeId);
+
+    Set<Long> listReadChallengerIds(Long noticeId, Set<Long> challengerIds);
 
     List<Long> findUnreadChallengerIdByNoticeId(Long noticeId);
 

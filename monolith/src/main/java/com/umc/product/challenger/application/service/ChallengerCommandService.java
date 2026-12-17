@@ -23,6 +23,7 @@ import com.umc.product.challenger.application.port.in.command.dto.DeleteChalleng
 import com.umc.product.challenger.application.port.in.command.dto.GrantChallengerPointCommand;
 import com.umc.product.challenger.application.port.in.command.dto.UpdateChallengerCommand;
 import com.umc.product.challenger.application.port.in.command.dto.UpdateChallengerPointCommand;
+import com.umc.product.challenger.application.port.in.command.dto.UpdateProjectParticipationCommand;
 import com.umc.product.challenger.application.port.out.LoadChallengerPointPort;
 import com.umc.product.challenger.application.port.out.LoadChallengerPort;
 import com.umc.product.challenger.application.port.out.SaveChallengerPointPort;
@@ -148,6 +149,16 @@ public class ChallengerCommandService implements ManageChallengerUseCase, AddCha
 
         saveChallengerPort.save(challenger);
         evictAuthoritySnapshotCacheUseCase.evictByMemberId(challenger.getMemberId());
+    }
+
+    @Override
+    public void updateProjectParticipation(UpdateProjectParticipationCommand command) {
+        Challenger challenger = loadChallengerPort.getById(command.challengerId());
+
+        if (challenger.isProjectNonParticipant() != command.excluded()) {
+            challenger.changeProjectNonParticipation(command.excluded());
+            saveChallengerPort.save(challenger);
+        }
     }
 
     @Override

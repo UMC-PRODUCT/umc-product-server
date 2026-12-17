@@ -1,11 +1,13 @@
 package com.umc.product.organization.adapter.out.persistence.gisu;
 
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -78,6 +80,11 @@ public class GisuPersistenceAdapter implements SaveGisuPort, LoadGisuPort {
     }
 
     @Override
+    public void lockGenerationChanges() {
+        gisuJpaRepository.lockGenerationChanges();
+    }
+
+    @Override
     public boolean existsByGeneration(Long generation) {
         return gisuJpaRepository.existsByGeneration(generation);
     }
@@ -85,6 +92,19 @@ public class GisuPersistenceAdapter implements SaveGisuPort, LoadGisuPort {
     @Override
     public Optional<Gisu> findGisuByDate(Instant targetDate) {
         return gisuQueryRepository.findGisuByDate(targetDate);
+    }
+
+    @Override
+    public void deleteForSettings(Gisu gisu) {
+        try {
+            gisuJpaRepository.deleteForSettings(gisu.getId());
+        } catch (DataIntegrityViolationException e) {
+            if (e.getMostSpecificCause() instanceof SQLException sql && "23503".equals(sql.getSQLState())) {
+                throw new OrganizationDomainException(OrganizationErrorCode.GISU_HAS_ASSOCIATED_CHAPTERS,
+                    "연결된 데이터가 있어 기수를 삭제할 수 없어요.");
+            }
+            throw e;
+        }
     }
 
     @Override

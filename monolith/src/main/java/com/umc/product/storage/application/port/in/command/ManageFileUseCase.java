@@ -3,6 +3,7 @@ package com.umc.product.storage.application.port.in.command;
 import com.umc.product.storage.application.port.in.command.dto.DeleteFileCommand;
 import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
 import com.umc.product.storage.application.port.in.command.dto.PrepareFileUploadCommand;
+import com.umc.product.storage.domain.enums.FileCategory;
 
 /**
  * 이미 업로드된 파일을 관리하는 경우를 담당합니다.
@@ -27,6 +28,8 @@ public interface ManageFileUseCase {
      * @param fileId 파일 ID
      */
     void confirmUpload(String fileId);
+
+    void confirmUploadForOwner(String fileId, Long memberId, FileCategory category);
 
     /**
      * 파일을 삭제합니다.

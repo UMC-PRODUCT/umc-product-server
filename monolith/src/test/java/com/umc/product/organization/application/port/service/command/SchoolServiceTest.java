@@ -2,10 +2,12 @@ package com.umc.product.organization.application.port.service.command;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.inOrder;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +24,7 @@ import com.umc.product.organization.application.port.in.command.dto.UpdateSchool
 import com.umc.product.organization.application.port.out.command.SaveChapterSchoolPort;
 import com.umc.product.organization.application.port.out.command.SaveSchoolPort;
 import com.umc.product.organization.application.port.out.query.LoadChapterPort;
+import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadSchoolPort;
 import com.umc.product.organization.domain.Chapter;
 import com.umc.product.organization.domain.Gisu;
@@ -38,6 +41,9 @@ class SchoolServiceTest {
 
     @Mock
     LoadChapterPort loadChapterPort;
+
+    @Mock
+    LoadGisuPort loadGisuPort;
 
     @Mock
     LoadSchoolPort loadSchoolPort;
@@ -60,12 +66,20 @@ class SchoolServiceTest {
     @Test
     @DisplayName("학교의 지부를 변경하면 해당 학교 회원들의 권한 snapshot 캐시를 제거한다")
     void evict_authority_snapshot_after_update_school_chapter() {
+        Gisu active = Gisu.create(8L, Instant.EPOCH, Instant.EPOCH.plusSeconds(1), true);
+        ReflectionTestUtils.setField(active, "id", 8L);
+        given(loadGisuPort.findActiveGisuWithLock()).willReturn(Optional.of(active));
         given(loadSchoolPort.findById(SCHOOL_ID)).willReturn(school());
         given(loadChapterPort.findById(CHAPTER_ID)).willReturn(chapter());
         given(getMemberUseCase.listIdsBySchoolId(SCHOOL_ID)).willReturn(Set.of(1L, 2L));
 
         sut.updateSchool(SCHOOL_ID, new UpdateSchoolCommand("변경 학교", null, CHAPTER_ID, null, null, null));
 
+        var order = inOrder(loadGisuPort, loadChapterPort, loadSchoolPort);
+        order.verify(loadGisuPort).findActiveGisuWithLock();
+        order.verify(loadGisuPort).getByIdForUpdate(GISU_ID);
+        order.verify(loadChapterPort).validateExists(CHAPTER_ID);
+        order.verify(loadSchoolPort).findById(SCHOOL_ID);
         then(evictAuthoritySnapshotCacheUseCase).should().evictByMemberIds(Set.of(1L, 2L));
     }
 

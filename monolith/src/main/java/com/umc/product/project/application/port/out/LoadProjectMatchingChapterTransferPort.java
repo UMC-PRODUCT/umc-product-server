@@ -21,4 +21,6 @@ public interface LoadProjectMatchingChapterTransferPort {
      * 특정 지부로 들어오거나 특정 지부에서 나간 활성 이동을 모두 조회합니다. 지부는 기수에 종속되므로 기수 조건은 따로 받지 않습니다.
      */
     List<ProjectMatchingChapterTransfer> listActiveByChapterId(Long chapterId);
+
+    List<ProjectMatchingChapterTransfer> listActiveByGisuId(Long gisuId);
 }

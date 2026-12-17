@@ -54,6 +54,11 @@ public class Gisu extends BaseEntity {
         return period.getEndAt();
     }
 
+    public void revise(Long generation, Instant startAt, Instant endAt) {
+        this.period = GisuPeriod.of(startAt, endAt);
+        this.generation = generation;
+    }
+
     public void active() {
         this.isActive = true;
     }

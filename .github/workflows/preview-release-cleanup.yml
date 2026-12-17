@@ -2,10 +2,12 @@
 # 기록이 남아 있으면 라벨을 다시 붙이는 즉시 이전 이미지로 preview가 생겨
 # 자리·develop 마이그레이션 판정(publish-preview.yml의 admit)을 건너뛰기 때문이다.
 # 발행 workflow의 PR concurrency에 취소되지 않도록 별도 workflow로 둔다.
+# develop과 충돌하는 PR은 라벨을 떼거나 닫아도 pull_request가 실행되지 않는다.
+# 이때는 infra의 argocd/preview-releases/pr-<PR 번호>.json을 직접 지워야 한다.
 name: Remove Preview Release
 
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - develop
     types: [unlabeled, closed]
@@ -24,6 +26,7 @@ jobs:
     if: >-
       github.repository == 'UMC-PRODUCT/umc-product-server' &&
       github.event.pull_request.base.ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event.action == 'unlabeled' && github.event.label.name == 'preview') ||
        (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview')))
     runs-on: ubuntu-latest
@@ -37,8 +40,7 @@ jobs:
       contents: read
 
     steps:
-      # PR head의 script/action은 실행하지 않는다. 기본 브랜치 workflow의 정확한 commit에서 updater만 읽는다.
-      - name: Checkout trusted default-branch automation
+      - name: Checkout automation at the running workflow commit
         uses: actions/checkout@v4
         with:
           repository: UMC-PRODUCT/umc-product-server

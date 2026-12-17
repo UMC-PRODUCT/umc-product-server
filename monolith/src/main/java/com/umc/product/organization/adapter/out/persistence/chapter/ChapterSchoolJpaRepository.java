@@ -19,6 +19,10 @@ public interface ChapterSchoolJpaRepository extends JpaRepository<ChapterSchool,
     @Query("DELETE FROM ChapterSchool cs WHERE cs.chapter.id = :chapterId")
     void deleteAllByChapterId(@Param("chapterId") Long chapterId);
 
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ChapterSchool cs WHERE cs.chapter.id IN (SELECT c.id FROM Chapter c WHERE c.gisu.id = :gisuId)")
+    void deleteAllByGisuId(@Param("gisuId") Long gisuId);
+
     @Query("SELECT cs FROM ChapterSchool cs " +
         "JOIN FETCH cs.chapter " +
         "JOIN FETCH cs.school " +

@@ -12,16 +12,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
-import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.common.domain.enums.ChallengerPart;
-import com.umc.product.common.domain.enums.ChallengerStatus;
 import com.umc.product.project.application.port.in.query.dto.SearchProjectQuery;
+import com.umc.product.project.application.port.out.LoadProjectMatchingPopulationPort;
 import com.umc.product.project.application.port.out.LoadProjectMatchingRoundPort;
 import com.umc.product.project.application.port.out.LoadProjectMemberPort;
 import com.umc.product.project.application.port.out.LoadProjectPartQuotaPort;
 import com.umc.product.project.application.port.out.LoadProjectPort;
-import com.umc.product.project.application.service.policy.ProjectMatchingChapterResolver;
 import com.umc.product.project.application.service.policy.ProjectQuotaMemberPolicy;
+import com.umc.product.project.application.service.policy.ProjectQuotaOccupancyPolicy;
 import com.umc.product.project.domain.Project;
 import com.umc.product.project.domain.ProjectMember;
 import com.umc.product.project.domain.ProjectPartQuota;
@@ -39,8 +38,8 @@ public class ProjectQuotaManagementDataLoader {
     private final LoadProjectPort loadProjectPort;
     private final LoadProjectPartQuotaPort loadProjectPartQuotaPort;
     private final LoadProjectMemberPort loadProjectMemberPort;
-    private final GetChallengerUseCase getChallengerUseCase;
-    private final ProjectMatchingChapterResolver matchingChapterResolver;
+    private final LoadProjectMatchingPopulationPort populationPort;
+    private final ProjectQuotaOccupancyPolicy occupancyPolicy;
 
     public List<Project> projects(Long gisuId, Long chapterId, String keyword, Long schoolId) {
         return loadProjectPort.search(SearchProjectQuery.forAdmin(gisuId, keyword, chapterId,
@@ -50,32 +49,25 @@ public class ProjectQuotaManagementDataLoader {
     }
 
     public Snapshot loadApproved(Long gisuId, Long chapterId) {
-        return load(chapterId, projects(gisuId, chapterId, null, null));
+        return load(gisuId, chapterId, projects(gisuId, chapterId, null, null));
     }
 
-    private Snapshot load(Long chapterId, List<Project> projects) {
+    private Snapshot load(Long gisuId, Long chapterId, List<Project> projects) {
         var ids = projects.stream().map(Project::getId).toList();
-        Map<ChallengerPart, Long> population = new EnumMap<>(ChallengerPart.class);
-        matchingChapterResolver.deltaOf(chapterId).apply(getChallengerUseCase.listByChapterId(chapterId)).stream()
-            .filter(challenger -> challenger.challengerStatus() == ChallengerStatus.ACTIVE)
-            .filter(challenger -> challenger.part() != null)
-            .forEach(challenger -> population.merge(challenger.part(), 1L, Math::addExact));
+        Map<ChallengerPart, Long> population = populationPort.countsByGisuAndChapter(gisuId, chapterId);
         var assigned = loadProjectMemberPort.listAssignedByProjectIds(ids);
         var rounds = loadProjectMatchingRoundPort.listByChapterId(chapterId);
         var now = clock.instant();
         Map<Long, List<ProjectMember>> reserved = new HashMap<>();
         assigned.forEach((projectId, members) -> reserved.put(projectId, memberPolicy.reservedMembers(members, rounds, now)));
         return new Snapshot(projects, loadProjectPartQuotaPort.listByProjectIdsGroupedByProjectId(ids),
-            assigned, reserved, population);
+            assigned, reserved, population, occupancyPolicy.minimums(gisuId, projects, reserved, now));
     }
 
-    /**
-     * @param population 지원 중단: 대체 없음. 삭제 예정: 2026-12-13 릴리스, 담당자: wlgusqkr
-     */
     public record Snapshot(
         List<Project> projects, Map<Long, List<ProjectPartQuota>> quotas,
         Map<Long, List<ProjectMember>> assignedMembers, Map<Long, List<ProjectMember>> reservedMembers,
-        @Deprecated(since = "2026-11-12", forRemoval = true) Map<ChallengerPart, Long> population
+        Map<ChallengerPart, Long> population, Map<Long, Map<ChallengerPart, Long>> minimums
     ) {
         public long quota(Project project, ChallengerPart part) {
             return quotas.getOrDefault(project.getId(), List.of()).stream().filter(quota -> quota.getPart() == part)
@@ -84,21 +76,21 @@ public class ProjectQuotaManagementDataLoader {
         }
 
         public long current(Project project, ChallengerPart part) {
-            return count(project, part, false);
+            return count(project, part);
         }
 
         public long minimum(Project project, ChallengerPart part) {
-            return count(project, part, true);
+            return minimums.getOrDefault(project.getId(), Map.of()).getOrDefault(part, 0L);
         }
 
-        private long count(Project project, ChallengerPart part, boolean includePending) {
+        private long count(Project project, ChallengerPart part) {
             var ids = new HashSet<Long>();
             if (part == ChallengerPart.PLAN) {
                 ids.add(project.getProductOwnerMemberId());
             }
-            (includePending ? reservedMembers : assignedMembers).getOrDefault(project.getId(), List.of()).stream()
+            assignedMembers.getOrDefault(project.getId(), List.of()).stream()
                 .filter(member -> member.getPart() == part)
-                .filter(member -> includePending || member.getStatus() == ProjectMemberStatus.ACTIVE)
+                .filter(member -> member.getStatus() == ProjectMemberStatus.ACTIVE)
                 .map(ProjectMember::getMemberId).forEach(ids::add);
             return ids.size();
         }

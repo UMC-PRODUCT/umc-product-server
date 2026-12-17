@@ -1,20 +1,28 @@
 package com.umc.product.notice.adapter.in.web;
 
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.umc.product.authorization.adapter.in.aspect.CheckAccess;
+import com.umc.product.authorization.domain.PermissionType;
+import com.umc.product.authorization.domain.ResourceType;
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
 import com.umc.product.notice.adapter.in.web.dto.request.SubmitNoticeVoteResponseRequest;
 import com.umc.product.notice.adapter.in.web.dto.request.UpdateNoticeVoteResponseRequest;
 import com.umc.product.notice.application.port.in.command.ManageNoticeVoteResponseUseCase;
+import com.umc.product.notice.application.port.in.query.GetNoticeContentUseCase;
+import com.umc.product.notice.application.port.in.query.dto.NoticeVoteParticipantsInfo;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,10 +31,11 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/notices")
 @RequiredArgsConstructor
-@Tag(name = "Notice | 공지사항 투표", description = "공지사항 투표 응답을 제출하고 수정합니다.")
+@Tag(name = "Notice | 공지사항 투표", description = "공지사항 투표 응답과 실명 투표 참여자 명단을 관리합니다.")
 public class NoticeVoteResponseController {
 
     private final ManageNoticeVoteResponseUseCase manageNoticeVoteResponseUseCase;
+    private final GetNoticeContentUseCase getNoticeContentUseCase;
 
     @PostMapping("/{noticeId}/votes/responses")
     @Operation(
@@ -69,5 +78,27 @@ public class NoticeVoteResponseController {
         manageNoticeVoteResponseUseCase.updateOrCancel(
             request.toCommand(noticeId, memberPrincipal.getMemberId())
         );
+    }
+
+    @CheckAccess(resourceType = ResourceType.NOTICE, resourceId = "#noticeId", permission = PermissionType.READ)
+    @GetMapping("/{noticeId}/vote/participants")
+    @Operation(
+        operationId = "NOTICE-VOTE-003",
+        summary = "실명 투표의 선택지별 참여자 명단 조회",
+        description = """
+            공지를 볼 수 있는 회원이 실명 투표의 선택지별 참여자를 조회합니다.
+            `optionId`를 생략하면 모든 선택지를 반환합니다. 복수 선택한 회원은 선택한 각 명단에 표시됩니다.
+            명단에는 회원 ID, 이름, 닉네임, 프로필 이미지 URL과 소속명을 담습니다.
+            소속명은 최신 활동 기수의 지부명이며, 지부가 없으면 프로필 학교명을 사용합니다.
+            회원 정보가 삭제된 응답자는 명단에-서 제외하며, 표시할 참여자가 없는 선택지는 빈 명단을 반환합니다.
+            공지 열람 권한이 없거나 익명 투표이면 403을 반환합니다.
+            연결된 투표가 없거나 해당 투표에 속하지 않는 선택지를 지정하면 404를 반환합니다.
+            """
+    )
+    public NoticeVoteParticipantsInfo getVoteParticipants(
+        @PathVariable Long noticeId,
+        @Parameter(description = "이 투표에서 조회할 선택지 ID") @RequestParam(required = false) Long optionId
+    ) {
+        return getNoticeContentUseCase.getVoteParticipants(noticeId, optionId);
     }
 }

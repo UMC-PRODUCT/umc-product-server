@@ -6,5 +6,7 @@ public interface SaveWeeklyCurriculumPort {
 
     WeeklyCurriculum save(WeeklyCurriculum weeklyCurriculum);
 
+    void flush();
+
     void delete(WeeklyCurriculum weeklyCurriculum);
 }

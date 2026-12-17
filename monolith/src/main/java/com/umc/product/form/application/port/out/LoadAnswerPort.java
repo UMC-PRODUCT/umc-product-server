@@ -50,10 +50,10 @@ public interface LoadAnswerPort {
     List<Long> findSelectedOptionIdsByMember(Long formId, Long memberId);
 
     /**
-     * 특정 폼(투표)의 옵션별 투표자 ID 목록을 조회합니다.
+     * 특정 폼(투표)의 옵션별 투표자 ID 목록을 조회합니다. optionId를 생략하면 모든 옵션을 조회합니다.
      * key: option ID, value: 투표자 member ID 목록
      */
-    Map<Long, List<Long>> findSelectedMemberIdsByOptionId(Long formId);
+    Map<Long, List<Long>> findSelectedMemberIdsByOptionId(Long formId, Long optionId);
 
     /**
      * 특정 섹션의 질문(비활성 구버전 포함)에 답변한 제출 완료 응답 수. 섹션 삭제 전 영향 범위 안내용.

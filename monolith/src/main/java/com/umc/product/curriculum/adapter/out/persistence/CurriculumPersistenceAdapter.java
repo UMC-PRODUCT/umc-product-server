@@ -1,5 +1,6 @@
 package com.umc.product.curriculum.adapter.out.persistence;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,6 +23,11 @@ public class CurriculumPersistenceAdapter implements LoadCurriculumPort, SaveCur
 
     private final CurriculumJpaRepository curriculumJpaRepository;
     private final CurriculumQueryRepository curriculumQueryRepository;
+
+    @Override
+    public List<Curriculum> listByGisuId(Long gisuId) {
+        return curriculumJpaRepository.findAllByGisuIdOrderById(gisuId);
+    }
 
     @Override
     public Optional<Curriculum> findById(Long id) {

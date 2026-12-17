@@ -6,8 +6,6 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willReturn;
@@ -41,12 +39,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.umc.product.authorization.application.port.in.query.GetChallengerRoleUseCase;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
-import com.umc.product.challenger.application.port.in.query.SearchChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerInfo;
-import com.umc.product.challenger.application.port.in.query.dto.SearchChallengerCursorResult;
-import com.umc.product.challenger.application.port.in.query.dto.SearchChallengerItemInfo;
-import com.umc.product.challenger.application.port.in.query.dto.SearchChallengerQuery;
 import com.umc.product.common.domain.enums.ChallengerPart;
+import com.umc.product.common.domain.enums.ChallengerStatus;
 import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.project.application.port.out.LoadProjectApplicationPort;
@@ -107,8 +102,6 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
     @Mock
     GetChallengerUseCase getChallengerUseCase;
     @Mock
-    SearchChallengerUseCase searchChallengerUseCase;
-    @Mock
     GetMemberUseCase getMemberUseCase;
     @Mock
     ProjectMatchingChapterResolver matchingChapterResolver;
@@ -141,7 +134,6 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             getChallengerRoleUseCase,
             getChallengerUseCase,
             getMemberUseCase,
-            searchChallengerUseCase,
             matchingChapterResolver,
             scheduleRandomMatchingPort,
             getChapterUseCase
@@ -486,7 +478,6 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
                     getChallengerRoleUseCase,
                     getChallengerUseCase,
                     getMemberUseCase,
-                    searchChallengerUseCase,
                     matchingChapterResolver,
                     scheduleRandomMatchingPort,
                     getChapterUseCase
@@ -693,7 +684,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
 
             then(loadProjectPort).should(never()).listByChapterIdAndStatus(any(), any());
-            then(searchChallengerUseCase).should(never()).cursorSearch(any(), any(), anyInt());
+            then(getChallengerUseCase).should(never()).listByChapterId(any());
             then(saveProjectMemberPort).should(never()).saveAll(any());
         }
     }
@@ -795,7 +786,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             given(loadProjectPartQuotaPort.listByProjectIdsGroupedByProjectId(any()))
                 .willReturn(Map.of(PROJECT_ID, List.of(
                     partQuota(project, part, 1L), partQuota(project, otherPart, 1L))));
-            givenCandidates(searchCandidate(31L, part), searchCandidate(32L, otherPart));
+            givenCandidates(randomCandidate(31L, part), randomCandidate(32L, otherPart));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -820,7 +811,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             givenQuota(part, 2L);
             given(loadProjectMemberPort.countAssignedByProjectIdsGroupByProjectIdAndPart(any()))
                 .willReturn(Map.of(PROJECT_ID, Map.of(part, 1L)));
-            givenCandidates(searchCandidate(31L, part), searchCandidate(32L, part));
+            givenCandidates(randomCandidate(31L, part), randomCandidate(32L, part));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -840,7 +831,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             givenRound(MatchingType.PLAN_DEVELOPER);
             givenQuota(part, 2L);
             given(loadProjectMemberPort.listAssignedMemberIdsByGisuId(GISU_ID)).willReturn(List.of(20L));
-            givenCandidates(searchCandidate(20L, part), searchCandidate(31L, part));
+            givenCandidates(randomCandidate(20L, part), randomCandidate(31L, part));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -848,6 +839,26 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             // then
             then(saveProjectMemberPort).should().saveAll(membersCaptor.capture());
             assertThat(membersCaptor.getValue()).extracting(ProjectMember::getMemberId).containsExactly(31L);
+        }
+
+        @Test
+        void 프로젝트_미참여자는_랜덤_매칭에서_배정하지_않는다() {
+            // given
+            ChallengerPart part = ChallengerPart.WEB_PRODUCT_ENGINEER;
+            givenRound(MatchingType.PLAN_DEVELOPER);
+            givenQuota(part, 4L);
+            givenCandidates(randomCandidate(31L, part), randomCandidate(32L, part, true));
+            given(matchingChapterResolver.deltaOf(1L))
+                .willReturn(new ChapterTransferDelta(Set.of(),
+                    List.of(randomCandidate(33L, part), randomCandidate(34L, part, true))));
+
+            // when
+            sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
+
+            // then
+            then(saveProjectMemberPort).should().saveAll(membersCaptor.capture());
+            assertThat(membersCaptor.getValue()).extracting(ProjectMember::getMemberId)
+                .containsExactlyInAnyOrder(31L, 33L);
         }
 
         @ParameterizedTest
@@ -868,6 +879,22 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
         }
 
         @Test
+        void 파트가_없는_챌린저는_개발자_랜덤_매칭에서_배정하지_않는다() {
+            // given
+            ChallengerPart part = ChallengerPart.WEB_PRODUCT_ENGINEER;
+            givenRound(MatchingType.PLAN_DEVELOPER);
+            givenQuota(part, 2L);
+            givenCandidates(randomCandidate(31L, null), randomCandidate(32L, part));
+
+            // when
+            sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
+
+            // then
+            then(saveProjectMemberPort).should().saveAll(membersCaptor.capture());
+            assertThat(membersCaptor.getValue()).extracting(ProjectMember::getMemberId).containsExactly(32L);
+        }
+
+        @Test
         void 웹과_모바일_후보는_각자_파트의_정원이_있는_프로젝트에_배정한다() {
             // given
             givenRound(MatchingType.PLAN_DEVELOPER);
@@ -880,8 +907,8 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
                 .willReturn(Map.of(
                     PROJECT_ID, List.of(partQuota(project, ChallengerPart.WEB_PRODUCT_ENGINEER, 1L)),
                     101L, List.of(partQuota(mobileProject, ChallengerPart.MOBILE_PRODUCT_ENGINEER, 1L))));
-            givenCandidates(searchCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER),
-                searchCandidate(32L, ChallengerPart.MOBILE_PRODUCT_ENGINEER));
+            givenCandidates(randomCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER),
+                randomCandidate(32L, ChallengerPart.MOBILE_PRODUCT_ENGINEER));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -911,7 +938,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             given(loadProjectMemberPort.listAssignedMemberIdsByProjectIds(any()))
                 .willReturn(Map.of(PROJECT_ID, Set.of(20L, 21L), 101L, Set.of(22L)));
             willReturn(Map.of(999L, 99L, 20L, 1L, 21L, 1L, 22L, 1L, 31L, 1L)).given(getMemberUseCase).findAllSchoolIdsByIds(any());
-            givenCandidates(searchCandidate(31L, part));
+            givenCandidates(randomCandidate(31L, part));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -937,7 +964,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
                 PROJECT_ID, List.of(partQuota(project, ChallengerPart.WEB_PRODUCT_ENGINEER, 1L)),
                 101L, List.of(partQuota(otherProject, ChallengerPart.WEB_PRODUCT_ENGINEER, 1L))));
             willReturn(Map.of(999L, 1L, 998L, 2L, 31L, 1L)).given(getMemberUseCase).findAllSchoolIdsByIds(any());
-            givenCandidates(searchCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER));
+            givenCandidates(randomCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -962,8 +989,8 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
                 PROJECT_ID, List.of(partQuota(project, ChallengerPart.WEB_PRODUCT_ENGINEER, 2L)),
                 101L, List.of(partQuota(otherProject, ChallengerPart.WEB_PRODUCT_ENGINEER, 2L))));
             willReturn(Map.of(999L, 99L, 31L, 1L, 32L, 1L)).given(getMemberUseCase).findAllSchoolIdsByIds(any());
-            givenCandidates(searchCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER),
-                searchCandidate(32L, ChallengerPart.WEB_PRODUCT_ENGINEER));
+            givenCandidates(randomCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER),
+                randomCandidate(32L, ChallengerPart.WEB_PRODUCT_ENGINEER));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -979,7 +1006,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             // given
             givenRound(MatchingType.PLAN_DEVELOPER);
             givenQuota(ChallengerPart.WEB_PRODUCT_ENGINEER, 2L);
-            givenCandidates(searchCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER));
+            givenCandidates(randomCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER));
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
             Instant executedAt = round.getAutoDecisionExecutedAt();
 
@@ -1006,7 +1033,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
                 .isInstanceOf(ProjectDomainException.class)
                 .extracting("baseCode")
                 .isEqualTo(ProjectErrorCode.PROJECT_MATCHING_ROUND_NOT_FINALIZABLE);
-            then(searchChallengerUseCase).should(never()).cursorSearch(any(), any(), anyInt());
+            then(getChallengerUseCase).should(never()).listByChapterId(any());
             assertThat(round.isAutoDecisionExecuted()).isFalse();
         }
 
@@ -1016,7 +1043,7 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
             givenRound(MatchingType.PLAN_DEVELOPER);
             ReflectionTestUtils.setField(round, "startsAt", Instant.now().plusSeconds(3600));
             givenQuota(ChallengerPart.WEB_PRODUCT_ENGINEER, 1L);
-            givenCandidates(searchCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER));
+            givenCandidates(randomCandidate(31L, ChallengerPart.WEB_PRODUCT_ENGINEER));
 
             // when
             sut.autoDecide(ROUND_ID, EXECUTOR_MEMBER_ID);
@@ -1040,9 +1067,22 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
                 .willReturn(Map.of(PROJECT_ID, List.of(partQuota(project, part, capacity))));
         }
 
-        private void givenCandidates(SearchChallengerItemInfo... candidates) {
-            given(searchChallengerUseCase.cursorSearch(any(SearchChallengerQuery.class), isNull(), eq(500)))
-                .willReturn(new SearchChallengerCursorResult(List.of(candidates), null, false, Map.of()));
+        private void givenCandidates(ChallengerInfo... candidates) {
+            given(getChallengerUseCase.listByChapterId(1L)).willReturn(List.of(candidates));
+        }
+
+        private ChallengerInfo randomCandidate(Long memberId, ChallengerPart part) {
+            return randomCandidate(memberId, part, false);
+        }
+
+        private ChallengerInfo randomCandidate(Long memberId, ChallengerPart part, boolean nonParticipant) {
+            return ChallengerInfo.builder()
+                .memberId(memberId)
+                .gisuId(GISU_ID)
+                .part(part)
+                .challengerStatus(ChallengerStatus.ACTIVE)
+                .projectNonParticipant(nonParticipant)
+                .build();
         }
 
     }
@@ -1073,22 +1113,6 @@ class ProjectMatchingRoundFinalizationCommandServiceTest {
         );
         ReflectionTestUtils.setField(round, "id", ROUND_ID);
         return round;
-    }
-
-    private SearchChallengerItemInfo searchCandidate(Long memberId, ChallengerPart part) {
-        return new SearchChallengerItemInfo(
-            memberId * 10,
-            memberId,
-            GISU_ID,
-            6L,
-            part,
-            "이름" + memberId,
-            "닉네임" + memberId,
-            "학교",
-            0.0,
-            null,
-            List.of()
-        );
     }
 
     private ProjectMatchingRound futureDeadlineRound(MatchingType type) {

@@ -14,6 +14,7 @@ import com.umc.product.global.logging.OperationalMetrics;
 import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
 import com.umc.product.storage.application.port.out.StoragePort;
 import com.umc.product.storage.application.port.out.dto.StorageObjectInfo;
+import com.umc.product.storage.domain.enums.FileCategory;
 import com.umc.product.storage.domain.exception.StorageErrorCode;
 import com.umc.product.storage.domain.exception.StorageException;
 
@@ -85,6 +86,10 @@ public class S3StorageAdapter implements StoragePort {
                 putObjectRequestBuilder.contentLength(fileSize);
             }
 
+            boolean downloadSvg = isSchoolLogoSvg(storageKey);
+            if (downloadSvg) {
+                putObjectRequestBuilder.contentDisposition("attachment");
+            }
             PutObjectRequest putObjectRequest = putObjectRequestBuilder.build();
 
             PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
@@ -97,6 +102,9 @@ public class S3StorageAdapter implements StoragePort {
 
             Map<String, String> headers = new HashMap<>();
             headers.put("Content-Type", contentType);
+            if (downloadSvg) {
+                headers.put("Content-Disposition", "attachment");
+            }
 
             LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(durationMinutes);
 
@@ -131,6 +139,7 @@ public class S3StorageAdapter implements StoragePort {
                 .key(storageKey)
                 .contentType(contentType)
                 .contentLength((long) content.length)
+                .contentDisposition(isSchoolLogoSvg(storageKey) ? "attachment" : null)
                 .build();
             s3Client.putObject(putObjectRequest, RequestBody.fromBytes(content));
             recordStorageMetric("UPLOAD_OBJECT", "success", startNanos);
@@ -215,6 +224,10 @@ public class S3StorageAdapter implements StoragePort {
             log.error("S3 다운로드 URL 생성 실패: storageKey={}", storageKey, e);
             throw new StorageException(StorageErrorCode.STORAGE_URL_GENERATION_FAILED, e);
         }
+    }
+
+    private boolean isSchoolLogoSvg(String storageKey) {
+        return storageKey.startsWith(FileCategory.SCHOOL_LOGO.getPathPrefix() + "/") && storageKey.endsWith(".svg");
     }
 
     private void recordStorageMetric(String operation, String result, long startNanos) {

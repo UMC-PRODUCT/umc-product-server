@@ -4,6 +4,8 @@
 
 `notification` owns FCM tokens/topics/outbox, email sending, event listeners, and notification schedulers. 2026-11-04 운영 알림(Discord 전송) 기능 제거.
 
+알림 공개 계약과 제품별 연동의 분리 방향은 [ADR 032](../../../../../../../../docs/adr/032-notification-gradle-module-extraction.md)를 참고한다.
+
 ## STRUCTURE
 
 ```text

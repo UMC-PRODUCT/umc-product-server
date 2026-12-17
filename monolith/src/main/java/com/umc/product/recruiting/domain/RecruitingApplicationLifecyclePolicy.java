@@ -35,10 +35,4 @@ final class RecruitingApplicationLifecyclePolicy {
             throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_TRANSITION);
         }
     }
-
-    static boolean allowsReapplication(RecruitingApplicationStatus status) {
-        return status == RecruitingApplicationStatus.DOCUMENT_FAILED
-            || status == RecruitingApplicationStatus.FINAL_FAILED
-            || status == RecruitingApplicationStatus.CANCELLED;
-    }
 }

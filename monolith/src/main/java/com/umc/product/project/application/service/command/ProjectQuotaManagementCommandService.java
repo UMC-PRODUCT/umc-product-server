@@ -22,6 +22,7 @@ import com.umc.product.project.application.port.out.LoadProjectMatchingRoundPort
 import com.umc.product.project.application.port.out.LoadProjectPartQuotaPort;
 import com.umc.product.project.application.port.out.LoadProjectPort;
 import com.umc.product.project.application.port.out.LockProjectMatchingPort;
+import com.umc.product.project.application.service.policy.ProjectQuotaCapacityPolicy;
 import com.umc.product.project.application.service.policy.ProjectQuotaEditPolicy;
 import com.umc.product.project.domain.ProjectPartQuota;
 import com.umc.product.project.domain.exception.ProjectDomainException;
@@ -33,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional
 public class ProjectQuotaManagementCommandService implements SaveProjectQuotaManagementUseCase {
+    private final ProjectQuotaCapacityPolicy capacityPolicy;
     private final Clock clock;
     private final LoadProjectMatchingRoundPort loadProjectMatchingRoundPort;
     private final ProjectQuotaAccessPolicy accessPolicy;
@@ -69,8 +71,7 @@ public class ProjectQuotaManagementCommandService implements SaveProjectQuotaMan
                     editPolicy.validate(entry.part(), rounds, now);
                 }
                 if (entry.quota() < minimum) {
-                    throw new ProjectDomainException(ProjectErrorCode.PROJECT_PART_QUOTA_BELOW_ASSIGNED,
-                        project.getId() + " / " + entry.part().getDisplayName() + ": 배정·합격 인원보다 TO가 적어요.");
+                    throw new ProjectDomainException(ProjectErrorCode.PROJECT_PART_QUOTA_BELOW_ASSIGNED);
                 }
                 if (entry.quota() == 0) {
                     quotas.remove(entry.part());
@@ -83,6 +84,7 @@ public class ProjectQuotaManagementCommandService implements SaveProjectQuotaMan
                 .entries(quotas.entrySet().stream()
                     .map(entry -> new UpdatePartQuotasCommand.Entry(entry.getKey(), entry.getValue())).toList()).build());
         }
+        capacityPolicy.validate(command.gisuId(), command.chapterId());
         return command.projects().stream().map(SaveProjectQuotaManagementCommand.ProjectChange::projectId).toList();
     }
 

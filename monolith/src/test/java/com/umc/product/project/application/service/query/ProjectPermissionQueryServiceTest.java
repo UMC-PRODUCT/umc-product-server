@@ -334,7 +334,7 @@ class ProjectPermissionQueryServiceTest {
         assertThat(result.canTransferOwnership().allowed()).isTrue();
         assertThat(result.canDelete().allowed()).isTrue();
         assertThat(result.applicationForm().canEdit().allowed()).isTrue();
-        assertThat(result.partQuota().canEdit().allowed()).isTrue();
+        assertThat(result.partQuota().canEdit().allowed()).isFalse();
         assertThat(result.status().canAbort().allowed()).isTrue();
         assertThat(result.status().canComplete().allowed()).isTrue();
         assertThat(result.application().canReadList().allowed()).isTrue();
@@ -485,6 +485,25 @@ class ProjectPermissionQueryServiceTest {
         assertThat(result.application().canCreate()).isEqualTo(ProjectPermissionCapabilityInfo.denied(
             ProjectPermissionReason.PROJECT_APPLICATION_MEMBER_ALREADY_IN_TEAM
         ));
+    }
+
+    @Test
+    void 프로젝트_미참여자에게_지원서_생성_불가_사유를_반환한다() {
+        Project project = project(ProjectStatus.IN_PROGRESS, 999L, 999L, "서비스 리뉴얼");
+        SubjectAttributes subject = subject();
+        givenBase(project, subject);
+        givenForms(ProjectApplicationForm.create(project, 500L));
+        givenApplicationCreatePermissions(subject, PROJECT_ID);
+        given(getChallengerUseCase.findByMemberIdAndGisuId(REQUESTER_ID, GISU_ID))
+            .willReturn(Optional.of(ChallengerInfo.builder()
+                .part(ChallengerPart.WEB).projectNonParticipant(true).build()));
+        given(projectApplicationAccessScopeResolver.resolveForProjectApplicantList(REQUESTER_ID, project))
+            .willReturn(new ProjectApplicationAccessScope.None());
+
+        ProjectPermissionInfo result = sut.listByProjectIds(REQUESTER_ID, List.of(PROJECT_ID)).getFirst();
+
+        assertThat(result.application().canCreate())
+            .isEqualTo(ProjectPermissionCapabilityInfo.denied(ProjectPermissionReason.PROJECT_PARTICIPATION_EXCLUDED));
     }
 
     @ParameterizedTest

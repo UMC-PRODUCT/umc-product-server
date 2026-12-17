@@ -34,4 +34,9 @@ public interface GetGisuUseCase {
     Optional<GisuInfo> findActiveGisu();
 
     GisuInfo getGisuByDate(Instant targetDate);
+
+    /**
+     * 기수 사이 공백기처럼 해당 시점을 포함하는 기수가 없을 수 있을 때 사용합니다.
+     */
+    Optional<GisuInfo> findGisuByDate(Instant targetDate);
 }

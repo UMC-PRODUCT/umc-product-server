@@ -66,8 +66,8 @@ public class AnswerPersistenceAdapter implements LoadAnswerPort, SaveAnswerPort 
     }
 
     @Override
-    public Map<Long, List<Long>> findSelectedMemberIdsByOptionId(Long formId) {
-        return answerChoiceQueryRepository.findSelectedMemberIdsByOptionId(formId);
+    public Map<Long, List<Long>> findSelectedMemberIdsByOptionId(Long formId, Long optionId) {
+        return answerChoiceQueryRepository.findSelectedMemberIdsByOptionId(formId, optionId);
     }
 
     @Override

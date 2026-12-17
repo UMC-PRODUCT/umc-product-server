@@ -12,4 +12,6 @@ public interface SaveChapterSchoolPort {
     void deleteAllBySchoolIds(List<Long> schoolIds);
 
     void deleteAllByChapterId(Long chapterId);
+
+    void deleteAllByGisuId(Long gisuId);
 }

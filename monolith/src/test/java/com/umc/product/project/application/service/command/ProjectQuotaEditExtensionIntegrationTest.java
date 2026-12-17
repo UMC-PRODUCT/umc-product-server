@@ -60,6 +60,8 @@ class ProjectQuotaEditExtensionIntegrationTest extends IntegrationTestSupport {
     @BeforeEach
     void 지부_프로젝트와_파트별_인원을_준비한다() {
         scenario = fixture.기본();
+        jdbc.update("INSERT INTO member_system_role(created_at, updated_at, member_id, role_type) VALUES (now(), now(), ?, 'SUPER_ADMIN')", scenario.staffId());
+        fixture.확정인원(scenario, 3, 5, 2, 1);
         authenticate(scenario.staffId());
     }
 
@@ -70,14 +72,14 @@ class ProjectQuotaEditExtensionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 연장_기간에는_첫_매칭_시작_후에도_TO를_수정한다() throws Exception {
+    void 연장설정이_있어도_차수가_끝난_공백에는_TO를_수정하지_못한다() throws Exception {
         // given
         fixture.차수(scenario, MatchingType.PLAN_DESIGN, MatchingPhase.FIRST,
             NOW.minusSeconds(7200), NOW.minusSeconds(6000), NOW.minusSeconds(5000));
 
         // when & then
-        save(List.of(change(scenario.projectId(), "DESIGN", 2))).andExpect(status().isOk());
-        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(2);
+        denied(save(List.of(change(scenario.projectId(), "DESIGN", 2))), "PROJECT-0250");
+        assertThat(quota(scenario.projectId(), "DESIGN")).isEqualTo(1);
     }
 
     @Test

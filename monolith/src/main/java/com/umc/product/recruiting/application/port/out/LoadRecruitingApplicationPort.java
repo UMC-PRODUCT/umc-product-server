@@ -18,11 +18,6 @@ public interface LoadRecruitingApplicationPort {
 
     Optional<RecruitingApplication> findById(Long id);
 
-    Optional<RecruitingApplication> findByApplicantEmailAndApplicationKey(
-        String applicantEmail,
-        String applicationKey
-    );
-
     RecruitingApplication getById(Long id);
 
     Optional<RecruitingApplication> findByIdWithDetails(Long id);
@@ -33,36 +28,16 @@ public interface LoadRecruitingApplicationPort {
 
     List<RecruitingApplication> listByApplicantMemberId(Long applicantMemberId);
 
+    /**
+     * 같은 기수에 있는 한 사람(회원 ID 또는 정규화 이메일)의 지원서 전부. 상태와 학교를 거르지 않는다.
+     */
+    List<RecruitingApplication> listByGisuIdAndApplicant(Long gisuId, Long applicantMemberId, String applicantEmail);
+
     RecruitingApplicantLockTarget getApplicantLockTarget(Long id);
 
     Long getRoundIdByApplicationId(Long id);
 
-    boolean existsByApplicantEmailAndApplicationKey(String applicantEmail, String applicationKey);
-
-    boolean existsByRoundIdAndApplicantMemberId(Long roundId, Long applicantMemberId);
-
-    boolean existsByRoundIdAndApplicantMemberIdAndIdNot(Long roundId, Long applicantMemberId, Long excludedId);
-
-    boolean existsByRoundIdAndApplicantEmail(Long roundId, String applicantEmail);
-
-    boolean existsByRoundIdAndApplicantEmailAndIdNot(Long roundId, String applicantEmail, Long excludedId);
-
     boolean existsByRoundId(Long roundId);
-
-    boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    );
-
-    boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    );
 
     boolean existsFinalPassedByGisuIdAndApplicant(
         Long gisuId,

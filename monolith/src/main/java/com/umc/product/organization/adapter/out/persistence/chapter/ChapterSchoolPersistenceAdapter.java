@@ -48,6 +48,11 @@ public class ChapterSchoolPersistenceAdapter implements LoadChapterSchoolPort, S
     }
 
     @Override
+    public void deleteAllByGisuId(Long gisuId) {
+        chapterSchoolJpaRepository.deleteAllByGisuId(gisuId);
+    }
+
+    @Override
     public ChapterSchool findByChapterIdAndSchoolId(Long chapterId, Long schoolId) {
         return chapterSchoolQueryRepository
             .findByChapterIdAndSchoolId(chapterId, schoolId)

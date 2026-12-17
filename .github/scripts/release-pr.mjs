@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, parseDate, releaseDateFromTitle, upcomingSunday } from "./deprecation-report.mjs";
+import { addDays, parseDate, upcomingSunday } from "./deprecation-report.mjs";
 
 export const AUTO_START = "<!-- release-auto:start -->";
 export const AUTO_END = "<!-- release-auto:end -->";
@@ -33,12 +33,14 @@ export function nextReleaseDate({ lastReleaseDate, intervalDays, now = new Date(
     return candidate;
 }
 
-export function latestReleaseDate(titles) {
-    return titles
-        .map((title) => releaseDateFromTitle(title))
-        .filter(Boolean)
-        .sort()
-        .at(-1) ?? null;
+// 릴리스 PR 제목의 날짜는 예정일이라 실제 배포와 어긋날 수 있다. 실제 머지 시각(KST)이 속한 주의 일요일을 쓴다.
+export function lastReleaseSunday(mergedAtValues) {
+    const latest = mergedAtValues.map((value) => value.trim()).filter(Boolean).sort().at(-1);
+    if (!latest) {
+        return null;
+    }
+    const mergedDay = koreanToday(new Date(latest));
+    return addDays(mergedDay, -new Date(parseDate(mergedDay)).getUTCDay());
 }
 
 export function renderReleaseBody(existingBody, commitSubjects) {
@@ -64,13 +66,13 @@ export function renderReleaseBody(existingBody, commitSubjects) {
 function main() {
     const [command, ...rest] = process.argv.slice(2);
     if (command === "title") {
-        const [intervalText, titlesFile] = rest;
+        const [intervalText, mergedAtFile] = rest;
         const intervalDays = Number(intervalText);
-        if (!Number.isInteger(intervalDays) || intervalDays < 1 || !titlesFile) {
-            throw new Error("usage: release-pr.mjs title <interval-days> <merged-release-titles-file>");
+        if (!Number.isInteger(intervalDays) || intervalDays < 1 || !mergedAtFile) {
+            throw new Error("usage: release-pr.mjs title <interval-days> <merged-release-merged-at-file>");
         }
-        const titles = readFileSync(titlesFile, "utf8").split("\n");
-        process.stdout.write(`[Release] ${nextReleaseDate({ lastReleaseDate: latestReleaseDate(titles), intervalDays })}\n`);
+        const mergedAt = readFileSync(mergedAtFile, "utf8").split("\n");
+        process.stdout.write(`[Release] ${nextReleaseDate({ lastReleaseDate: lastReleaseSunday(mergedAt), intervalDays })}\n`);
         return;
     }
     if (command === "body") {

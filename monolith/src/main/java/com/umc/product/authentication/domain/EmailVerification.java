@@ -90,7 +90,6 @@ public class EmailVerification extends BaseEntity {
 
     /**
      * 마지막 메일 발송 요청을 접수한 시각. 실제 발송 성공 여부와 관계없이 throttle 검사에 사용한다.
-     * silent skip (예: PASSWORD_RESET 미가입) 인 경우에는 갱신하지 않는다.
      */
     @Column(name = "last_sent_at")
     private Instant lastSentAt;

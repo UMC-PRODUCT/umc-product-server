@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
 import com.umc.product.form.application.port.in.query.GetFormUseCase;
+import com.umc.product.form.domain.enums.QuestionType;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationQuestionScopeInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
@@ -49,6 +50,11 @@ public class RecruitingApplicationQuestionScopeQueryService
             .filter(question -> question.isRequired())
             .map(question -> question.questionId())
             .collect(Collectors.toSet());
-        return new RecruitingApplicationQuestionScopeInfo(allowedQuestionIds, requiredQuestionIds);
+        Set<Long> checkboxQuestionIds = selectedSections.stream()
+            .flatMap(section -> section.questions().stream())
+            .filter(question -> question.type() == QuestionType.CHECKBOX)
+            .map(question -> question.questionId())
+            .collect(Collectors.toSet());
+        return new RecruitingApplicationQuestionScopeInfo(allowedQuestionIds, requiredQuestionIds, checkboxQuestionIds);
     }
 }

@@ -32,16 +32,20 @@ import com.umc.product.authentication.application.port.in.command.dto.RenewAcces
 import com.umc.product.authentication.application.port.in.command.dto.ValidateEmailVerificationSessionCommand;
 import com.umc.product.authentication.application.port.out.DeleteRefreshTokenPort;
 import com.umc.product.authentication.application.port.out.LoadEmailVerificationPort;
+import com.umc.product.authentication.application.port.out.LoadMemberOAuthPort;
 import com.umc.product.authentication.application.port.out.LoadRefreshTokenPort;
 import com.umc.product.authentication.application.port.out.LoadSsoClientPort;
 import com.umc.product.authentication.application.port.out.SaveEmailVerificationPort;
 import com.umc.product.authentication.domain.EmailVerification;
 import com.umc.product.authentication.domain.EmailVerificationPurpose;
+import com.umc.product.authentication.domain.MemberOAuth;
 import com.umc.product.authentication.domain.RefreshToken;
 import com.umc.product.authentication.domain.SsoClient;
 import com.umc.product.authentication.domain.exception.AuthenticationDomainException;
 import com.umc.product.authentication.domain.exception.AuthenticationErrorCode;
+import com.umc.product.authentication.domain.exception.PasswordNotSetException;
 import com.umc.product.common.domain.enums.ClientType;
+import com.umc.product.common.domain.enums.OAuthProvider;
 import com.umc.product.global.client.ClientContextClaims;
 import com.umc.product.global.client.ClientEnvironment;
 import com.umc.product.global.client.ClientServiceType;
@@ -49,6 +53,7 @@ import com.umc.product.global.event.application.port.out.DomainEventPublisher;
 import com.umc.product.global.security.JwtTokenProvider;
 import com.umc.product.global.security.RefreshTokenClaims;
 import com.umc.product.member.application.port.in.query.GetMemberCredentialUseCase;
+import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberCredentialInfo;
 
 /**
@@ -95,6 +100,12 @@ class AuthenticationServiceTest {
 
     @Mock
     GetMemberCredentialUseCase getMemberCredentialUseCase;
+
+    @Mock
+    GetMemberUseCase getMemberUseCase;
+
+    @Mock
+    LoadMemberOAuthPort loadMemberOAuthPort;
 
     @Mock
     DomainEventPublisher eventPublisher;
@@ -533,19 +544,39 @@ class AuthenticationServiceTest {
         }
 
         @Test
-        @DisplayName("PASSWORD_RESET + 자격증명 미존재면 세션은 저장하되 이벤트는 발행하지 않는다 (enumeration 방어)")
-        void PASSWORD_RESET_미가입_silent() {
+        @DisplayName("PASSWORD_RESET + 비밀번호 없는 소셜 회원이면 연동된 로그인 방식을 안내하고 세션을 만들지 않는다")
+        void PASSWORD_RESET_소셜_회원_안내() {
             // given
             given(getMemberCredentialUseCase.findCredentialByEmail(EMAIL)).willReturn(Optional.empty());
-            EmailVerification persisted = newSession(EmailVerificationPurpose.PASSWORD_RESET);
-            ReflectionTestUtils.setField(persisted, "id", SESSION_ID);
-            given(saveEmailVerificationPort.save(any(EmailVerification.class))).willReturn(persisted);
+            given(getMemberUseCase.findIdByEmail(EMAIL)).willReturn(Optional.of(MEMBER_ID));
+            given(loadMemberOAuthPort.findAllByMemberId(MEMBER_ID)).willReturn(List.of(
+                MemberOAuth.builder().memberId(MEMBER_ID).provider(OAuthProvider.APPLE).providerId("apple-id").build()));
 
-            // when
-            Long sessionId = service.createEmailVerificationSession(EMAIL, EmailVerificationPurpose.PASSWORD_RESET);
+            // when / then
+            assertThatThrownBy(() ->
+                service.createEmailVerificationSession(EMAIL, EmailVerificationPurpose.PASSWORD_RESET))
+                .isInstanceOf(PasswordNotSetException.class)
+                .hasMessage("Apple 로그인으로 가입한 계정이라 비밀번호가 없어요. Apple 로그인으로 들어가 주세요.");
 
-            // then: 응답은 정상이지만 메일 이벤트는 발행되지 않음 (이메일 열거 방어)
-            assertThat(sessionId).isEqualTo(SESSION_ID);
+            then(saveEmailVerificationPort).should(never()).save(any());
+            then(eventPublisher).should(never()).publish(any(SendVerificationEmailEvent.class));
+        }
+
+        @Test
+        @DisplayName("PASSWORD_RESET + 가입하지 않은 이메일이면 NO_MATCHING_MEMBER 로 거부하고 세션을 만들지 않는다")
+        void PASSWORD_RESET_미가입_거부() {
+            // given
+            given(getMemberCredentialUseCase.findCredentialByEmail(EMAIL)).willReturn(Optional.empty());
+            given(getMemberUseCase.findIdByEmail(EMAIL)).willReturn(Optional.empty());
+
+            // when / then
+            assertThatThrownBy(() ->
+                service.createEmailVerificationSession(EMAIL, EmailVerificationPurpose.PASSWORD_RESET))
+                .isInstanceOf(AuthenticationDomainException.class)
+                .extracting("baseCode")
+                .isEqualTo(AuthenticationErrorCode.NO_MATCHING_MEMBER);
+
+            then(saveEmailVerificationPort).should(never()).save(any());
             then(eventPublisher).should(never()).publish(any(SendVerificationEmailEvent.class));
         }
     }

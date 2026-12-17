@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
+import com.umc.product.global.persistence.ConstraintViolationInspector;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.dto.RecruitingApplicantLockTarget;
@@ -27,23 +29,15 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingApplicationPersistenceAdapter
     implements LoadRecruitingApplicationPort, SaveRecruitingApplicationPort {
 
+    private static final String ROUND_MEMBER_CONSTRAINT = "uk_recruiting_application_round_member";
+    private static final String ROUND_EMAIL_CONSTRAINT = "uk_recruiting_application_round_email";
+
     private final RecruitingApplicationJpaRepository recruitingApplicationJpaRepository;
     private final RecruitingApplicationQueryRepository recruitingApplicationQueryRepository;
 
     @Override
     public Optional<RecruitingApplication> findById(Long id) {
         return recruitingApplicationJpaRepository.findById(id);
-    }
-
-    @Override
-    public Optional<RecruitingApplication> findByApplicantEmailAndApplicationKey(
-        String applicantEmail,
-        String applicationKey
-    ) {
-        return recruitingApplicationJpaRepository.findByApplicantProfile_ApplicantEmailAndApplicationKey(
-            applicantEmail,
-            applicationKey
-        );
     }
 
     @Override
@@ -80,6 +74,15 @@ public class RecruitingApplicationPersistenceAdapter
     }
 
     @Override
+    public List<RecruitingApplication> listByGisuIdAndApplicant(
+        Long gisuId,
+        Long applicantMemberId,
+        String applicantEmail
+    ) {
+        return recruitingApplicationQueryRepository.listByGisuIdAndApplicant(gisuId, applicantMemberId, applicantEmail);
+    }
+
+    @Override
     public RecruitingApplicantLockTarget getApplicantLockTarget(Long id) {
         return recruitingApplicationQueryRepository.findApplicantLockTarget(id)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND));
@@ -89,53 +92,6 @@ public class RecruitingApplicationPersistenceAdapter
     public Long getRoundIdByApplicationId(Long id) {
         return recruitingApplicationQueryRepository.findRoundIdByApplicationId(id)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_NOT_FOUND));
-    }
-
-    @Override
-    public boolean existsByApplicantEmailAndApplicationKey(String applicantEmail, String applicationKey) {
-        return recruitingApplicationJpaRepository.existsByApplicantProfile_ApplicantEmailAndApplicationKey(
-            applicantEmail,
-            applicationKey
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantMemberId(Long roundId, Long applicantMemberId) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantMemberId(roundId, applicantMemberId);
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantMemberIdAndIdNot(
-        Long roundId,
-        Long applicantMemberId,
-        Long excludedId
-    ) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantMemberIdAndIdNot(
-            roundId,
-            applicantMemberId,
-            excludedId
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantEmail(Long roundId, String applicantEmail) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantProfile_ApplicantEmail(
-            roundId,
-            applicantEmail
-        );
-    }
-
-    @Override
-    public boolean existsByRoundIdAndApplicantEmailAndIdNot(
-        Long roundId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationJpaRepository.existsByRound_IdAndApplicantProfile_ApplicantEmailAndIdNot(
-            roundId,
-            applicantEmail,
-            excludedId
-        );
     }
 
     @Override
@@ -149,38 +105,6 @@ public class RecruitingApplicationPersistenceAdapter
             return Set.of();
         }
         return Set.copyOf(recruitingApplicationJpaRepository.findRoundIdsHavingApplication(roundIds));
-    }
-
-    @Override
-    public boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationQueryRepository.existsBlockingApplicationByGisuIdAndApplicant(
-            gisuId,
-            applicantMemberId,
-            applicantEmail,
-            excludedId
-        );
-    }
-
-    @Override
-    public boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return recruitingApplicationQueryRepository.existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-            gisuId,
-            schoolId,
-            applicantMemberId,
-            applicantEmail,
-            excludedId
-        );
     }
 
     @Override
@@ -268,6 +192,19 @@ public class RecruitingApplicationPersistenceAdapter
     @Override
     public RecruitingApplication save(RecruitingApplication application) {
         return recruitingApplicationJpaRepository.save(application);
+    }
+
+    @Override
+    public RecruitingApplication saveNew(RecruitingApplication application) {
+        try {
+            return recruitingApplicationJpaRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException exception) {
+            if (ConstraintViolationInspector.matches(exception, ROUND_MEMBER_CONSTRAINT)
+                || ConstraintViolationInspector.matches(exception, ROUND_EMAIL_CONSTRAINT)) {
+                throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_ALREADY_EXISTS);
+            }
+            throw exception;
+        }
     }
 
     @Override

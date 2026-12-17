@@ -3,8 +3,10 @@ package com.umc.product.feedback.application.service.query;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.mockito.Mockito.never;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +19,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -43,7 +46,10 @@ class UserFeedbackTemplateQueryServiceTest {
     private static final Long MEMBER_ID = 1L;
     private static final Long GISU_ID = 11L;
     private static final Long FORM_ID = 201L;
+    private static final Instant NOW = Instant.parse("2026-12-13T00:00:00Z");
 
+    @Spy
+    Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     @Mock
     LoadUserFeedbackTemplatePort loadUserFeedbackTemplatePort;
     @Mock
@@ -79,8 +85,6 @@ class UserFeedbackTemplateQueryServiceTest {
         assertThat(result.context()).isEqualTo(context);
         then(getFormResponseUseCase).should().findSubmittedByFormIdAndRespondentMemberId(FORM_ID, MEMBER_ID);
         then(getFormResponseUseCase).shouldHaveNoMoreInteractions();
-        then(loadUserFeedbackTemplatePort).should(never()).findByContextAndTargetType(
-            context, UserFeedbackTargetType.CHALLENGER);
     }
 
     @Test
@@ -99,18 +103,18 @@ class UserFeedbackTemplateQueryServiceTest {
         // Then
         assertThat(result).isEmpty();
         then(getFormUseCase).shouldHaveNoInteractions();
-        then(loadUserFeedbackTemplatePort).should(never()).findByContextAndTargetType(
-            context, UserFeedbackTargetType.CHALLENGER);
     }
 
     @ParameterizedTest
     @EnumSource(value = UserFeedbackTargetType.class, names = {"NEW_CHALLENGER", "EXPERIENCED_CHALLENGER", "ADMIN"})
-    @DisplayName("대상별 전용 템플릿이 있으면 공통 템플릿을 조회하지 않는다")
+    @DisplayName("대상별 전용 템플릿을 공통 및 전체 템플릿보다 우선 선택한다")
     void 전용_템플릿을_우선_반환한다(UserFeedbackTargetType targetType) {
         // Given
         UserFeedbackContext context = targetType == UserFeedbackTargetType.ADMIN
             ? UserFeedbackContext.APPLICATION_MONITORING : UserFeedbackContext.APPLICATION_SUBMITTED;
-        givenTemplate(context, targetType);
+        givenRequester(targetType);
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType))
+            .willReturn(Optional.of(UserFeedbackTemplate.create(context, targetType, FORM_ID)));
         given(getFormUseCase.getFormWithStructure(FORM_ID)).willReturn(FormWithStructureInfo.builder()
             .formId(FORM_ID).sections(List.of()).build());
 
@@ -119,8 +123,9 @@ class UserFeedbackTemplateQueryServiceTest {
 
         // Then
         assertThat(result.targetType()).isEqualTo(targetType);
-        then(loadUserFeedbackTemplatePort).should(never()).findByContextAndTargetType(
-            context, UserFeedbackTargetType.CHALLENGER);
+        assertThat(result.form().formId()).isEqualTo(FORM_ID);
+        then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, targetType);
+        then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
     }
 
     @Test
@@ -142,7 +147,7 @@ class UserFeedbackTemplateQueryServiceTest {
     @DisplayName("활성 템플릿이 없으면 제출 이력을 조회하지 않고 빈 결과를 반환한다")
     void 활성_템플릿이_없으면_빈_결과를_반환한다() {
         // Given
-        givenRequester(UserFeedbackTargetType.NEW_CHALLENGER);
+        given(getGisuUseCase.findActiveGisu()).willReturn(Optional.of(new GisuInfo(GISU_ID, 11L, null, null, true)));
 
         // When
         Optional<UserFeedbackTemplateInfo> result = sut.findTemplate(MEMBER_ID, UserFeedbackContext.APPLICATION_SUBMITTED);
@@ -154,7 +159,7 @@ class UserFeedbackTemplateQueryServiceTest {
     }
 
     @Test
-    @DisplayName("현재 기수 챌린저가 아니면 지원 설문을 반환하지 않는다")
+    @DisplayName("현재 기수 챌린저가 아니면 챌린저 대상 설문을 반환하지 않는다")
     void 대상_사용자가_아니면_빈_결과를_반환한다() {
         // Given
         UserFeedbackContext context = UserFeedbackContext.APPLICATION_SUBMITTED;
@@ -166,23 +171,30 @@ class UserFeedbackTemplateQueryServiceTest {
 
         // Then
         assertThat(result).isEmpty();
-        then(loadUserFeedbackTemplatePort).shouldHaveNoInteractions();
+        then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, UserFeedbackTargetType.ALL);
+        then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
         then(getFormResponseUseCase).shouldHaveNoInteractions();
     }
 
     @ParameterizedTest
     @CsvSource({
-        "APPLICATION_SUBMITTED, NEW_CHALLENGER",
-        "APPLICATION_SUBMITTED, EXPERIENCED_CHALLENGER"
+        "NEW_CHALLENGER, false",
+        "EXPERIENCED_CHALLENGER, true"
     })
-    @DisplayName("신규·기존 전용 템플릿이 없으면 CHALLENGER 공통 템플릿을 반환한다")
-    void 전용_템플릿이_없으면_공통_템플릿을_반환한다(UserFeedbackContext context, UserFeedbackTargetType targetType) {
+    @DisplayName("전용 템플릿이 없거나 공개 전이면 챌린저 공통 템플릿을 반환한다")
+    void 노출할_전용_템플릿이_없으면_공통_템플릿을_반환한다(UserFeedbackTargetType targetType, boolean scheduled) {
         // Given
+        UserFeedbackContext context = UserFeedbackContext.APPLICATION_SUBMITTED;
         givenRequester(targetType);
-        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType))
-            .willReturn(Optional.empty());
         UserFeedbackTemplate common = UserFeedbackTemplate.create(context, UserFeedbackTargetType.CHALLENGER, FORM_ID);
         ReflectionTestUtils.setField(common, "id", 102L);
+        Optional<UserFeedbackTemplate> dedicated = Optional.empty();
+        if (scheduled) {
+            UserFeedbackTemplate template = UserFeedbackTemplate.create(context, targetType, 202L);
+            ReflectionTestUtils.setField(template, "publishAt", NOW.plusSeconds(1));
+            dedicated = Optional.of(template);
+        }
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType)).willReturn(dedicated);
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, UserFeedbackTargetType.CHALLENGER))
             .willReturn(Optional.of(common));
         given(getFormUseCase.getFormWithStructure(FORM_ID)).willReturn(FormWithStructureInfo.builder()
@@ -195,8 +207,36 @@ class UserFeedbackTemplateQueryServiceTest {
         assertThat(result.templateId()).isEqualTo(102L);
         assertThat(result.targetType()).isEqualTo(UserFeedbackTargetType.CHALLENGER);
         assertThat(result.form().formId()).isEqualTo(FORM_ID);
-        then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, targetType);
         then(getFormResponseUseCase).should().findSubmittedByFormIdAndRespondentMemberId(FORM_ID, MEMBER_ID);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {-1, 0, 1})
+    @DisplayName("예약된 매칭 설문은 공개 시작 시각부터 반환한다")
+    void 예약된_매칭_설문은_공개_시각부터_반환한다(long publishOffsetSeconds) {
+        // Given
+        UserFeedbackContext context = UserFeedbackContext.MATCHING_COMPLETED;
+        UserFeedbackTargetType targetType = UserFeedbackTargetType.ALL;
+        given(getGisuUseCase.findActiveGisu()).willReturn(Optional.of(new GisuInfo(GISU_ID, 11L, null, null, true)));
+        UserFeedbackTemplate template = UserFeedbackTemplate.create(context, targetType, FORM_ID);
+        ReflectionTestUtils.setField(template, "publishAt", NOW.plusSeconds(publishOffsetSeconds));
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType))
+            .willReturn(Optional.of(template));
+        boolean visible = publishOffsetSeconds <= 0;
+        if (visible) {
+            given(getFormUseCase.getFormWithStructure(FORM_ID)).willReturn(FormWithStructureInfo.builder()
+                .formId(FORM_ID).sections(List.of()).build());
+        }
+
+        // When
+        Optional<UserFeedbackTemplateInfo> result = sut.findTemplate(MEMBER_ID, context);
+
+        // Then
+        assertThat(result.isPresent()).isEqualTo(visible);
+        if (!visible) {
+            then(getFormResponseUseCase).shouldHaveNoInteractions();
+            then(getFormUseCase).shouldHaveNoInteractions();
+        }
     }
 
     @ParameterizedTest
@@ -224,8 +264,8 @@ class UserFeedbackTemplateQueryServiceTest {
     }
 
     @Test
-    @DisplayName("운영진 설문의 전용 템플릿이 없으면 공통 템플릿을 조회하지 않는다")
-    void 운영진_설문은_공통_템플릿으로_대체하지_않는다() {
+    @DisplayName("요청한 컨텍스트에 등록된 설문이 없으면 다른 컨텍스트를 조회하지 않는다")
+    void 요청한_컨텍스트의_설문이_없으면_빈_결과를_반환한다() {
         // Given
         UserFeedbackContext context = UserFeedbackContext.APPLICATION_MONITORING;
         givenRequester(UserFeedbackTargetType.ADMIN);
@@ -236,6 +276,7 @@ class UserFeedbackTemplateQueryServiceTest {
         // Then
         assertThat(result).isEmpty();
         then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, UserFeedbackTargetType.ADMIN);
+        then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, UserFeedbackTargetType.ALL);
         then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
         then(getFormResponseUseCase).shouldHaveNoInteractions();
     }
@@ -250,6 +291,8 @@ class UserFeedbackTemplateQueryServiceTest {
         // Given
         givenRequester(targetType);
         given(getChallengerRoleUseCase.isCentralMemberInGisu(MEMBER_ID, GISU_ID)).willReturn(true);
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, UserFeedbackTargetType.ADMIN))
+            .willReturn(Optional.empty());
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, targetType))
             .willReturn(Optional.empty());
         given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, UserFeedbackTargetType.CHALLENGER))
@@ -274,7 +317,6 @@ class UserFeedbackTemplateQueryServiceTest {
         assertThat(challengerSurvey.form().formId()).isEqualTo(FORM_ID);
         assertThat(adminSurvey.targetType()).isEqualTo(UserFeedbackTargetType.ADMIN);
         assertThat(adminSurvey.form().formId()).isEqualTo(202L);
-        then(loadUserFeedbackTemplatePort).should(never()).findByContextAndTargetType(context, UserFeedbackTargetType.ADMIN);
     }
 
     @Test
@@ -289,8 +331,34 @@ class UserFeedbackTemplateQueryServiceTest {
         // Then
         assertThat(result).isEmpty();
         then(getChallengerRoleUseCase).should().isCentralMemberInGisu(MEMBER_ID, GISU_ID);
-        then(getChallengerUseCase).shouldHaveNoInteractions();
-        then(loadUserFeedbackTemplatePort).shouldHaveNoInteractions();
+        then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(
+            UserFeedbackContext.APPLICATION_MONITORING, UserFeedbackTargetType.ALL);
+        then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("같은 매칭 완료 시점에 운영진이면 전용 설문을 받고 그 외 사용자는 전체 설문을 받는다")
+    void 매칭_완료에서_등록된_대상에_맞는_설문을_반환한다(boolean admin) {
+        // Given
+        UserFeedbackContext context = UserFeedbackContext.MATCHING_COMPLETED;
+        UserFeedbackTargetType expectedTarget = admin ? UserFeedbackTargetType.ADMIN : UserFeedbackTargetType.ALL;
+        Long expectedFormId = admin ? 202L : FORM_ID;
+        given(getGisuUseCase.findActiveGisu()).willReturn(Optional.of(new GisuInfo(GISU_ID, 11L, null, null, true)));
+        given(getChallengerRoleUseCase.isCentralMemberInGisu(MEMBER_ID, GISU_ID)).willReturn(admin);
+        given(loadUserFeedbackTemplatePort.findByContextAndTargetType(context, expectedTarget))
+            .willReturn(Optional.of(UserFeedbackTemplate.create(context, expectedTarget, expectedFormId)));
+        given(getFormUseCase.getFormWithStructure(expectedFormId)).willReturn(FormWithStructureInfo.builder()
+            .formId(expectedFormId).sections(List.of()).build());
+
+        // When
+        UserFeedbackTemplateInfo result = sut.findTemplate(MEMBER_ID, context).orElseThrow();
+
+        // Then
+        assertThat(result.targetType()).isEqualTo(expectedTarget);
+        assertThat(result.form().formId()).isEqualTo(expectedFormId);
+        then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(context, expectedTarget);
+        then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
     }
 
     @ParameterizedTest
@@ -327,8 +395,6 @@ class UserFeedbackTemplateQueryServiceTest {
         then(loadUserFeedbackTemplatePort).should().findByContextAndTargetType(
             UserFeedbackContext.MATCHING_COMPLETED, UserFeedbackTargetType.ALL);
         then(loadUserFeedbackTemplatePort).shouldHaveNoMoreInteractions();
-        then(getChallengerUseCase).shouldHaveNoInteractions();
-        then(getChallengerRoleUseCase).shouldHaveNoInteractions();
     }
 
     private void givenTemplate(UserFeedbackContext context, UserFeedbackTargetType targetType) {

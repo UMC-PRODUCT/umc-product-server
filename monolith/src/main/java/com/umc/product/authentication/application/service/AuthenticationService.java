@@ -15,21 +15,25 @@ import com.umc.product.authentication.application.port.in.command.dto.RenewAcces
 import com.umc.product.authentication.application.port.in.command.dto.ValidateEmailVerificationSessionCommand;
 import com.umc.product.authentication.application.port.out.DeleteRefreshTokenPort;
 import com.umc.product.authentication.application.port.out.LoadEmailVerificationPort;
+import com.umc.product.authentication.application.port.out.LoadMemberOAuthPort;
 import com.umc.product.authentication.application.port.out.LoadRefreshTokenPort;
 import com.umc.product.authentication.application.port.out.LoadSsoClientPort;
 import com.umc.product.authentication.application.port.out.SaveEmailVerificationPort;
 import com.umc.product.authentication.domain.CredentialPolicy;
 import com.umc.product.authentication.domain.EmailVerification;
 import com.umc.product.authentication.domain.EmailVerificationPurpose;
+import com.umc.product.authentication.domain.MemberOAuth;
 import com.umc.product.authentication.domain.RefreshToken;
 import com.umc.product.authentication.domain.SsoClient;
 import com.umc.product.authentication.domain.exception.AuthenticationDomainException;
 import com.umc.product.authentication.domain.exception.AuthenticationErrorCode;
+import com.umc.product.authentication.domain.exception.PasswordNotSetException;
 import com.umc.product.global.client.ClientContextClaims;
 import com.umc.product.global.event.application.port.out.DomainEventPublisher;
 import com.umc.product.global.security.JwtTokenProvider;
 import com.umc.product.global.security.RefreshTokenClaims;
 import com.umc.product.member.application.port.in.query.GetMemberCredentialUseCase;
+import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +56,8 @@ public class AuthenticationService implements ManageAuthenticationUseCase {
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationTokenIssuer authenticationTokenIssuer;
     private final GetMemberCredentialUseCase getMemberCredentialUseCase;
+    private final GetMemberUseCase getMemberUseCase;
+    private final LoadMemberOAuthPort loadMemberOAuthPort;
     private final DomainEventPublisher eventPublisher;
 
     // TODO: EmailSendUseCase와 구분할 필요가 있습니다.
@@ -113,34 +119,19 @@ public class AuthenticationService implements ManageAuthenticationUseCase {
         // DTO 단계 검증을 통과해도, Service 진입 시 도메인 SSOT 인 CredentialPolicy 로 한번 더 검증한다.
         CredentialPolicy.validateEmail(email);
 
-        // purpose 별 가입 여부 분기 검증.
-        // - REGISTER / CHANGE_EMAIL: 이미 가입된 이메일이면 인증 진행 자체를 차단 (가입/변경 마지막 단계의
-        //   UNIQUE 충돌로 인한 "인증 다 했는데 실패" UX 방지). 두 흐름에서는 이메일 사용 여부 노출이 자연스러움.
-        // - PASSWORD_RESET: 미가입 / 자격증명 미등록 이메일에 대해서는 user enumeration 방어를 위해
-        //   응답은 동일하게 내려보내되 실제 메일 발송만 건너뛴다. 후속 reset 흐름에서도 INVALID_LOGIN_CREDENTIAL
-        //   단일 메시지로 응답하므로 끝까지 가입 여부가 노출되지 않는다.
-        boolean shouldSendEmail = switch (purpose) {
+        // REGISTER / CHANGE_EMAIL 은 이미 가입된 이메일이면, PASSWORD_RESET 은 비밀번호로 로그인할 수 없는 이메일이면
+        // 메일을 보내기 전에 이유를 알려 준다. 회원가입 인증이 이미 가입 여부를 드러내므로 숨겨서 얻는 게 없다.
+        switch (purpose) {
             case REGISTER, CHANGE_EMAIL -> {
                 if (getMemberCredentialUseCase.existsByEmail(email)) {
                     throw new AuthenticationDomainException(AuthenticationErrorCode.EMAIL_ALREADY_EXISTS);
                 }
-                yield true;
             }
-            case PASSWORD_RESET -> {
-                boolean hasCredential = getMemberCredentialUseCase.findCredentialByEmail(email).isPresent();
-                if (!hasCredential) {
-                    log.info("PASSWORD_RESET 발송 요청이지만 가입/자격증명 미존재 — 발송 건너뜀 (enumeration 방어)");
-                }
-                yield hasCredential;
-            }
-        };
-
-        // 실제로 메일이 나갈 경우에만 throttle 을 검사한다. silent skip 으로 발송하지 않는 경로는
-        // 메일 폭주 위험이 없으므로 throttle 대상이 아니다.
-        if (shouldSendEmail) {
-            loadEmailVerificationPort.findLatestSentByEmail(email)
-                .ifPresent(EmailVerification::validateSendInterval);
+            case PASSWORD_RESET -> validatePasswordResettable(email);
         }
+
+        loadEmailVerificationPort.findLatestSentByEmail(email)
+            .ifPresent(EmailVerification::validateSendInterval);
 
         String code = generateRandomCode();
         String token = UUID.randomUUID().toString();
@@ -154,12 +145,20 @@ public class AuthenticationService implements ManageAuthenticationUseCase {
 
         Long sessionId = saveEmailVerificationPort.save(emailVerification).getId();
 
-        if (shouldSendEmail) {
-            emailVerification.markSent();
-            publishSendEmailEvent(email, code);
-        }
+        emailVerification.markSent();
+        publishSendEmailEvent(email, code);
 
         return sessionId;
+    }
+
+    private void validatePasswordResettable(String email) {
+        if (getMemberCredentialUseCase.findCredentialByEmail(email).isPresent()) {
+            return;
+        }
+        Long memberId = getMemberUseCase.findIdByEmail(email)
+            .orElseThrow(() -> new AuthenticationDomainException(AuthenticationErrorCode.NO_MATCHING_MEMBER));
+        throw new PasswordNotSetException(
+            loadMemberOAuthPort.findAllByMemberId(memberId).stream().map(MemberOAuth::getProvider).toList());
     }
 
     @Override

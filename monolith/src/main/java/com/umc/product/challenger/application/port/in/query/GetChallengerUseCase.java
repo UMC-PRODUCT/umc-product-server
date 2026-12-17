@@ -116,6 +116,11 @@ public interface GetChallengerUseCase {
     List<ChallengerInfo> getAllByGisuId(Long gisuId);
 
     /**
+     * 기수 ID로 챌린저 목록을 조회한다. 별도 상벌점 조회는 생략한다.
+     */
+    List<ChallengerInfo> listByGisuId(Long gisuId);
+
+    /**
      * 지부 ID로 해당 지부에 속한 모든 챌린저 정보 조회 (상벌점 제외)
      * <p>
      * 지부의 기수와 일치하고, 회원의 학교가 해당 지부 소속 학교에 포함되는 챌린저를 반환합니다.
@@ -138,4 +143,15 @@ public interface GetChallengerUseCase {
      */
     List<ChallengerInfo> getAllLatestGisuPerMemberWithoutChallengerPoints();
 
+    /**
+     * 기수 소속 및 추가 회원 중 활동·수료 회원의 이력을 회원별 기수 내림차순으로 조회한다.
+     * 상태는 지정 기수 이력을 우선하고, 해당 이력이 없거나 기수 미지정이면 가장 최근 등록 이력을 기준으로 한다.
+     */
+    Map<Long, List<ChallengerBasicInfo>> getHistoriesForActiveOrGraduatedMembers(
+        Long gisuId, Set<Long> additionalMemberIds);
+
+    /** 지정한 챌린저 ID 소유자에게 같은 활동·수료 기준을 적용하고 그 회원들의 전체 기수 이력을 반환한다. */
+    Map<Long, List<ChallengerBasicInfo>> getEligibleHistoriesByChallengerIds(Long gisuId, Set<Long> challengerIds);
+
+    List<ChallengerBasicInfo> listBasicByIds(Set<Long> challengerIds);
 }

@@ -9,6 +9,8 @@ import com.umc.product.curriculum.domain.enums.OriginalWorkbookStatus;
 
 public interface OriginalWorkbookJpaRepository extends JpaRepository<OriginalWorkbook, Long> {
 
+    List<OriginalWorkbook> findAllByWeeklyCurriculumIdInOrderById(List<Long> weeklyCurriculumIds);
+
     List<OriginalWorkbook> findByWeeklyCurriculumIdAndOriginalWorkbookStatus(
         Long weeklyCurriculumId, OriginalWorkbookStatus originalWorkbookStatus);
 

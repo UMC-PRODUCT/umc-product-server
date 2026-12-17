@@ -2,6 +2,7 @@ package com.umc.product.form.application.port.in.query;
 
 import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
 import com.umc.product.form.application.port.in.query.dto.VoteInfo;
+import com.umc.product.form.application.port.in.query.dto.VoteParticipantsInfo;
 
 /**
  * 설문 도메인의 투표 정보를 조회하기 위한 유스케이스
@@ -16,6 +17,11 @@ public interface GetVoteUseCase {
      * @return 투표 상세 정보 DTO
      */
     VoteInfo getVoteInfo(Long formId, Long memberId);
+
+    /**
+     * 선택지를 지정하면 해당 선택지의 참여자만 조회합니다. 익명 투표는 선택지와 참여자를 반환하지 않습니다.
+     */
+    VoteParticipantsInfo getVoteParticipants(Long formId, Long optionId);
 
     /**
      * 투표(1섹션 1질문 전제)의 유일한 질문 ID를 반환합니다.

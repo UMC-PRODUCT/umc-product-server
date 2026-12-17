@@ -9,6 +9,7 @@ import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.project.application.port.in.query.dto.ProjectPermissionCapabilityInfo;
 import com.umc.product.project.application.port.in.query.dto.ProjectPermissionReason;
 import com.umc.product.project.domain.ProjectMatchingRound;
+import com.umc.product.project.domain.enums.MatchingType;
 import com.umc.product.project.domain.exception.ProjectDomainException;
 import com.umc.product.project.domain.exception.ProjectErrorCode;
 
@@ -20,9 +21,19 @@ public class ProjectQuotaEditPolicy {
     private final ProjectQuotaEditProperties properties;
 
     public EditWindow evaluate(ChallengerPart part, List<ProjectMatchingRound> rounds, Instant now) {
-        Instant start = rounds.stream().map(ProjectMatchingRound::getStartsAt).min(Instant::compareTo).orElse(null);
-        Instant openUntil = properties.openUntil();
-        if (start == null || now.isBefore(start) || (openUntil != null && now.isBefore(openUntil))) {
+        var type = MatchingType.fromPart(part).orElse(null);
+        var relevant = rounds.stream().filter(round -> type == null || round.getType() == type).toList();
+        Instant start = relevant.stream().map(ProjectMatchingRound::getStartsAt).min(Instant::compareTo).orElse(null);
+        if (start == null || now.isBefore(start)) {
+            return new EditWindow(ProjectPermissionCapabilityInfo.allow(), null);
+        }
+        // 지원 마감 정각까지는 지원 기간이다. 랜덤 차수에는 지원 기간이 없다.
+        boolean applicationOpen = relevant.stream().anyMatch(round -> round.isOpenAt(now));
+        boolean matchingOpen = relevant.stream().anyMatch(round -> round.isRandomMatching()
+            ? !now.isBefore(round.getStartsAt()) && now.isBefore(round.getEndsAt())
+            : now.isAfter(round.getEndsAt()) && !now.isAfter(round.getDecisionDeadline())
+                && !round.isAutoDecisionExecuted());
+        if (!applicationOpen && matchingOpen) {
             return new EditWindow(ProjectPermissionCapabilityInfo.allow(), null);
         }
         return new EditWindow(

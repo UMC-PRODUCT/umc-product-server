@@ -2,6 +2,8 @@ package com.umc.product.curriculum.domain;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.umc.product.common.BaseEntity;
 import com.umc.product.curriculum.domain.exception.CurriculumDomainException;
 import com.umc.product.curriculum.domain.exception.CurriculumErrorCode;
@@ -22,6 +24,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
+@DynamicUpdate
 @Table(
     name = "weekly_curriculum",
     uniqueConstraints = {
@@ -49,6 +52,9 @@ public class WeeklyCurriculum extends BaseEntity {
     @Column(name = "title", nullable = false)
     private String title;
 
+    @Column(name = "settings_order")
+    private Integer settingsOrder;
+
     @Column(name = "week_no", nullable = false)
     private Long weekNo;
 
@@ -71,6 +77,10 @@ public class WeeklyCurriculum extends BaseEntity {
         this.startsAt = startsAt;
         this.endsAt = endsAt;
         validateStartBeforeEnd();
+    }
+
+    public void reorderInSettings(int order) {
+        this.settingsOrder = order;
     }
 
     public static WeeklyCurriculum create(
