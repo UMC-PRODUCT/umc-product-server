@@ -33,8 +33,14 @@ jobs:
           distribution: corretto
           cache: gradle
 
-      - name: Validate Preview release updater
+      - name: Validate CI scripts
         run: node --test .github/scripts/*.test.mjs
+
+      - name: Check Flyway migration order
+        # 이벤트 시점의 base.sha 대신 실행 시점의 base 끝과 비교해, 재실행만으로 최신 base 기준 결과를 얻는다.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node .github/scripts/check-flyway-migration-order.mjs "origin/$BASE_REF"
 
       - name: Validate and build boot JAR
         run: ./gradlew clean check :app:bootJar
