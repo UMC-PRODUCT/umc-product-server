@@ -13,8 +13,8 @@ public record CreateRecruitingGisuV2Request(
     @NotNull @Positive Long generation,
     @NotNull Instant startAt,
     @NotNull Instant endAt,
-    Instant recruitingStartAt,
-    Instant recruitingEndAt,
+    @NotNull Instant recruitingStartAt,
+    @NotNull Instant recruitingEndAt,
     List<@NotNull @Valid PartRequest> parts
 ) {
     public record PartRequest(@NotNull String name) {

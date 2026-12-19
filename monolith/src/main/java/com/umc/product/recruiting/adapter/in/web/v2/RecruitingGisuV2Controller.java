@@ -51,7 +51,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-203",
         summary = "리크루팅 관리자 기수 생성",
-        description = "기존 기수의 총괄·부총괄 직책을 선택한 운영진과 슈퍼 관리자가 새 기수와 활동 기간을 등록합니다."
+        description = "기존 기수의 총괄·부총괄 직책을 선택한 운영진과 슈퍼 관리자가 최근 기수 활동 종료일 50일 전부터 새 기수의 공식 리크루팅 기간과 활동 기간을 등록합니다."
     )
     public RecruitingGisuWithPartsV2Response createGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
@@ -85,7 +85,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-205",
         summary = "리크루팅 관리자 기수 삭제",
-        description = "대상 기수 관리자가 공식 리크루팅 종료 전 연결 데이터가 없는 기수를 삭제합니다. 미설정 기수에는 활동 종료 시각을 적용합니다."
+        description = "대상 기수 관리자가 공식 리크루팅 시작 전 연결 데이터가 없는 기수를 삭제합니다. 미설정 기수에는 활동 종료 시각을 적용합니다."
     )
     public void deleteGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,

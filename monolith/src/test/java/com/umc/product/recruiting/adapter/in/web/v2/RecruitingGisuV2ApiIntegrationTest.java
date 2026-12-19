@@ -100,7 +100,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     void setUp() {
         refreshMaintenanceStateUseCase.refresh();
         gisu = saveGisu.save(Gisu.create(1622L, Instant.parse("2024-01-01T00:00:00Z"),
-            Instant.parse("2099-01-01T00:00:00Z"), false));
+            Instant.parse("2026-12-31T14:59:00Z"), false));
+        doReturn(Instant.parse("2026-12-01T00:00:00Z")).when(clock).instant();
     }
 
     @Test
@@ -140,7 +141,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         authenticate(registerSuperAdmin());
         var created = mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
+                    {"generation":1634,"recruitingStartAt":"2026-12-10T00:00:00Z","recruitingEndAt":"2026-12-20T00:00:00Z",
+                     "startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
                      "parts":[{"name":" PM "},{"name":"Design"}]}
                     """))
             .andExpect(status().isCreated())
@@ -166,7 +168,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
+                    {"generation":1634,"recruitingStartAt":"2026-12-10T00:00:00Z","recruitingEndAt":"2026-12-20T00:00:00Z",
+                     "startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z",
                      "parts":%s}
                     """.formatted(parts)))
             .andExpect(status().isBadRequest())
@@ -540,7 +543,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
                 .param("challengerRoleId", challengerRoleId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+                    {"generation":1634,"recruitingStartAt":"2026-12-10T00:00:00Z","recruitingEndAt":"2026-12-20T00:00:00Z",
+                     "startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
                     """))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("COMMON-400"));
@@ -553,7 +557,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         authenticate(registerSuperAdmin());
         String authorization = "Bearer " + TOKEN;
         String createBody = """
-            {"generation":1624,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+            {"generation":1624,"recruitingStartAt":"2026-12-10T00:00:00Z","recruitingEndAt":"2026-12-20T00:00:00Z",
+             "startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
             """;
 
         // when
@@ -695,7 +700,8 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
-                {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+                {"generation":1634,"recruitingStartAt":"2026-12-10T00:00:00Z","recruitingEndAt":"2026-12-20T00:00:00Z",
+                 "startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
                 """);
         if (challengerRoleId != null) {
             request.param("challengerRoleId", challengerRoleId.toString());
@@ -738,7 +744,12 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isCreated()).andReturn();
         long id = mapper.readTree(created.getResponse().getContentAsString()).path("result").path("gisuId").asLong();
 
+        doReturn(start.minusSeconds(1)).when(clock).instant();
+        mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.canDelete").value(true));
         doReturn(start).when(clock).instant();
+        mockMvc.perform(delete(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0111"));
         mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
             .andExpect(jsonPath("$.result.canEditRecruitingStart").value(false))
             .andExpect(jsonPath("$.result.canEdit").value(true));
@@ -747,15 +758,14 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
                     {"recruitingStartAt":"2098-02-02T00:00:00Z"}
                     """))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0108"));
-        doReturn(end.minusSeconds(1)).when(clock).instant();
         mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
-            .andExpect(jsonPath("$.result.canDelete").value(true));
+            .andExpect(jsonPath("$.result.canDelete").value(false));
         doReturn(end).when(clock).instant();
         mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
             .andExpect(jsonPath("$.result.canEditParts").value(false))
             .andExpect(jsonPath("$.result.canDelete").value(false));
         mockMvc.perform(delete(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
-            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0109"));
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0111"));
         mockMvc.perform(patch(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0109"));
@@ -772,6 +782,27 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
                      "recruitingStartAt":"2098-02-01T00:00:00Z","recruitingEndAt":"%s"}
                     """.formatted(end)))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORGANIZATION-0107"));
+    }
+
+    @Test
+    void 한국_시간으로_최근_기수_활동_종료일_50일_전부터_생성한다() throws Exception {
+        Long admin = registerSuperAdmin();
+        Instant opens = Instant.parse("2026-11-10T15:00:00Z");
+        doReturn(opens.minusSeconds(1)).when(clock).instant();
+        createAsMember(admin, null).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("ORGANIZATION-0110"));
+        doReturn(opens).when(clock).instant();
+        createAsMember(admin, null).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 공식_모집_기간_없이_생성할_수_없다() throws Exception {
+        authenticate(registerSuperAdmin());
+        mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1634,"startAt":"2027-01-01T00:00:00Z","endAt":"2027-04-01T00:00:00Z"}
+                    """))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
     }
 
     private void authenticate(Long memberId) {

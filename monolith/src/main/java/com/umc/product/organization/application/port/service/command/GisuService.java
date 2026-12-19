@@ -1,8 +1,11 @@
 package com.umc.product.organization.application.port.service.command;
 
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Optional;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +34,25 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public Long create(CreateGisuCommand command) {
         loadGisuPort.lockGenerationChanges();
+        return saveNewGisu(command);
+    }
+
+    @Override
+    public Long createForSettings(CreateGisuCommand command) {
+        loadGisuPort.lockGenerationChanges();
+        ZoneId korea = ZoneId.of("Asia/Seoul");
+        LocalDate today = clock.instant().atZone(korea).toLocalDate();
+        // 기수 번호 내림차순 첫 항목이 최근 기수다.
+        loadGisuPort.findAll(PageRequest.ofSize(1)).stream().findFirst().ifPresent(latest -> {
+            LocalDate opensAt = latest.getEndAt().atZone(korea).toLocalDate().minusDays(50);
+            if (today.isBefore(opensAt)) {
+                throw new OrganizationDomainException(OrganizationErrorCode.GISU_CREATION_TOO_EARLY);
+            }
+        });
+        return saveNewGisu(command);
+    }
+
+    private Long saveNewGisu(CreateGisuCommand command) {
         validateGenerationNotDuplicated(command);
 
         Gisu gisu = Gisu.create(
@@ -80,8 +102,8 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public void deleteGisuForSettings(Long gisuId) {
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
-        if (gisu.getRecruitingEndAt() != null && !clock.instant().isBefore(gisu.getRecruitingEndAt())) {
-            throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+        if (gisu.getRecruitingStartAt() != null && !clock.instant().isBefore(gisu.getRecruitingStartAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.RECRUITING_STARTED_DELETE_FORBIDDEN);
         }
         if (!clock.instant().isBefore(gisu.getEndAt())) {
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);

@@ -51,7 +51,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         if (names.stream().anyMatch(this::invalidPartName) || new HashSet<>(names).size() != names.size()) {
             throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
         }
-        Long gisuId = manageGisu.create(command);
+        Long gisuId = manageGisu.createForSettings(command);
         activityParts.saveAll(gisuId, names);
         if (challengerRoleId != null) {
             initializers.save(gisuId, memberId);
@@ -116,9 +116,9 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         manageGisu.lockForSettingsUpdate(gisuId, false);
         requireManager(memberId, gisuId, challengerRoleId);
         GisuInfo gisu = getGisu.getById(gisuId);
-        if (gisu.settingsClosed(clock.instant())) {
-            if (gisu.recruitingEndAt() != null) {
-                throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+        if (gisu.deletionClosed(clock.instant())) {
+            if (gisu.recruitingStartAt() != null) {
+                throw new OrganizationDomainException(OrganizationErrorCode.RECRUITING_STARTED_DELETE_FORBIDDEN);
             }
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }

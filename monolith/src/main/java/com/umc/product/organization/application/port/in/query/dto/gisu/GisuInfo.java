@@ -18,6 +18,10 @@ public record GisuInfo(
         this(gisuId, generation, startAt, endAt, isActive, null, null);
     }
 
+    public boolean deletionClosed(Instant now) {
+        return !now.isBefore(recruitingStartAt == null ? endAt : recruitingStartAt);
+    }
+
     public boolean settingsClosed(Instant now) {
         return !now.isBefore(recruitingEndAt == null ? endAt : recruitingEndAt);
     }
