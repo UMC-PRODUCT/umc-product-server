@@ -13,7 +13,7 @@ public interface ManageRecruitingGisuV2UseCase {
     RecruitingGisuWithPartsInfo create(Long memberId, Long challengerRoleId, CreateGisuCommand command, List<String> partNames);
 
     GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command,
-                    List<EditRecruitingActivityPartCommand> partChanges);
+                    List<EditRecruitingActivityPartCommand> partChanges, List<Long> deletePartIds);
 
     void delete(Long memberId, Long gisuId, Long challengerRoleId);
 }

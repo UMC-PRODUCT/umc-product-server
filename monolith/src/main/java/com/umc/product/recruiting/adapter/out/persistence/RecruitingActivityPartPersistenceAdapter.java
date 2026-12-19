@@ -53,6 +53,13 @@ public class RecruitingActivityPartPersistenceAdapter implements RecruitingActiv
     }
 
     @Override
+    public void deleteByGisuIdAndIds(Long gisuId, List<Long> partIds) {
+        jdbc.sql("""
+            DELETE FROM recruiting_activity_part WHERE gisu_id = :gisuId AND id IN (:partIds)
+            """).param("gisuId", gisuId).param("partIds", partIds).update();
+    }
+
+    @Override
     public void renameAll(Long gisuId, Map<Long, String> names) {
         // 바뀌는 이름을 잠시 비워야 같은 기수의 두 파트가 이름을 맞바꿀 수 있다.
         String temporaryPrefix = UUID.randomUUID().toString() + "-";

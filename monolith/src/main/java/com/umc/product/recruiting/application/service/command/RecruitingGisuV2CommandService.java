@@ -62,9 +62,9 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
 
     @Override
     public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command,
-                           List<EditRecruitingActivityPartCommand> partRenames) {
+                           List<EditRecruitingActivityPartCommand> partChanges, List<Long> deletePartIds) {
         requireManager(memberId, gisuId, challengerRoleId);
-        boolean revisingGisuInfo = partRenames.isEmpty() || command.generation() != null
+        boolean revisingGisuInfo = (partChanges.isEmpty() && deletePartIds.isEmpty()) || command.generation() != null
             || command.startAt() != null || command.endAt() != null
             || command.recruitingStartAt() != null || command.recruitingEndAt() != null;
         manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
@@ -76,18 +76,33 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
             manageGisu.update(gisuId, command);
         }
         GisuInfo updated = getGisu.getById(gisuId);
-        if (!partRenames.isEmpty()) {
-            editParts(gisuId, partRenames);
+        if (!partChanges.isEmpty() || !deletePartIds.isEmpty()) {
+            editParts(updated, partChanges, deletePartIds);
         }
         return updated;
     }
 
-    private void editParts(Long gisuId, List<EditRecruitingActivityPartCommand> partRenames) {
+    private void editParts(GisuInfo gisu, List<EditRecruitingActivityPartCommand> partChanges,
+                           List<Long> deletePartIds) {
+        Long gisuId = gisu.gisuId();
         var current = activityParts.listByGisuIdForUpdate(gisuId).stream()
             .collect(Collectors.toMap(RecruitingActivityPartInfo::partId, RecruitingActivityPartInfo::name));
+        var deleted = new HashSet<>(deletePartIds);
+        if (!deleted.isEmpty()) {
+            if (gisu.recruitingStartAt() == null || !clock.instant().isBefore(gisu.recruitingStartAt())) {
+                throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_DELETE_CLOSED);
+            }
+            if (!current.keySet().containsAll(deleted)) {
+                throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NOT_FOUND);
+            }
+            if (deleted.size() != deletePartIds.size() || partChanges.stream().anyMatch(p -> deleted.contains(p.partId()))) {
+                throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_DELETE_INVALID);
+            }
+            current.keySet().removeAll(deleted);
+        }
         List<String> additions = new ArrayList<>();
         Map<Long, String> requested = new LinkedHashMap<>();
-        for (var part : partRenames) {
+        for (var part : partChanges) {
             String name = part.name().strip();
             if (part.partId() == null) {
                 additions.add(name);
@@ -110,6 +125,9 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         }
 
         requested.entrySet().removeIf(part -> part.getValue().equals(current.get(part.getKey())));
+        if (!deleted.isEmpty()) {
+            activityParts.deleteByGisuIdAndIds(gisuId, deletePartIds);
+        }
         activityParts.renameAll(gisuId, requested);
         if (!additions.isEmpty()) {
             activityParts.saveAll(gisuId, additions);

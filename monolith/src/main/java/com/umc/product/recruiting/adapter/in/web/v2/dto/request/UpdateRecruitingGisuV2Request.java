@@ -16,8 +16,13 @@ public record UpdateRecruitingGisuV2Request(
     Instant endAt,
     Instant recruitingStartAt,
     Instant recruitingEndAt,
-    List<@NotNull @Valid PartRequest> parts
+    List<@NotNull @Valid PartRequest> parts,
+    List<@NotNull @Positive Long> deletePartIds
 ) {
+    public UpdateRecruitingGisuV2Request {
+        deletePartIds = deletePartIds == null ? List.of() : deletePartIds;
+    }
+
     public record PartRequest(@Positive Long partId, @NotNull String name) {
 
         EditRecruitingActivityPartCommand toCommand() {
