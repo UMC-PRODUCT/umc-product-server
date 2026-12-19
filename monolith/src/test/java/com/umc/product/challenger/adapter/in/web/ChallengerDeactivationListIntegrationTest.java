@@ -14,7 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +53,6 @@ import com.umc.product.member.domain.Member;
 import com.umc.product.member.domain.MemberSystemRole;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
-import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.organization.domain.Chapter;
 import com.umc.product.organization.domain.Gisu;
@@ -433,10 +431,9 @@ class ChallengerDeactivationListIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("기수가 삭제되어도 관리자는 해당 탈부 상세를 조회할 수 있다")
-    void 삭제된_기수의_탈부_상세를_조회한다(@Autowired SaveGisuPort saveGisu) throws Exception {
+    void 삭제된_기수의_탈부_상세를_조회한다() throws Exception {
         // Given
-        Gisu deletedGisu = saveGisu.save(Gisu.create(9009L, Instant.parse("2024-03-01T00:00:00Z"),
-            Instant.parse("2099-08-31T23:59:59Z"), false));
+        Gisu deletedGisu = gisuFixture.비활성_기수(9009L);
         Challenger target = 챌린저_저장("deleted-gisu", ownSchool, deletedGisu, ChallengerPart.WEB_PRODUCT_ENGINEER);
         Long deactivationId = 탈부_등록(target);
         manageGisuUseCase.deleteGisu(deletedGisu.getId());

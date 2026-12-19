@@ -69,8 +69,7 @@ class ManageGisuUseCaseTest extends UseCaseTestSupport {
     @Test
     void 기수를_삭제한다() {
         // given
-        Long gisuId = manageGisuUseCase.create(new CreateGisuCommand(16973L,
-            Instant.parse("2099-03-01T00:00:00Z"), Instant.parse("2099-09-01T00:00:00Z")));
+        Long gisuId = gisuFixture.비활성_기수(11L).getId();
 
         // when
         manageGisuUseCase.deleteGisu(gisuId);
@@ -80,27 +79,6 @@ class ManageGisuUseCaseTest extends UseCaseTestSupport {
             .isInstanceOf(BusinessException.class)
             .extracting("baseCode")
             .isEqualTo(OrganizationErrorCode.GISU_NOT_FOUND);
-    }
-
-    @Test
-    void 기존_삭제에서도_공식_모집이_종료된_기수를_보존한다() {
-        Long id = manageGisuUseCase.create(new CreateGisuCommand(16971L,
-            Instant.parse("2024-03-01T00:00:00Z"), Instant.parse("2099-09-01T00:00:00Z"),
-            Instant.parse("2024-02-01T00:00:00Z"), Instant.parse("2024-02-20T00:00:00Z")));
-
-        assertThatThrownBy(() -> manageGisuUseCase.deleteGisu(id))
-            .isInstanceOf(BusinessException.class)
-            .extracting("baseCode").isEqualTo(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
-        assertThat(getGisuUseCase.getById(id).gisuId()).isEqualTo(id);
-    }
-
-    @Test
-    void 기존_삭제에서도_공식_기간이_없으면_활동_종료를_확인한다() {
-        Long id = gisuFixture.비활성_기수(16972L).getId();
-
-        assertThatThrownBy(() -> manageGisuUseCase.deleteGisu(id))
-            .isInstanceOf(BusinessException.class)
-            .extracting("baseCode").isEqualTo(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
     }
 
     @Test
