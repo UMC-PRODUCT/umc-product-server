@@ -37,6 +37,7 @@ public class GisuService implements ManageGisuUseCase {
             command.generation(), command.startAt(), command.endAt(), false
         );
 
+        gisu.configureRecruiting(command.recruitingStartAt(), command.recruitingEndAt(), clock.instant());
         return saveGisuPort.save(gisu).getId();
     }
 
@@ -54,6 +55,7 @@ public class GisuService implements ManageGisuUseCase {
         }
         gisu.revise(generation, Optional.ofNullable(command.startAt()).orElse(gisu.getStartAt()),
             Optional.ofNullable(command.endAt()).orElse(gisu.getEndAt()));
+        gisu.configureRecruiting(command.recruitingStartAt(), command.recruitingEndAt(), clock.instant());
     }
 
     @Override

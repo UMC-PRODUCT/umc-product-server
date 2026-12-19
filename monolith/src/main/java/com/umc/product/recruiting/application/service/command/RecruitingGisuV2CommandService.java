@@ -64,7 +64,8 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
                            List<RenameRecruitingActivityPartCommand> partRenames) {
         requireManager(memberId, gisuId, challengerRoleId);
         boolean revisingGisuInfo = partRenames.isEmpty() || command.generation() != null
-            || command.startAt() != null || command.endAt() != null;
+            || command.startAt() != null || command.endAt() != null
+            || command.recruitingStartAt() != null || command.recruitingEndAt() != null;
         if (!partRenames.isEmpty()) {
             manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
             requireManager(memberId, gisuId, challengerRoleId);

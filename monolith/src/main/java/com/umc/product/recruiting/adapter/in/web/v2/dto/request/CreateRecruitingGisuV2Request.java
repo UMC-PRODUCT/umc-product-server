@@ -13,6 +13,8 @@ public record CreateRecruitingGisuV2Request(
     @NotNull @Positive Long generation,
     @NotNull Instant startAt,
     @NotNull Instant endAt,
+    Instant recruitingStartAt,
+    Instant recruitingEndAt,
     List<@NotNull @Valid PartRequest> parts
 ) {
     public record PartRequest(@NotNull String name) {
@@ -23,6 +25,7 @@ public record CreateRecruitingGisuV2Request(
     }
 
     public CreateGisuCommand toCommand() {
-        return CreateGisuCommand.builder().generation(generation).startAt(startAt).endAt(endAt).build();
+        return CreateGisuCommand.builder().generation(generation).startAt(startAt).endAt(endAt)
+            .recruitingStartAt(recruitingStartAt).recruitingEndAt(recruitingEndAt).build();
     }
 }
