@@ -265,6 +265,38 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("기존 파트를 수정하면서 새 파트는 요청 순서로 뒤에 추가한다")
+    void 기존_파트와_신규_파트를_함께_저장한다() throws Exception {
+        authenticate(registerSuperAdmin());
+        activityParts.saveAll(gisu.getId(), List.of("PM", "Web"));
+        var existing = activityParts.listByGisuId(gisu.getId());
+
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"name":" Web "},{"partId":%d,"name":"Web PE"},{"name":"Design"}]}
+                    """.formatted(existing.getLast().partId())))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.parts[0].name").value("PM"))
+            .andExpect(jsonPath("$.result.parts[1].partId").value(existing.getLast().partId().toString()))
+            .andExpect(jsonPath("$.result.parts[1].name").value("Web PE"))
+            .andExpect(jsonPath("$.result.parts[2].name").value("Web"))
+            .andExpect(jsonPath("$.result.parts[3].name").value("Design"));
+    }
+
+    @Test
+    @DisplayName("기존 이름과 중복된 신규 파트를 거부한다")
+    void 중복된_파트_추가를_거부한다() throws Exception {
+        authenticate(registerSuperAdmin());
+        activityParts.saveAll(gisu.getId(), List.of("PM"));
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"parts":[{"name":" PM "}]}
+                    """))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("RECRUITING-0600"));
+    }
+
+    @Test
     @DisplayName("활동 파트 이름을 맞바꿔도 ID와 등록 순서를 유지한다")
     void swapsActivityPartNamesInRegistrationOrder() throws Exception {
         Long adminId = registerSuperAdmin();
