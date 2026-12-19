@@ -865,6 +865,85 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
     }
 
+    private long preparePartDeletion() throws Exception {
+        authenticate(registerSuperAdmin());
+        activityParts.saveAll(gisu.getId(), List.of("PM", "Web"));
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"startAt":"2026-12-21T00:00:00Z","recruitingStartAt":"2026-12-10T00:00:00Z",
+                     "recruitingEndAt":"2026-12-20T00:00:00Z"}
+                    """)).andExpect(status().isOk());
+        return activityParts.listByGisuId(gisu.getId()).getFirst().partId();
+    }
+
+    private ResultActions changeParts(String body) throws Exception {
+        return mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void 모집_직전_파트를_삭제하면_초안과_게시본과_예약도_정리한다() throws Exception {
+        long id = preparePartDeletion();
+        jdbcTemplate.update("""
+            INSERT INTO recruiting_activity_part_curriculum_draft (activity_part_id, revision, updated_at, content)
+            VALUES (?, '1', now(), '[]')
+            """, id);
+        jdbcTemplate.update("""
+            INSERT INTO recruiting_activity_part_curriculum_publication
+                (activity_part_id, revision, snapshot, requested_at, effective_at)
+            VALUES (?, '1', '{}', now() - interval '2 days', now() - interval '1 day'),
+                   (?, '2', '{}', now(), now() + interval '1 day')
+            """, id, id);
+        doReturn(Instant.parse("2026-12-09T23:59:59Z")).when(clock).instant();
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.canDeleteParts").value(true));
+        changeParts("""
+            {"deletePartIds":[%d],"parts":[{"name":"PM"}]}
+            """.formatted(id)).andExpect(status().isOk());
+
+        var remaining = activityParts.listByGisuId(gisu.getId());
+        assertThat(remaining).extracting(part -> part.name()).containsExactly("Web", "PM");
+        assertThat(remaining.getLast().partId()).isNotEqualTo(id);
+        assertThat(jdbcTemplate.queryForObject("""
+            SELECT count(*) FROM recruiting_activity_part_curriculum_draft WHERE activity_part_id = ?
+            """, Integer.class, id)).isZero();
+        assertThat(jdbcTemplate.queryForObject("""
+            SELECT count(*) FROM recruiting_activity_part_curriculum_publication WHERE activity_part_id = ?
+            """, Integer.class, id)).isZero();
+    }
+
+    @Test
+    void 모집_시작_정각부터_파트_삭제만_차단한다() throws Exception {
+        long id = preparePartDeletion();
+        doReturn(Instant.parse("2026-12-10T00:00:00Z")).when(clock).instant();
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.canDeleteParts").value(false))
+            .andExpect(jsonPath("$.result.canEditParts").value(true));
+        changeParts("""
+            {"deletePartIds":[%d]}
+            """.formatted(id)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RECRUITING-0602"));
+        assertThat(activityParts.listByGisuId(gisu.getId())).hasSize(2);
+    }
+
+    @Test
+    void 타_기수와_중복_및_수정_대상_파트를_삭제할_수_없다() throws Exception {
+        long id = preparePartDeletion();
+        Long other = gisuFixture.비활성_기수(1623L).getId();
+        activityParts.saveAll(other, List.of("PM"));
+        long foreign = activityParts.listByGisuId(other).getFirst().partId();
+        changeParts("""
+            {"deletePartIds":[%d,%d]}
+            """.formatted(id, foreign)).andExpect(status().isNotFound());
+        changeParts("""
+            {"deletePartIds":[%d,%d]}
+            """.formatted(id, id)).andExpect(status().isBadRequest());
+        changeParts("""
+            {"deletePartIds":[%d],"parts":[{"partId":%d,"name":"Design"}]}
+            """.formatted(id, id)).andExpect(status().isBadRequest());
+        assertThat(activityParts.listByGisuId(gisu.getId())).hasSize(2);
+        assertThat(activityParts.listByGisuId(other)).hasSize(1);
+    }
+
     private void authenticate(Long memberId) {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
