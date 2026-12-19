@@ -66,9 +66,10 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         boolean revisingGisuInfo = partRenames.isEmpty() || command.generation() != null
             || command.startAt() != null || command.endAt() != null
             || command.recruitingStartAt() != null || command.recruitingEndAt() != null;
-        if (!partRenames.isEmpty()) {
-            manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
-            requireManager(memberId, gisuId, challengerRoleId);
+        manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
+        requireManager(memberId, gisuId, challengerRoleId);
+        if (getGisu.getById(gisuId).settingsClosed(clock.instant())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
         }
         if (revisingGisuInfo) {
             manageGisu.update(gisuId, command);
@@ -112,7 +113,13 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     @Override
     public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
         requireManager(memberId, gisuId, challengerRoleId);
-        if (!clock.instant().isBefore(getGisu.getById(gisuId).endAt())) {
+        manageGisu.lockForSettingsUpdate(gisuId, false);
+        requireManager(memberId, gisuId, challengerRoleId);
+        GisuInfo gisu = getGisu.getById(gisuId);
+        if (gisu.settingsClosed(clock.instant())) {
+            if (gisu.recruitingEndAt() != null) {
+                throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+            }
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }
         if (!seasons.listByGisuId(gisuId).isEmpty()) {

@@ -46,7 +46,10 @@ public class GisuService implements ManageGisuUseCase {
     public void update(Long gisuId, ReviseGisuCommand command) {
         loadGisuPort.lockGenerationChanges();
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
-        if (gisu.isActive()) {
+        if (gisu.getRecruitingEndAt() != null && !clock.instant().isBefore(gisu.getRecruitingEndAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+        }
+        if (gisu.isActive() && gisu.getRecruitingEndAt() == null) {
             throw new OrganizationDomainException(OrganizationErrorCode.ACTIVE_GISU_UPDATE_FORBIDDEN);
         }
         Long generation = Optional.ofNullable(command.generation()).orElse(gisu.getGeneration());
@@ -77,6 +80,9 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public void deleteGisuForSettings(Long gisuId) {
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        if (gisu.getRecruitingEndAt() != null && !clock.instant().isBefore(gisu.getRecruitingEndAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+        }
         if (!clock.instant().isBefore(gisu.getEndAt())) {
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }

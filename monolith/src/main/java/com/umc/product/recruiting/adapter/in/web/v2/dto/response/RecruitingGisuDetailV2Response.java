@@ -15,9 +15,12 @@ public record RecruitingGisuDetailV2Response(
     Instant startAt,
     Instant endAt,
     boolean active,
+    Instant recruitingStartAt,
+    Instant recruitingEndAt,
+    boolean canEditRecruitingStart,
     @Schema(description = "요청자가 대상 기수 정보를 편집할 권한이 있는지 여부")
     boolean canEdit,
-    @Schema(description = "요청자가 활동 파트 이름을 편집할 권한이 있는지 여부. 활성 기수에도 적용됩니다.")
+    @Schema(description = "요청자가 활동 파트 이름을 편집할 권한이 있는지 여부. 공식 리크루팅 종료 후에는 수정할 수 없습니다.")
     boolean canEditParts,
     @Schema(description = "요청자가 대상 기수를 삭제할 권한이 있는지 여부")
     boolean canDelete,
@@ -30,8 +33,11 @@ public record RecruitingGisuDetailV2Response(
             info.startAt(),
             info.endAt(),
             info.active(),
-            info.canManage() && !info.active(),
-            info.canManage(),
+            info.recruitingStartAt(),
+            info.recruitingEndAt(),
+            info.canEditRecruitingStart(),
+            info.canEdit(),
+            info.canEditParts(),
             info.canDelete(),
             info.parts()
         );
