@@ -1,0 +1,97 @@
+{
+  "noticeId": "1",
+  "deadline": "2026-12-14T11:20:11.900739Z",
+  "graceEnd": "2026-12-14T11:20:41.900Z",
+  "members": 600,
+  "membersWhoSent": 600,
+  "membersFirstBeforeGraceEnd": 589,
+  "membersFirstBeforeDeadline": 319,
+  "submits": 768,
+  "byStatus": {
+    "201": 304,
+    "0 (client 1050)": 16,
+    "409 RECRUITING-0301": 77,
+    "409 RECRUITING-0332": 371
+  },
+  "byClick": {
+    "click1 0 (client 1050)": 16,
+    "click1 201": 302,
+    "click1 409 RECRUITING-0301": 2,
+    "click1 409 RECRUITING-0332": 280,
+    "click2 201": 2,
+    "click2 409 RECRUITING-0301": 53,
+    "click2 409 RECRUITING-0332": 58,
+    "click3 409 RECRUITING-0301": 22,
+    "click3 409 RECRUITING-0332": 33
+  },
+  "byWindow": {
+    "before-deadline 0 (client 1050)": 15,
+    "before-deadline 201": 304,
+    "before-deadline 409 RECRUITING-0301": 77,
+    "grace 0 (client 1050)": 1,
+    "grace 409 RECRUITING-0332": 355,
+    "late 409 RECRUITING-0332": 16
+  },
+  "byOutcome": {
+    "allowed-4xx": 77,
+    "client-error": 16,
+    "late-4xx": 16,
+    "success": 304,
+    "unexpected-4xx": 355
+  },
+  "thresholds": {
+    "5xx": 0,
+    "unexpected4xxBeforeGraceEnd": 355
+  },
+  "ratio409": 0.5833333333333334,
+  "latencyMs": {
+    "all": {
+      "n": 752,
+      "p50": 36,
+      "p95": 98,
+      "p99": 121,
+      "max": 362
+    },
+    "click1": {
+      "n": 584,
+      "p50": 39,
+      "p95": 104,
+      "p99": 126,
+      "max": 362
+    },
+    "status201": {
+      "n": 304,
+      "p50": 54,
+      "p95": 115,
+      "p99": 131,
+      "max": 362
+    },
+    "status409": {
+      "n": 448,
+      "p50": 26,
+      "p95": 42,
+      "p99": 58,
+      "max": 71
+    }
+  },
+  "rps": {
+    "peakDeparture": 18,
+    "meanDeparture": 10.666666666666666,
+    "spanSeconds": 72
+  },
+  "shortTimeoutChecks": {
+    "total": 16,
+    "saved": 5,
+    "notSaved": 11,
+    "failed": 0
+  },
+  "server": {
+    "samples": 168,
+    "tomcatBusyThreadsMax": 2,
+    "hikariActiveMax": 5,
+    "hikariPendingMax": 0,
+    "hikariAcquireMaxSeconds": 0.037,
+    "hikariAcquireMeanMs": 0.39831288343558285,
+    "hikariAcquireCount": 6520
+  }
+}

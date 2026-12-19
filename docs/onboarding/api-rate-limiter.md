@@ -19,7 +19,7 @@ Rate Limiter는 `HandlerInterceptor`로 동작한다.
 MVC 인터셉터 실행 순서는 `global/config/InterceptorOrder`의 값으로 정한다. Spring은 어느 configurer에서 몇 번째로 등록했는지와 관계없이 이 값으로 정렬한다.
 
 1. `TraceIdHeaderInterceptor` (`TRACE_ID_HEADER`): MDC의 `traceId`를 `X-Trace-Id` 응답 헤더로 붙인다.
-2. 모든 MVC rate limiter (`RATE_LIMIT`): `ApiRateLimitInterceptor`, `DemodayGuestRateLimitInterceptor`, `RecruitingCredentialRestRateLimitInterceptor`.
+2. 모든 MVC rate limiter (`RATE_LIMIT`): `ApiRateLimitInterceptor`, `DemodayGuestRateLimitInterceptor`.
 3. `LoggingInterceptor` (`LOGGING`).
 
 차단된 요청은 `LoggingInterceptor`에 닿지 않으므로 `api_request_started`·`api_request_completed` 로그와 client 요청 metric을 남기지 않는다. `X-Trace-Id` 헤더는 limiter보다 먼저 붙으므로 429 응답에도 남는다. 새 rate limiter를 등록할 때는 `.order(InterceptorOrder.RATE_LIMIT)`를 붙인다. `.order()`를 빠뜨려도 Spring 기본값 0이 `RATE_LIMIT`과 같아서 trace id 뒤, 로깅 앞에서 실행된다. 같은 값을 가진 인터셉터끼리는 등록 순서를 따른다. configurer는 패키지 이름 순으로 등록되므로 `DemodayGuestRateLimitInterceptor`가 `ApiRateLimitInterceptor`보다 먼저 돈다.

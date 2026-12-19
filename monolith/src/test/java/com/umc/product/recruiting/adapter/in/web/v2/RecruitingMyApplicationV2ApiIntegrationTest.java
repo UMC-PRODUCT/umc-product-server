@@ -257,7 +257,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     }
 
     @Test
-    @DisplayName("답변은 공통·지원 파트 섹션의 답한 문항만, 첨부 파일 이름·주소와 고른 면접 시각, 지금 회차 면접 칸을 준다")
+    @DisplayName("답변은 공통·지원 파트 섹션의 답한 문항만, 필수 여부와 첨부 파일 이름·주소, 고른 면접 시각, 지금 회차 면접 칸을 준다")
     void showsSubmittedAnswersOfAppliedSections() throws Exception {
         // given
         Long memberId = memberOf("me@test.com", null);
@@ -288,6 +288,8 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
             .andExpect(jsonPath("$.result.sections.length()").value(2))
             .andExpect(jsonPath("$.result.sections[0].type").value("COMMON"))
             .andExpect(jsonPath("$.result.sections[0].questions[0].answer.text").value("김지원"))
+            .andExpect(jsonPath("$.result.sections[0].questions[0].required").value(true))
+            .andExpect(jsonPath("$.result.sections[0].questions[1].required").value(false))
             .andExpect(jsonPath("$.result.sections[0].questions[1].answer.times[0]").value(firstSlot.toString()))
             .andExpect(jsonPath("$.result.sections[0].questions[1].answer.times[1]").value(laterSlot.toString()))
             .andExpect(jsonPath("$.result.sections[1].track").value(TRACK.name()))
@@ -413,7 +415,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
             .allowDuplicateResponses(false)
             .build());
         Long commonSectionId = section(formId, "공통");
-        Long nameQuestionId = question(commonSectionId, QuestionType.SHORT_TEXT, "이름");
+        Long nameQuestionId = question(commonSectionId, QuestionType.SHORT_TEXT, "이름", true);
         Long scheduleQuestionId = question(commonSectionId, QuestionType.SCHEDULE, "면접 가능 시간");
         Long trackSectionId = section(formId, "웹 파트");
         Long trackQuestionId = question(trackSectionId, QuestionType.LONG_TEXT, "웹 경험");
@@ -450,12 +452,16 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     }
 
     private Long question(Long sectionId, QuestionType type, String title) {
+        return question(sectionId, type, title, false);
+    }
+
+    private Long question(Long sectionId, QuestionType type, String title, boolean required) {
         return manageQuestionUseCase.createQuestion(CreateQuestionCommand.builder()
             .sectionId(sectionId)
             .requesterMemberId(FORM_OWNER_ID)
             .type(type)
             .title(title)
-            .isRequired(false)
+            .isRequired(required)
             .build());
     }
 
@@ -488,8 +494,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
                 RecruitingApplicantEmail.from("applicant" + number + "@test.com"),
                 TRACK,
                 null
-            ),
-            String.format("K%05d", number)
+            )
         );
     }
 
@@ -504,7 +509,7 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
         Instant submittedAt
     ) {
         RecruitingApplication application = draft(notice, memberId, formResponseId);
-        application.submit(memberId, submittedAt);
+        application.submit(memberId, submittedAt, null);
         return application;
     }
 

@@ -6,11 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.time.Clock;
-import java.time.ZoneOffset;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,6 +30,7 @@ import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplica
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationQuestionScopeInfo;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.application.service.query.RecruitingApplicationEligibilityEvaluator;
+import com.umc.product.recruiting.config.RecruitingSubmissionProperties;
 import com.umc.product.recruiting.domain.RecruitingApplicant;
 import com.umc.product.recruiting.domain.RecruitingApplication;
 import com.umc.product.recruiting.domain.RecruitingApplicationEligibility;
@@ -45,6 +48,9 @@ class RecruitingApplicationV2CommandServiceTest {
 
     private static final Long NOTICE_ID = 1L;
     private static final Long QUESTION_ID = 30L;
+    private static final Instant CLIENT_REQUESTED_AT = DURING_APPLICATION.minusMillis(400);
+    private static final RecruitingSubmissionProperties PROPERTIES =
+        new RecruitingSubmissionProperties(Duration.ofSeconds(30), Duration.ofSeconds(10));
 
     @Mock
     RecruitingApplicationEligibilityEvaluator eligibilityEvaluator;
@@ -54,8 +60,6 @@ class RecruitingApplicationV2CommandServiceTest {
     GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
     @Mock
     RecruitingApplicationAnswerGuard answerGuard;
-    @Mock
-    RecruitingApplicationDraftPreparer draftPreparer;
     @Mock
     RecruitingApplicationFormResponseWriter formResponseWriter;
     @Mock
@@ -73,10 +77,9 @@ class RecruitingApplicationV2CommandServiceTest {
             concurrencyLockService,
             getQuestionScopeUseCase,
             answerGuard,
-            draftPreparer,
             formResponseWriter,
             saveApplicationPort,
-            Clock.fixed(DURING_APPLICATION, ZoneOffset.UTC)
+            PROPERTIES
         );
         given(eligibilityEvaluator.getApplicant(APPLICANT_MEMBER_ID)).willReturn(applicant);
         given(eligibilityEvaluator.getTarget(NOTICE_ID, DURING_APPLICATION)).willReturn(notice);
@@ -86,9 +89,9 @@ class RecruitingApplicationV2CommandServiceTest {
     @DisplayName("지원할 수 없는 사유가 있으면 첫 사유로 거절하고 form에 아무것도 쓰지 않는다")
     void rejectsBeforeAnyFormWrite() {
         // given
-        given(eligibilityEvaluator.evaluate(notice, applicant, DURING_APPLICATION)).willReturn(eligibility(
-            List.of(RecruitingIneligibleReason.APPLICATION_CLOSED, RecruitingIneligibleReason.ACTIVE_IN_GISU),
-            null
+        given(eligibilityEvaluator.evaluate(notice, applicant, DURING_APPLICATION, PROPERTIES.closingGrace()))
+            .willReturn(eligibility(
+            List.of(RecruitingIneligibleReason.APPLICATION_CLOSED, RecruitingIneligibleReason.ACTIVE_IN_GISU)
         ));
 
         // when & then
@@ -96,41 +99,43 @@ class RecruitingApplicationV2CommandServiceTest {
             .isInstanceOf(RecruitingDomainException.class)
             .extracting("baseCode")
             .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_NOTICE_CLOSED);
-        verifyNoInteractions(draftPreparer, formResponseWriter, saveApplicationPort);
+        verifyNoInteractions(formResponseWriter, saveApplicationPort);
     }
 
     @Test
-    @DisplayName("지원자 락을 잡은 뒤 이력을 판단하고, 요청 시각 하나로 판단하고 제출 시각을 남긴다")
-    void locksBeforeEvaluatingAndUsesOneRequestTime() {
+    @DisplayName("지원자 락을 잡은 뒤 유예를 넣어 이력을 판단하고, 도착 시각을 제출 시각으로, 누른 시각은 따로 남긴다")
+    void locksBeforeEvaluatingAndUsesArrivalTime() {
         // given
-        given(eligibilityEvaluator.evaluate(notice, applicant, DURING_APPLICATION))
-            .willReturn(eligibility(List.of(), null));
+        given(eligibilityEvaluator.evaluate(notice, applicant, DURING_APPLICATION, PROPERTIES.closingGrace()))
+            .willReturn(eligibility(List.of()));
         given(getQuestionScopeUseCase.getQuestionScope(notice.getId(), ChallengerTrack.WEB_PRODUCT_ENGINEER, null))
             .willReturn(new RecruitingApplicationQuestionScopeInfo(Set.of(QUESTION_ID), Set.of(QUESTION_ID)));
-        RecruitingApplication draft = RecruitingApplicationFixtures.application(
-            11L,
-            notice,
-            RecruitingApplicationStatus.DRAFT
-        );
-        given(draftPreparer.prepare(any(), any(), any(), any())).willReturn(draft);
-        given(saveApplicationPort.save(draft)).willReturn(draft);
+        given(formResponseWriter.createDraft(notice.getFormId(), APPLICANT_MEMBER_ID)).willReturn(77L);
+        given(saveApplicationPort.saveNew(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         // when
         service.submit(command());
 
         // then
         InOrder inOrder = inOrder(concurrencyLockService, eligibilityEvaluator);
-        inOrder.verify(concurrencyLockService)
-            .lockNewApplicant(notice.getRound(), APPLICANT_MEMBER_ID, applicant.normalizedEmail());
-        inOrder.verify(eligibilityEvaluator).evaluate(notice, applicant, DURING_APPLICATION);
-        assertThat(draft.getSubmittedAt()).isEqualTo(DURING_APPLICATION);
+        inOrder.verify(concurrencyLockService).lockNewApplicant(
+            notice.getRound(),
+            APPLICANT_MEMBER_ID,
+            applicant.normalizedEmail(),
+            PROPERTIES.applicantLockTimeout()
+        );
+        inOrder.verify(eligibilityEvaluator)
+            .evaluate(notice, applicant, DURING_APPLICATION, PROPERTIES.closingGrace());
+        ArgumentCaptor<RecruitingApplication> saved = ArgumentCaptor.forClass(RecruitingApplication.class);
+        then(saveApplicationPort).should().saveNew(saved.capture());
+        assertThat(saved.getValue().getStatus()).isEqualTo(RecruitingApplicationStatus.SUBMITTED);
+        assertThat(saved.getValue().getFormResponseId()).isEqualTo(77L);
+        assertThat(saved.getValue().getSubmittedAt()).isEqualTo(DURING_APPLICATION);
+        assertThat(saved.getValue().getClientRequestedAt()).isEqualTo(CLIENT_REQUESTED_AT);
     }
 
-    private static RecruitingApplicationEligibility eligibility(
-        List<RecruitingIneligibleReason> reasons,
-        Long resumableDraftId
-    ) {
-        return new RecruitingApplicationEligibility(RecruitingApplicationState.NONE, null, reasons, resumableDraftId);
+    private static RecruitingApplicationEligibility eligibility(List<RecruitingIneligibleReason> reasons) {
+        return new RecruitingApplicationEligibility(RecruitingApplicationState.NONE, null, reasons);
     }
 
     private static SubmitRecruitingApplicationV2Command command() {
@@ -138,6 +143,8 @@ class RecruitingApplicationV2CommandServiceTest {
             .memberId(APPLICANT_MEMBER_ID)
             .noticeId(NOTICE_ID)
             .firstChoice(ChallengerTrack.WEB_PRODUCT_ENGINEER)
+            .arrivedAt(DURING_APPLICATION)
+            .clientRequestedAt(CLIENT_REQUESTED_AT)
             .answers(List.of(new SubmitRecruitingApplicationV2Command.Answer(
                 QUESTION_ID,
                 "답변",

@@ -47,6 +47,11 @@ public class MemberPersistenceAdapter implements
     }
 
     @Override
+    public List<Long> listIdsForShare(Set<Long> memberIds) {
+        return memberJpaRepository.findAllIdsForShare(memberIds);
+    }
+
+    @Override
     public Optional<Member> findUniqueForEmailLookup(Long schoolId, String name, String nickname) {
         List<Member> matches = memberJpaRepository.findTop2BySchoolIdAndNameAndNicknameAndStatusNot(
             schoolId, name, nickname, MemberStatus.WITHDRAWN);

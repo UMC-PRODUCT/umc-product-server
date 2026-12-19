@@ -7,6 +7,8 @@ public interface ManageGisuUseCase {
 
     Long create(CreateGisuCommand command);
 
+    Long createForSettings(CreateGisuCommand command);
+
     void update(Long gisuId, ReviseGisuCommand command);
 
     void lockForSettingsUpdate(Long gisuId, boolean revisingGisuInfo);

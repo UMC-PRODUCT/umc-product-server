@@ -19,13 +19,20 @@ public record RecruitingApplicationFormV2Response(
         + "화면은 공통 섹션과 고른 희망 파트(firstChoice)의 섹션만 보여줍니다")
     List<Section> sections,
     @Schema(description = "고를 수 있는 면접 가능 시간 칸의 시작 시각(30분 칸). 면접이 없는 회차는 빈 배열")
-    List<Instant> interviewSlots
+    List<Instant> interviewSlots,
+    @Schema(
+        description = "응답을 만든 서버 시각(UTC, ms). 기기 시계와의 차이를 구해 서류 접수 종료 시각에 제출 버튼을 닫고, "
+            + "제출 요청의 clientRequestedAt을 계산하는 데 씁니다",
+        example = "2026-12-15T14:59:30.123Z"
+    )
+    Instant serverTime
 ) {
-    public static RecruitingApplicationFormV2Response from(RecruitingApplicationFormV2Info info) {
+    public static RecruitingApplicationFormV2Response from(RecruitingApplicationFormV2Info info, Instant serverTime) {
         return new RecruitingApplicationFormV2Response(
             info.noticeId(),
             info.sections().stream().map(Section::from).toList(),
-            info.interviewSlots()
+            info.interviewSlots(),
+            serverTime
         );
     }
 

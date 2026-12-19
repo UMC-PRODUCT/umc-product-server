@@ -199,8 +199,7 @@ class RecruitingApplicationEvaluationCommandServiceTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         ReflectionTestUtils.setField(result, "id", 900L);
         return result;
