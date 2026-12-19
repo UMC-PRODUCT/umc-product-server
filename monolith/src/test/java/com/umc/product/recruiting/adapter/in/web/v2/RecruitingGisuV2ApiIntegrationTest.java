@@ -659,6 +659,12 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         var role = challengerRoleFixture.중앙운영사무국_일반_운영진(challengerId, gisu.getId());
 
         // when & then
+        authenticate(memberId);
+        mockMvc.perform(get(LIST_PATH + "/creation-eligibility").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", role.getId().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canCreate").value(false))
+            .andExpect(jsonPath("$.result.creatableAt").doesNotExist());
         createAsMember(memberId, role.getId())
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
@@ -676,6 +682,20 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
         var otherRole = challengerRoleFixture.중앙운영사무국_부총괄(registerChallenger(otherMemberId, gisu), gisu.getId());
 
         // when & then
+        authenticate(memberId);
+        String eligibility = LIST_PATH + "/creation-eligibility";
+        mockMvc.perform(get(eligibility).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", schoolRole.getId().toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.canCreate").value(false));
+        mockMvc.perform(get(eligibility).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", presidentRole.getId().toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.canCreate").value(true));
+        mockMvc.perform(get(eligibility).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", otherRole.getId().toString()))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get(eligibility).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", "0"))
+            .andExpect(status().isBadRequest());
         createAsMember(memberId, schoolRole.getId())
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
@@ -788,10 +808,18 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
     void 한국_시간으로_최근_기수_활동_종료일_50일_전부터_생성한다() throws Exception {
         Long admin = registerSuperAdmin();
         Instant opens = Instant.parse("2026-11-10T15:00:00Z");
+        authenticate(admin);
         doReturn(opens.minusSeconds(1)).when(clock).instant();
+        mockMvc.perform(get(LIST_PATH + "/creation-eligibility").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canCreate").value(false))
+            .andExpect(jsonPath("$.result.creatableAt").value(opens.toString()));
         createAsMember(admin, null).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("ORGANIZATION-0110"));
         doReturn(opens).when(clock).instant();
+        mockMvc.perform(get(LIST_PATH + "/creation-eligibility").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canCreate").value(true));
         createAsMember(admin, null).andExpect(status().isCreated());
     }
 

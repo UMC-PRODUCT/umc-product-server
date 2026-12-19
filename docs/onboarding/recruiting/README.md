@@ -180,6 +180,8 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RECRUITING-ADMIN-202` (`GET /api/v2/recruiting/admin/gisus`)는 선택한 직책이 조회할 수 있는 기수를 최신 기수부터 반환한다. 총괄·부총괄 직책으로 조회하거나 슈퍼 관리자 모드로 조회하면 전체 기수를 반환한다. 중앙 운영국원·교육국원, 지부장, 학교 운영진은 선택한 직책이 속한 기수만 조회한다.
 
+`RECRUITING-ADMIN-206` (`GET /api/v2/recruiting/admin/gisus/creation-eligibility`)은 새 기수 화면 진입 전에 호출한다. 생성과 동일하게 선택 직책을 검증한다. 총괄·부총괄 또는 최고 관리자 모드에서는 최근 기수 활동 종료일 50일 전 한국 시간 자정을 `creatableAt`으로 반환하고 그 시각부터 `canCreate`가 true다. 첫 기수는 true와 null, 생성 권한이 없는 유효한 직책은 false와 null을 반환한다. 실제 생성 시 잠금 안에서 날짜를 다시 확인한다.
+
 `RECRUITING-ADMIN-201` (`GET /api/v2/recruiting/admin/gisus/{gisuId}`)은 기수 ID·번호, 활동 시작·종료 시각, 활성 여부를 조회한다. 기수 정보는 Organization의 `GetGisuUseCase`에서 가져온다.
 
 - 기수 목록·생성·상세·수정·삭제에서 운영진은 선택한 본인 직책의 `challengerRoleId` 쿼리 값을 보낸다. 총괄·부총괄 직책과 슈퍼 관리자 모드는 모든 기수의 상세를, 그 외 운영진은 선택한 직책이 속한 기수의 상세를 조회할 수 있다.
