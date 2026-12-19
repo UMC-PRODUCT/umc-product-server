@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.application.service.command;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,7 +19,7 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
-import com.umc.product.recruiting.application.port.in.command.dto.RenameRecruitingActivityPartCommand;
+import com.umc.product.recruiting.application.port.in.command.dto.EditRecruitingActivityPartCommand;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingActivityPartInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingGisuWithPartsInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
@@ -61,7 +62,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
 
     @Override
     public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command,
-                           List<RenameRecruitingActivityPartCommand> partRenames) {
+                           List<EditRecruitingActivityPartCommand> partRenames) {
         requireManager(memberId, gisuId, challengerRoleId);
         boolean revisingGisuInfo = partRenames.isEmpty() || command.generation() != null
             || command.startAt() != null || command.endAt() != null;
@@ -74,17 +75,22 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
         }
         GisuInfo updated = getGisu.getById(gisuId);
         if (!partRenames.isEmpty()) {
-            renameParts(gisuId, partRenames);
+            editParts(gisuId, partRenames);
         }
         return updated;
     }
 
-    private void renameParts(Long gisuId, List<RenameRecruitingActivityPartCommand> partRenames) {
+    private void editParts(Long gisuId, List<EditRecruitingActivityPartCommand> partRenames) {
         var current = activityParts.listByGisuIdForUpdate(gisuId).stream()
             .collect(Collectors.toMap(RecruitingActivityPartInfo::partId, RecruitingActivityPartInfo::name));
+        List<String> additions = new ArrayList<>();
         Map<Long, String> requested = new LinkedHashMap<>();
         for (var part : partRenames) {
             String name = part.name().strip();
+            if (part.partId() == null) {
+                additions.add(name);
+                continue;
+            }
             if (!current.containsKey(part.partId())) {
                 throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NOT_FOUND);
             }
@@ -94,14 +100,18 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
             }
         }
 
-        var finalNames = current.entrySet().stream()
-            .map(part -> requested.getOrDefault(part.getKey(), part.getValue())).toList();
+        List<String> finalNames = current.entrySet().stream()
+            .map(part -> requested.getOrDefault(part.getKey(), part.getValue())).collect(Collectors.toCollection(ArrayList::new));
+        finalNames.addAll(additions);
         if (finalNames.stream().anyMatch(this::invalidPartName) || new HashSet<>(finalNames).size() != finalNames.size()) {
             throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NAMES_INVALID);
         }
 
         requested.entrySet().removeIf(part -> part.getValue().equals(current.get(part.getKey())));
         activityParts.renameAll(gisuId, requested);
+        if (!additions.isEmpty()) {
+            activityParts.saveAll(gisuId, additions);
+        }
     }
 
     private boolean invalidPartName(String name) {
@@ -111,7 +121,13 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     @Override
     public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
         requireManager(memberId, gisuId, challengerRoleId);
-        if (!clock.instant().isBefore(getGisu.getById(gisuId).endAt())) {
+        manageGisu.lockForSettingsUpdate(gisuId, false);
+        requireManager(memberId, gisuId, challengerRoleId);
+        GisuInfo gisu = getGisu.getById(gisuId);
+        if (gisu.settingsClosed(clock.instant())) {
+            if (gisu.recruitingEndAt() != null) {
+                throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+            }
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }
         if (!seasons.listByGisuId(gisuId).isEmpty()) {

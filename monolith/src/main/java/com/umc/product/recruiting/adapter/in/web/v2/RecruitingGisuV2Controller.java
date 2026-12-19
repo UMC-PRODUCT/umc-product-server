@@ -77,7 +77,7 @@ public class RecruitingGisuV2Controller {
     ) {
         return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.update(member.getMemberId(), gisuId,
             challengerRoleId,
-            request.toCommand(), request.partRenames()));
+            request.toCommand(), request.partChanges()));
     }
 
     @DeleteMapping("/{gisuId}")

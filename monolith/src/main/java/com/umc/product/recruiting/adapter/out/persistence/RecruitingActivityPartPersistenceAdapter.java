@@ -21,11 +21,17 @@ public class RecruitingActivityPartPersistenceAdapter implements RecruitingActiv
 
     @Override
     public void saveAll(Long gisuId, List<String> names) {
+        if (names.isEmpty()) {
+            return;
+        }
+        int nextOrder = jdbc.sql("""
+            SELECT COALESCE(MAX(sort_order), -1) + 1 FROM recruiting_activity_part WHERE gisu_id = :gisuId
+            """).param("gisuId", gisuId).query(Integer.class).single();
         for (int index = 0; index < names.size(); index++) {
             jdbc.sql("""
                 INSERT INTO recruiting_activity_part (gisu_id, name, sort_order)
                 VALUES (:gisuId, :name, :sortOrder)
-                """).param("gisuId", gisuId).param("name", names.get(index)).param("sortOrder", index).update();
+                """).param("gisuId", gisuId).param("name", names.get(index)).param("sortOrder", nextOrder + index).update();
         }
     }
 
