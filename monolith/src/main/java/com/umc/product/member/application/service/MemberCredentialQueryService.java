@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.member.application.port.in.query.GetMemberCredentialUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberCredentialInfo;
+import com.umc.product.member.application.port.in.query.dto.PasswordResetAccountInfo;
 import com.umc.product.member.application.port.out.LoadMemberPort;
 
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,13 @@ import lombok.RequiredArgsConstructor;
 public class MemberCredentialQueryService implements GetMemberCredentialUseCase {
 
     private final LoadMemberPort loadMemberPort;
+
+    @Override
+    public Optional<PasswordResetAccountInfo> findPasswordResetAccountByNameAndEmail(String name, String email) {
+        return loadMemberPort.findByEmail(email)
+            .filter(member -> member.getName().equals(name))
+            .map(member -> new PasswordResetAccountInfo(member.getId(), member.hasCredential()));
+    }
 
     @Override
     public Optional<MemberCredentialInfo> findCredentialByEmail(String email) {
