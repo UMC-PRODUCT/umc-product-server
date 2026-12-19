@@ -696,6 +696,56 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .param("challengerRoleId", challengerRoleId.toString()));
     }
 
+    @Test
+    @DisplayName("공식 모집 25일을 허용하고 시작과 종료 경계에서 편집 범위를 제한한다")
+    void 공식_모집_기간_경계에서_수정과_삭제를_제한한다() throws Exception {
+        authenticate(registerSuperAdmin());
+        Instant start = Instant.parse("2098-02-01T00:00:00Z");
+        Instant end = Instant.parse("2098-02-25T14:59:00Z");
+        var created = mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1634,"startAt":"2098-03-01T00:00:00Z","endAt":"2098-09-01T00:00:00Z",
+                     "recruitingStartAt":"%s","recruitingEndAt":"%s"}
+                    """.formatted(start, end)))
+            .andExpect(status().isCreated()).andReturn();
+        long id = mapper.readTree(created.getResponse().getContentAsString()).path("result").path("gisuId").asLong();
+
+        doReturn(start).when(clock).instant();
+        mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.canEditRecruitingStart").value(false))
+            .andExpect(jsonPath("$.result.canEdit").value(true));
+        mockMvc.perform(patch(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"recruitingStartAt":"2098-02-02T00:00:00Z"}
+                    """))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0108"));
+        doReturn(end.minusSeconds(1)).when(clock).instant();
+        mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.canDelete").value(true));
+        doReturn(end).when(clock).instant();
+        mockMvc.perform(get(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.canEditParts").value(false))
+            .andExpect(jsonPath("$.result.canDelete").value(false));
+        mockMvc.perform(delete(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0109"));
+        mockMvc.perform(patch(PATH, id).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0109"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2098-02-25T15:00:00Z", "2098-02-01T00:00:00Z"})
+    @DisplayName("한국 시간 기준 26일이거나 종료와 시작이 같은 모집 기간은 거부한다")
+    void 잘못된_모집_기간을_거부한다(String end) throws Exception {
+        authenticate(registerSuperAdmin());
+        mockMvc.perform(post(LIST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"generation":1634,"startAt":"2098-03-01T00:00:00Z","endAt":"2098-09-01T00:00:00Z",
+                     "recruitingStartAt":"2098-02-01T00:00:00Z","recruitingEndAt":"%s"}
+                    """.formatted(end)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORGANIZATION-0107"));
+    }
+
     private void authenticate(Long memberId) {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
