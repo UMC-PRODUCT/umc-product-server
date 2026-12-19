@@ -121,13 +121,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     @Override
     public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
         requireManager(memberId, gisuId, challengerRoleId);
-        manageGisu.lockForSettingsUpdate(gisuId, false);
-        requireManager(memberId, gisuId, challengerRoleId);
-        GisuInfo gisu = getGisu.getById(gisuId);
-        if (gisu.settingsClosed(clock.instant())) {
-            if (gisu.recruitingEndAt() != null) {
-                throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
-            }
+        if (!clock.instant().isBefore(getGisu.getById(gisuId).endAt())) {
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }
         if (!seasons.listByGisuId(gisuId).isEmpty()) {
