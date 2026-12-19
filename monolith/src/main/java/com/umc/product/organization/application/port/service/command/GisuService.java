@@ -1,6 +1,7 @@
 package com.umc.product.organization.application.port.service.command;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -72,22 +73,25 @@ public class GisuService implements ManageGisuUseCase {
 
     @Override
     public void deleteGisu(Long gisuId) {
-        Gisu gisu = loadGisuPort.getById(gisuId);
-        validateNoChapters(gisuId);
-        saveGisuPort.delete(gisu);
+        saveGisuPort.delete(lockDeletableGisu(gisuId));
     }
 
     @Override
     public void deleteGisuForSettings(Long gisuId) {
+        saveGisuPort.deleteForSettings(lockDeletableGisu(gisuId));
+    }
+
+    private Gisu lockDeletableGisu(Long gisuId) {
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
-        if (gisu.getRecruitingEndAt() != null && !clock.instant().isBefore(gisu.getRecruitingEndAt())) {
+        Instant now = clock.instant();
+        if (gisu.getRecruitingEndAt() != null && !now.isBefore(gisu.getRecruitingEndAt())) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
         }
-        if (!clock.instant().isBefore(gisu.getEndAt())) {
+        if (!now.isBefore(gisu.getEndAt())) {
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }
         validateNoChapters(gisuId);
-        saveGisuPort.deleteForSettings(gisu);
+        return gisu;
     }
 
     private void validateNoChapters(Long gisuId) {
@@ -110,7 +114,7 @@ public class GisuService implements ManageGisuUseCase {
         oldActiveGisuOptional.ifPresent(Gisu::inactive);
 
         // 새로운 기수를 활성화
-        Gisu newGisu = loadGisuPort.getById(gisuId);
+        Gisu newGisu = loadGisuPort.getByIdForUpdate(gisuId);
         newGisu.active();
     }
 

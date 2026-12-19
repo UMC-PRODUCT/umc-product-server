@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
@@ -219,6 +220,33 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.code").value("ORGANIZATION-0101"));
         getAsMember(memberId, gisu.getId(), roleId)
             .andExpect(jsonPath("$.result.parts[0].name").value("Web PE"));
+    }
+
+    @Test
+    @DisplayName("활성화가 모집 기간 수정의 커밋을 기다린 뒤 새 기간을 유지한다")
+    void 활성화가_모집_기간_수정을_덮어쓰지_않는다() throws Exception {
+        Long id = gisu.getId();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var activation = new TransactionTemplate(transactionManager).execute(transaction -> {
+                jdbcTemplate.update("""
+                    UPDATE gisu SET recruiting_start_at = '2023-12-01 00:00:00+00',
+                        recruiting_end_at = '2023-12-20 00:00:00+00' WHERE id = ?
+                    """, id);
+                var pending = executor.submit(() -> manageGisu.updateActiveGisu(id));
+                await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until(() ->
+                    Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                        WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)))
+                        """, Boolean.class)));
+                return pending;
+            });
+            activation.get(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(jdbcTemplate.queryForObject("""
+            SELECT is_active AND recruiting_start_at = '2023-12-01 00:00:00+00'
+                AND recruiting_end_at = '2023-12-20 00:00:00+00' FROM gisu WHERE id = ?
+            """, Boolean.class, id)).isTrue();
     }
 
     @Test
