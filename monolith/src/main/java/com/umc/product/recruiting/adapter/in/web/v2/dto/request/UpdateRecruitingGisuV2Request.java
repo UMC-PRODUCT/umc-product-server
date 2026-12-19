@@ -14,6 +14,8 @@ public record UpdateRecruitingGisuV2Request(
     @Positive Long generation,
     Instant startAt,
     Instant endAt,
+    Instant recruitingStartAt,
+    Instant recruitingEndAt,
     List<@NotNull @Valid PartRequest> parts
 ) {
     public record PartRequest(@Positive Long partId, @NotNull String name) {
@@ -28,6 +30,6 @@ public record UpdateRecruitingGisuV2Request(
     }
 
     public ReviseGisuCommand toCommand() {
-        return new ReviseGisuCommand(generation, startAt, endAt);
+        return new ReviseGisuCommand(generation, startAt, endAt, recruitingStartAt, recruitingEndAt);
     }
 }
