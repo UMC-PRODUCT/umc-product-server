@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,7 @@ import com.umc.product.member.application.port.out.SaveMemberPort;
 import com.umc.product.member.domain.Member;
 import com.umc.product.member.domain.MemberSystemRoleType;
 import com.umc.product.organization.application.port.out.SchoolParticipationPort;
+import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.domain.Gisu;
 import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
 import com.umc.product.storage.application.port.out.SaveFileMetadataPort;
@@ -209,17 +211,19 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("기존 기수 삭제 API는 해당 기수의 학교 참여만 함께 정리한다")
-    void deletesOnlyParticipationForDeletedGisu() throws Exception {
+    void deletesOnlyParticipationForDeletedGisu(@Autowired SaveGisuPort saveGisu) throws Exception {
         Long schoolId = schoolFixture.학교("두 기수 참여 학교").getId();
-        Long otherGisuId = gisus.비활성_기수(1636L).getId();
+        Long targetId = saveGisu.save(Gisu.create(1636L, Instant.parse("2024-03-01T00:00:00Z"),
+            Instant.parse("2099-08-31T23:59:59Z"), false)).getId();
         participation.register(gisuId, schoolId);
-        participation.register(otherGisuId, schoolId);
+        participation.register(targetId, schoolId);
 
-        mockMvc.perform(delete("/api/v1/gisu/" + gisuId).headers(headers()))
+        mockMvc.perform(delete("/api/v1/gisu/" + targetId).headers(headers()))
             .andExpect(status().isOk());
 
-        mockMvc.perform(get(path + "/schools").headers(headers())).andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/v2/recruiting/admin/gisus/" + otherGisuId + "/schools/" + schoolId)
+        mockMvc.perform(get("/api/v2/recruiting/admin/gisus/" + targetId + "/schools").headers(headers()))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get(path + "/schools/" + schoolId)
                 .headers(headers()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.schoolId").value(schoolId));
