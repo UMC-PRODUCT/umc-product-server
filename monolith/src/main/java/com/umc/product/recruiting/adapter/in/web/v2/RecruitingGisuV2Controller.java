@@ -25,6 +25,7 @@ import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingGisuW
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingGisuV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingGisuDetailV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.ListRecruitingGisuV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.GisuCreationEligibilityV2Info;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -45,6 +46,19 @@ public class RecruitingGisuV2Controller {
     private final ListRecruitingGisuV2UseCase listRecruitingGisuV2UseCase;
 
     private final ManageRecruitingGisuV2UseCase manageRecruitingGisuV2UseCase;
+
+    @GetMapping("/creation-eligibility")
+    @Operation(
+        operationId = "RECRUITING-ADMIN-206",
+        summary = "새 기수 생성 가능 여부 조회",
+        description = "선택한 직책과 최근 기수 활동 종료일을 기준으로 생성 가능 여부와 최초 가능 시각을 반환합니다."
+    )
+    public GisuCreationEligibilityV2Info getCreationEligibility(
+        @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
+        @RequestParam(required = false) @Positive Long challengerRoleId
+    ) {
+        return listRecruitingGisuV2UseCase.getCreationEligibility(member.getMemberId(), challengerRoleId);
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
