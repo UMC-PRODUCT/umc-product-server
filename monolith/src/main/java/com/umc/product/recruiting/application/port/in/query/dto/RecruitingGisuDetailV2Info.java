@@ -16,6 +16,7 @@ public record RecruitingGisuDetailV2Info(
     boolean canEdit,
     boolean canEditRecruitingStart,
     boolean canEditParts,
+    boolean canDeleteParts,
     boolean canDelete,
     List<RecruitingActivityPartInfo> parts
 ) {
@@ -34,6 +35,7 @@ public record RecruitingGisuDetailV2Info(
             editable,
             editable && (gisu.recruitingStartAt() == null || now.isBefore(gisu.recruitingStartAt())),
             open,
+            open && gisu.recruitingStartAt() != null && now.isBefore(gisu.recruitingStartAt()),
             canManage && !gisu.deletionClosed(now),
             parts
         );

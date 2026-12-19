@@ -81,7 +81,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-204",
         summary = "리크루팅 관리자 기수 정보 수정",
-        description = "대상 기수 관리자가 기수 번호, 공식 리크루팅 기간, 활동 기간 또는 파트 이름을 변경합니다. 모집 시작 후 시작일은 고정되며 종료 후에는 수정할 수 없습니다."
+        description = "대상 기수 관리자가 기수 번호, 공식 리크루팅 기간, 활동 기간 또는 파트 이름을 변경합니다. 모집 시작 전 deletePartIds로 지정한 파트와 연결된 커리큘럼을 삭제합니다."
     )
     public RecruitingGisuV2Response updateGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
@@ -91,7 +91,7 @@ public class RecruitingGisuV2Controller {
     ) {
         return RecruitingGisuV2Response.from(manageRecruitingGisuV2UseCase.update(member.getMemberId(), gisuId,
             challengerRoleId,
-            request.toCommand(), request.partRenames()));
+            request.toCommand(), request.partChanges(), request.deletePartIds()));
     }
 
     @DeleteMapping("/{gisuId}")

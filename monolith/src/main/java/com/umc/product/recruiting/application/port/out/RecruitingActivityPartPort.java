@@ -13,6 +13,8 @@ public interface RecruitingActivityPartPort {
 
     List<RecruitingActivityPartInfo> listByGisuIdForUpdate(Long gisuId);
 
+    void deleteByGisuIdAndIds(Long gisuId, List<Long> partIds);
+
     void renameAll(Long gisuId, Map<Long, String> names);
 
     Optional<RecruitingActivityPartInfo> findByGisuIdAndPartId(Long gisuId, Long partId);
