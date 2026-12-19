@@ -185,7 +185,10 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 기수 목록·생성·상세·수정·삭제에서 운영진은 선택한 본인 직책의 `challengerRoleId` 쿼리 값을 보낸다. 총괄·부총괄 직책과 슈퍼 관리자 모드는 모든 기수의 상세를, 그 외 운영진은 선택한 직책이 속한 기수의 상세를 조회할 수 있다.
 - 서버는 로그인 회원이 요청한 직책을 보유하는지 검증한다. 직책 ID를 생략한 경우 서버가 `SUPER_ADMIN` 권한을 확인한다. 일반 운영진의 ID 생략, 미존재 직책 ID, 타인 직책 ID는 `403 AUTHORIZATION-0002`를 반환한다.
 - `challengerRoleId` 값이 `0`, 음수 또는 정수로 변환할 수 없는 형식이면 `400 COMMON-400`을 반환한다.
-- `canDelete`는 대상 기수 총괄·부총괄, 설정 초기화 담당자, `SUPER_ADMIN`에게 `true`다. `canEdit`은 같은 권한을 가진 사용자가 비활성 기수를 요청할 때 `true`다. `canEditParts`는 같은 관리 권한이 있을 때 활성 상태에 관계없이 `true`다. 활동 종료 시각부터는 `canDelete`가 `false`이며 삭제는 `409 ORGANIZATION-0106`으로 거부된다. 연결 데이터 조건은 삭제 요청에서 확인한다.
+- 대상 기수 총괄단, 유효한 설정 초기화 담당자, `SUPER_ADMIN`은 공식 리크루팅 종료 전까지 기수와 파트를 편집하고 기수를 삭제할 수 있다. 상세의 `canEdit`, `canEditParts`, `canDelete`에 반영한다. 연결 데이터는 삭제 요청에서 별도로 검사한다.
+- 생성과 수정에서 `recruitingStartAt`, `recruitingEndAt`을 ISO 8601 시각으로 입력한다. 상세와 조직 도메인의 `GetGisuUseCase`에서 조회한다. 최초 설정에는 두 값이 모두 필요하다. 시작보다 종료가 늦고 종료보다 활동 시작이 늦어야 한다. 한국 날짜 양끝을 포함해 최대 25일이다. 위반 시 `400 ORGANIZATION-0107`이다.
+- 모집 시작 시각부터 `canEditRecruitingStart`가 false이며 시작일 변경은 `409 ORGANIZATION-0108`이다. 모집 종료 시각부터 수정과 삭제는 `409 ORGANIZATION-0109`이다.
+- 기존 호출에서 기간을 생략할 수 있다. 공식 기간이 없는 기수는 활동 종료 시각부터 수정은 `409 ORGANIZATION-0109`, 삭제는 `409 ORGANIZATION-0106`이다. 그 전에는 활성 기수의 기본 정보만 잠긴다.
 - 기수 ID가 양의 정수가 아니면 `400 COMMON-400`, 미로그인은 `401`, 권한 부족은 `403 AUTHORIZATION-0002`, 조회 권한을 통과했으나 기수가 없으면 `404 ORGANIZATION-0020`을 반환한다. 오류는 플랫폼 공통 응답 형식을 사용한다.
 
 `RecruitingGisuV2Controller`가 `GetRecruitingGisuDetailV2UseCase`를 호출한다. `RecruitingGisuV2QueryService`는 조회 권한을 확인한 뒤 기수 정보를 가져오고, 역할에 따른 관리 권한을 계산한다. Swagger의 응답 스키마는 `RecruitingGisuDetailV2Response`다.
@@ -202,7 +205,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 
 `RECRUITING-ADMIN-204` (`PATCH /api/v2/recruiting/admin/gisus/{gisuId}`)의 선택 필드 `parts`에 `[{"partId":34,"name":"Web PE"}]`를 보내면 해당 파트의 이름을 수정한다. ID와 등록 순서가 유지되며, 보내지 않은 파트는 기존 이름을 유지한다. `parts` 생략이나 빈 배열은 활동 파트를 바꾸지 않는다.
 
-대상 기수의 기존 수정 권한을 적용한다. 활성 기수는 이름 변경만 허용하며, 기수 번호 또는 기간을 함께 보내면 기존 오류인 `409 ORGANIZATION-0101`을 반환한다. 대상 기수에 없는 파트 ID는 `404 RECRUITING-0601`, 중복된 파트 ID나 공백·중복 이름은 `400 RECRUITING-0600`을 반환한다. 성공 응답 형식은 기존과 같으며 바뀐 이름은 기수 상세의 `parts`나 파트별 커리큘럼 조회에서 확인할 수 있다.
+대상 기수의 기존 수정 권한을 적용한다. 공식 기간이 없는 활성 기수는 이름 변경만 허용하며, 기수 번호 또는 기간을 함께 보내면 기존 오류인 `409 ORGANIZATION-0101`을 반환한다. 대상 기수에 없는 파트 ID는 `404 RECRUITING-0601`, 중복된 파트 ID나 공백·중복 이름은 `400 RECRUITING-0600`을 반환한다. 성공 응답 형식은 기존과 같으며 바뀐 이름은 기수 상세의 `parts`나 파트별 커리큘럼 조회에서 확인할 수 있다.
 
 ### V2 기수별 학교 설정
 

@@ -67,7 +67,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-204",
         summary = "리크루팅 관리자 기수 정보 수정",
-        description = "대상 기수 관리자가 기수 번호, 활동 기간 또는 활동 파트 이름을 변경합니다. 활성 기수는 활동 파트 이름만 변경할 수 있습니다."
+        description = "대상 기수 관리자가 기수 번호, 공식 리크루팅 기간, 활동 기간 또는 파트 이름을 변경합니다. 모집 시작 후 시작일은 고정되며 종료 후에는 수정할 수 없습니다."
     )
     public RecruitingGisuV2Response updateGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
@@ -85,7 +85,7 @@ public class RecruitingGisuV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-205",
         summary = "리크루팅 관리자 기수 삭제",
-        description = "대상 기수 관리자가 연결된 데이터가 없는 기수를 삭제합니다."
+        description = "대상 기수 관리자가 공식 리크루팅 종료 전 연결 데이터가 없는 기수를 삭제합니다. 미설정 기수에는 활동 종료 시각을 적용합니다."
     )
     public void deleteGisu(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
