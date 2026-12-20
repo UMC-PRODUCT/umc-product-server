@@ -11,20 +11,32 @@ public record RecruitingGisuDetailV2Info(
     Instant startAt,
     Instant endAt,
     boolean active,
-    boolean canManage,
+    Instant recruitingStartAt,
+    Instant recruitingEndAt,
+    boolean canEdit,
+    boolean canEditRecruitingStart,
+    boolean canEditParts,
+    boolean canDeleteParts,
     boolean canDelete,
     List<RecruitingActivityPartInfo> parts
 ) {
     public static RecruitingGisuDetailV2Info of(GisuInfo gisu, boolean canManage, Instant now,
                                                List<RecruitingActivityPartInfo> parts) {
+        boolean open = canManage && !gisu.settingsClosed(now);
+        boolean editable = open && (gisu.recruitingStartAt() != null || !gisu.isActive());
         return new RecruitingGisuDetailV2Info(
             gisu.gisuId(),
             gisu.generation(),
             gisu.startAt(),
             gisu.endAt(),
             gisu.isActive(),
-            canManage,
-            canManage && now.isBefore(gisu.endAt()),
+            gisu.recruitingStartAt(),
+            gisu.recruitingEndAt(),
+            editable,
+            editable && (gisu.recruitingStartAt() == null || now.isBefore(gisu.recruitingStartAt())),
+            open,
+            open && gisu.recruitingStartAt() != null && now.isBefore(gisu.recruitingStartAt()),
+            canManage && !gisu.deletionClosed(now),
             parts
         );
     }
