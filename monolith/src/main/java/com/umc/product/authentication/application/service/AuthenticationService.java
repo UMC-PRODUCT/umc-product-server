@@ -130,6 +130,22 @@ public class AuthenticationService implements ManageAuthenticationUseCase {
             case PASSWORD_RESET -> validatePasswordResettable(email);
         }
 
+        return sendVerificationCode(email, purpose);
+    }
+
+    @Override
+    @Transactional
+    public Long createPasswordResetVerificationSession(String name, String email) {
+        CredentialPolicy.validateEmail(email);
+        var account = getMemberCredentialUseCase.findPasswordResetAccountByNameAndEmail(name.strip(), email)
+            .orElseThrow(() -> new AuthenticationDomainException(AuthenticationErrorCode.NO_MATCHING_MEMBER));
+        if (!account.hasCredential()) {
+            throw passwordNotSet(account.memberId());
+        }
+        return sendVerificationCode(email, EmailVerificationPurpose.PASSWORD_RESET);
+    }
+
+    private Long sendVerificationCode(String email, EmailVerificationPurpose purpose) {
         loadEmailVerificationPort.findLatestSentByEmail(email)
             .ifPresent(EmailVerification::validateSendInterval);
 
@@ -157,7 +173,11 @@ public class AuthenticationService implements ManageAuthenticationUseCase {
         }
         Long memberId = getMemberUseCase.findIdByEmail(email)
             .orElseThrow(() -> new AuthenticationDomainException(AuthenticationErrorCode.NO_MATCHING_MEMBER));
-        throw new PasswordNotSetException(
+        throw passwordNotSet(memberId);
+    }
+
+    private PasswordNotSetException passwordNotSet(Long memberId) {
+        return new PasswordNotSetException(
             loadMemberOAuthPort.findAllByMemberId(memberId).stream().map(MemberOAuth::getProvider).toList());
     }
 
