@@ -24,7 +24,6 @@ export function findVerifiedRunId(artifacts, name) {
     return trusted ? trusted.workflow_run.id : null;
 }
 
-// 조회에 실패하면 배포를 막지 않고 전체 검증으로 되돌아간다.
 export function lookUp(tree, listArtifacts) {
     const name = artifactName(tree);
     try {

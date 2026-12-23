@@ -1,5 +1,4 @@
-# 정적 검사, 이미지 빌드, 전체 테스트를 나눠 돌린다. ci.yml과 publish-gitops.yml이 함께 쓴다.
-# 통과한 코드는 git tree 이름의 artifact로 표시해, 내용이 같은 코드를 다시 검증하지 않는다.
+# commit이 달라도 내용이 같으면 tree SHA가 같으므로, 통과 표식을 tree 이름의 artifact로 남긴다.
 name: Full Validation
 
 on:
@@ -75,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 묶음 구성은 gradle/testing.gradle.kts가 정한다. 개수가 서로 다르면 Gradle이 실패한다.
+        # 개수를 바꾸면 gradle/testing.gradle.kts의 묶음 구성도 같이 바꾼다. 서로 다르면 Gradle이 실패한다.
         shard: [1, 2, 3, 4]
 
     steps:
@@ -116,7 +115,7 @@ jobs:
           ARTIFACT: ${{ needs.lookup.outputs.artifact }}
         run: echo "$ARTIFACT" > marker.txt
 
-      # 릴리스 PR과 main 배포도 찾을 수 있게 배포 주기(기본 14일)보다 길게 보관한다.
+      # 릴리스 PR과 main 배포도 찾을 수 있게 배포 주기보다 길게 보관한다.
       - name: Upload the marker
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

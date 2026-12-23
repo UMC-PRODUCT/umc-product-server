@@ -59,8 +59,7 @@ jobs:
             core.setOutput('allowed', String(allowed));
             if (!allowed) core.notice(`PR author has ${access.permission} access; Preview requires write.`);
 
-  # `preview` 라벨이 막 붙었거나 아직 배포된 적이 없으면 자리와 develop 마이그레이션 반영을 판정한다.
-  # 이미 배포된 preview는 dev를 새로 복사하지 않으므로 새 커밋(synchronize) 배포에서는 판정 없이 통과시킨다.
+  # 이미 배포된 preview는 dev를 새로 복사하지 않으므로 자리와 마이그레이션을 다시 판정하지 않는다.
   # 이 job을 건너뛰게 만들면 GitHub가 뒤의 publish까지 건너뛰므로 조건은 script 안에서 가른다.
   # PR 코드는 실행하지 않고 API로 마이그레이션 파일 이름만 읽는다.
   admit:

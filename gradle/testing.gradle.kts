@@ -23,9 +23,8 @@ val checkSensitiveMainResourcesExcluded by tasks.registering {
     }
 }
 
-// CI는 테스트를 묶음으로 나눠 러너마다 하나씩 돌린다(-PtestShard=2/4). 값이 없으면 전부 돈다.
+// CI 러너마다 묶음 하나를 돌린다(-PtestShard=2/4). 여기 없는 도메인은 마지막 묶음에서 돈다.
 // 도메인 단위로 나누는 것은 Spring 컨텍스트를 묶음마다 다시 띄우는 일을 줄이기 위해서다.
-// 여기 없는 패키지는 모두 마지막 묶음에서 돈다. 새 도메인을 추가해도 빠지는 테스트는 없다.
 val shardByDomain = mapOf(
     "test" to 1,
     "project" to 2,
@@ -34,18 +33,18 @@ val shardByDomain = mapOf(
     "recruiting" to 3,
     "authentication" to 3,
 )
-val lastShard = 4
+val shardCount = 4
 val testShard = providers.gradleProperty("testShard").orNull?.let { value ->
     val (shard, total) = value.split("/").map(String::toInt)
-    require(total == lastShard && shard in 1..lastShard) {
-        "testShard=$value 가 testing.gradle.kts 의 묶음 개수 $lastShard 와 맞지 않습니다."
+    require(total == shardCount && shard in 1..shardCount) {
+        "testShard=$value 가 testing.gradle.kts 의 묶음 개수 $shardCount 와 맞지 않습니다."
     }
     shard
 }
 
 fun shardOf(classFilePath: String): Int {
     val domain = classFilePath.removePrefix("com/umc/product/").substringBefore("/")
-    return shardByDomain[domain] ?: lastShard
+    return shardByDomain[domain] ?: shardCount
 }
 
 tasks.withType<Test>().configureEach {

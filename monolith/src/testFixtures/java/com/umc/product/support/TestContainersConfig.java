@@ -115,7 +115,6 @@ public class TestContainersConfig {
         return DockerImageName.parse(imageName).asCompatibleSubstituteFor("postgres");
     }
 
-    // 컨텍스트마다 마이그레이션을 처음부터 적용하지 않도록 한 번만 적용한 DB를 복제한다.
     // 빈 DB에서 시작하는 마이그레이션 테스트가 있으므로 template1 에는 적용하지 않는다.
     private static String createMigratedTemplate() {
         String databaseName = "migrated_template";
