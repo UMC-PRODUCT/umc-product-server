@@ -23,17 +23,17 @@ val checkSensitiveMainResourcesExcluded by tasks.registering {
     }
 }
 
-// CI 러너마다 묶음 하나를 돌린다(-PtestShard=2/4). 여기 없는 도메인은 마지막 묶음에서 돈다.
+// CI 러너마다 묶음 하나를 돌린다(-PtestShard=2/6). 여기 없는 도메인은 마지막 묶음에서 돈다.
 // 도메인 단위로 나누는 것은 Spring 컨텍스트를 묶음마다 다시 띄우는 일을 줄이기 위해서다.
+// 2026-12-23 CI 실측으로 묶음마다 3~4분이 되게 맞췄다. 한 묶음이 오래 걸리면 도메인을 옮긴다.
 val shardByDomain = mapOf(
-    "test" to 1,
-    "project" to 2,
-    "community" to 3,
-    "global" to 3,
-    "recruiting" to 3,
-    "authentication" to 3,
+    "project" to 1,
+    "community" to 2, "member" to 2, "chat" to 2,
+    "test" to 3, "challenger" to 3,
+    "recruiting" to 4, "blog" to 4, "app" to 4,
+    "authentication" to 5, "global" to 5,
 )
-val shardCount = 4
+val shardCount = 6
 val testShard = providers.gradleProperty("testShard").orNull?.let { value ->
     val (shard, total) = value.split("/").map(String::toInt)
     require(total == shardCount && shard in 1..shardCount) {
