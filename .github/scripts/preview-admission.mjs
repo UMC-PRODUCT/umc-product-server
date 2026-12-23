@@ -1,4 +1,4 @@
-// `preview` 라벨이 붙은 순간에만 자리와 develop 마이그레이션 반영 여부를 판정한다.
+// preview를 처음 배포하기 전에 자리와 develop 마이그레이션 반영 여부를 판정한다.
 // 새 dev 복사는 이때만 일어나므로, 이후 새 커밋 배포에서는 다시 판정하지 않는다.
 
 export const PREVIEW_SLOT_LIMIT = 2;
