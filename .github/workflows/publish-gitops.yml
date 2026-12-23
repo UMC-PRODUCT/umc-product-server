@@ -23,14 +23,23 @@ concurrency:
 permissions:
   contents: read
   packages: write
+  actions: read
 
 env:
   IMAGE: ghcr.io/umc-product/umc-product-server
   INFRA_REPOSITORY: UMC-PRODUCT/umc-product-infra
 
 jobs:
+  # PR CI를 통과한 코드면 바로 끝나고, CI를 기다리지 않고 머지한 코드면 여기서 전체 검증을 한다.
+  validate:
+    name: Full validation
+    uses: ./.github/workflows/full-validation.yml
+
   publish:
     name: Build and publish immutable image
+    needs: validate
+    # validate 안에 건너뛴 job이 있어도 발행하도록 결과를 직접 확인한다.
+    if: ${{ !cancelled() && needs.validate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Preview 발행과 같은 SHA tag를 동시에 쓰지 않는다. 환경별 배포 순서는 상위에서 유지한다.
@@ -101,8 +110,8 @@ jobs:
           distribution: corretto
           cache: gradle
 
-      - name: Validate and build boot JAR
-        run: ./gradlew clean check :app:bootJar
+      - name: Build boot JAR
+        run: ./gradlew :app:bootJar
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -147,7 +156,7 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha
 
       - name: Verify and export registry digest
         id: resolve
@@ -199,6 +208,7 @@ jobs:
     # Helm 렌더를 먼저 통과한 커밋만 infra main에 push하고, 이후 Argo CD가 이를 반영한다.
     name: Update infrastructure main
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # dev/prod/Preview의 infra 갱신을 직렬화하고 대기 중인 다른 배포를 취소하지 않는다.
