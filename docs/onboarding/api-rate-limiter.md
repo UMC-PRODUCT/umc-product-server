@@ -15,6 +15,7 @@ Rate Limiter는 `HandlerInterceptor`로 동작한다.
 - 설정 prefix: `app.api-rate-limit`
 - 기본 활성화: `API_RATE_LIMIT_ENABLED`가 없으면 활성화된다.
 - 비활성화: `API_RATE_LIMIT_ENABLED=false`
+- 테스트 프로필: `application-test.yml`에서 끈다. 요청 제한을 검증하는 통합 테스트는 `app.api-rate-limit.enabled=true`로 켠다.
 
 MVC 인터셉터 실행 순서는 `global/config/InterceptorOrder`의 값으로 정한다. Spring은 어느 configurer에서 몇 번째로 등록했는지와 관계없이 이 값으로 정렬한다.
 
