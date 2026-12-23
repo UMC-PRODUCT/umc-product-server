@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
 
+import org.flywaydb.core.Flyway;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -31,15 +32,13 @@ public class TestContainersConfig {
 
     private static final AtomicInteger DATABASE_SEQUENCE = new AtomicInteger();
 
+    private static final String MIGRATED_TEMPLATE = createMigratedTemplate();
+
     @Bean
     JdbcConnectionDetails postgisConnectionDetails() {
         String databaseName = "test_" + DATABASE_SEQUENCE.incrementAndGet();
-        createDatabase(databaseName);
-        String jdbcUrl = "jdbc:postgresql://%s:%d/%s?loggerLevel=OFF".formatted(
-            POSTGIS_CONTAINER.getHost(),
-            POSTGIS_CONTAINER.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT),
-            databaseName
-        );
+        createDatabase(databaseName, MIGRATED_TEMPLATE);
+        String jdbcUrl = jdbcUrl(databaseName);
         return new JdbcConnectionDetails() {
             @Override
             public String getUsername() {
@@ -94,8 +93,9 @@ public class TestContainersConfig {
 
     private static PostgreSQLContainer<?> startPostgisContainer() {
         // 컨텍스트 캐시마다 Hikari 풀이 따로 생기므로 기본값(100)으로는 연결이 부족해진다.
+        // withCommand 는 Testcontainers 기본 명령의 fsync=off 를 덮어쓰므로 다시 적는다.
         PostgreSQLContainer<?> container = new PostgreSQLContainer<>(POSTGIS_IMAGE)
-            .withCommand("postgres", "-c", "max_connections=300");
+            .withCommand("postgres", "-c", "max_connections=300", "-c", "fsync=off");
         container.start();
         return container;
     }
@@ -115,7 +115,27 @@ public class TestContainersConfig {
         return DockerImageName.parse(imageName).asCompatibleSubstituteFor("postgres");
     }
 
-    private static void createDatabase(String databaseName) {
+    // 컨텍스트마다 마이그레이션을 처음부터 적용하지 않도록 한 번만 적용한 DB를 복제한다.
+    // 빈 DB에서 시작하는 마이그레이션 테스트가 있으므로 template1 에는 적용하지 않는다.
+    private static String createMigratedTemplate() {
+        String databaseName = "migrated_template";
+        createDatabase(databaseName, "template1");
+        Flyway.configure()
+            .dataSource(jdbcUrl(databaseName), POSTGIS_CONTAINER.getUsername(), POSTGIS_CONTAINER.getPassword())
+            .load()
+            .migrate();
+        return databaseName;
+    }
+
+    private static String jdbcUrl(String databaseName) {
+        return "jdbc:postgresql://%s:%d/%s?loggerLevel=OFF".formatted(
+            POSTGIS_CONTAINER.getHost(),
+            POSTGIS_CONTAINER.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT),
+            databaseName
+        );
+    }
+
+    private static void createDatabase(String databaseName, String templateName) {
         try (
             var connection = DriverManager.getConnection(
                 POSTGIS_CONTAINER.getJdbcUrl(),
@@ -124,7 +144,7 @@ public class TestContainersConfig {
             );
             var statement = connection.createStatement()
         ) {
-            statement.execute("CREATE DATABASE " + databaseName);
+            statement.execute("CREATE DATABASE " + databaseName + " TEMPLATE " + templateName);
         } catch (SQLException e) {
             throw new IllegalStateException("테스트 데이터베이스를 생성하지 못했습니다: " + databaseName, e);
         }
