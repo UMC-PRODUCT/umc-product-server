@@ -107,9 +107,9 @@ jobs:
         id: gradle
         uses: ./.github/actions/setup-java-gradle
 
-      # 캐시를 새로 저장할 때는 테스트 의존성도 받아 둔다. PR CI가 이 캐시를 이어 쓴다.
+      # 캐시를 새로 저장할 때는 테스트를 실행하지 않고 의존성만 받아 둔다. PR CI가 이 캐시를 이어 쓴다.
       - name: Build boot JAR
-        run: ./gradlew :app:bootJar ${{ steps.gradle.outputs.cache-hit != 'true' && 'testClasses' || '' }}
+        run: ./gradlew :app:bootJar ${{ steps.gradle.outputs.cache-hit != 'true' && 'test --test-dry-run' || '' }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

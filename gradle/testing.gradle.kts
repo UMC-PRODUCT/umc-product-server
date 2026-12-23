@@ -25,7 +25,7 @@ val checkSensitiveMainResourcesExcluded by tasks.registering {
 
 // CI 러너마다 묶음 하나를 돌린다(-PtestShard=2/6). 여기 없는 도메인은 마지막 묶음에서 돈다.
 // 도메인 단위로 나누는 것은 Spring 컨텍스트를 묶음마다 다시 띄우는 일을 줄이기 위해서다.
-// 2026-12-23 CI 실측으로 테스트 시간이 묶음마다 3~4분이 되게 맞췄다. 한 묶음만 오래 걸리면 도메인을 옮긴다.
+// 2026-12-23 CI 실측으로 컴파일을 뺀 테스트 시간이 묶음마다 3~4분이 되게 맞췄다. 한 묶음만 오래 걸리면 도메인을 옮긴다.
 val shardByDomain = mapOf(
     "project" to 1, "demoday" to 1, "inquiry" to 1,
     "community" to 2, "member" to 2, "chat" to 2, "notification" to 2,
