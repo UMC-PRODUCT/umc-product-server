@@ -103,15 +103,13 @@ jobs:
           echo "image_tag=$image_tag" >> "$GITHUB_OUTPUT"
           echo "release_label=$release_label" >> "$GITHUB_OUTPUT"
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: corretto
-          cache: gradle
+      - name: Set up JDK 21 and the Gradle cache
+        id: gradle
+        uses: ./.github/actions/setup-java-gradle
 
+      # 캐시를 새로 저장할 때는 테스트 의존성도 받아 둔다. PR CI가 이 캐시를 이어 쓴다.
       - name: Build boot JAR
-        run: ./gradlew :app:bootJar
+        run: ./gradlew :app:bootJar ${{ steps.gradle.outputs.cache-hit != 'true' && 'testClasses' || '' }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

@@ -1,0 +1,29 @@
+name: Set up JDK 21 and the Gradle cache
+description: JDK 21을 설치하고 Gradle 의존성 캐시를 복원한다. checkout 뒤에 쓴다.
+
+outputs:
+  cache-hit:
+    description: 이 의존성 구성으로 만든 캐시를 그대로 찾았으면 'true'
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: "21"
+        distribution: corretto
+
+    # setup-java의 cache 옵션은 Gradle 파일이 하나만 바뀌어도 캐시를 통째로 버린다.
+    # 그러면 러너 여러 대가 의존성을 한꺼번에 받다가 Maven Central에서 429로 막힌다.
+    # 키 앞부분과 절대 경로는 setup-java가 만든 캐시를 이어 쓰려고 그 형식에 맞췄다.
+    - name: Restore the Gradle cache
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          /home/runner/.gradle/caches
+          /home/runner/.gradle/wrapper
+        key: setup-java-Linux-x64-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
+        restore-keys: setup-java-Linux-x64-gradle-
