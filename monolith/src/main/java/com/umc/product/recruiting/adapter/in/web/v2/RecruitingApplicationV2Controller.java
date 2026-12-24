@@ -48,6 +48,7 @@ public class RecruitingApplicationV2Controller {
 
             - 공고 ID는 회차 ID입니다.
             - 다른 학교 공고는 404가 아니라 `NOT_MY_SCHOOL` 사유로 응답합니다.
+            - 한 기수에는 한 번만 지원합니다. 같은 기수 다른 회차(추가 모집 포함)에 제출한 지원서가 있으면 결과(진행 중·불합격·합격)와 상관없이 `ACTIVE_IN_GISU` 사유입니다.
             - 사유별 판정 순서와 제출 때 나는 오류 코드는 응답 `reasons` 설명에 있습니다.
 
             | 상황 | 상태 | 오류 코드 |

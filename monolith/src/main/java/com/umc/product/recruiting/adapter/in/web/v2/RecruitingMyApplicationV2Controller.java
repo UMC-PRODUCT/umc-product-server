@@ -39,8 +39,19 @@ public class RecruitingMyApplicationV2Controller {
             - 기수·학교와 상관없이 내가 제출한 지원서를 모두 담습니다. v1로 낸 지원서, 지난 기수, 전학 전 학교 지원서도 들어갑니다.
             - 작성 중·철회 지원서와 지워진 회차의 지원서는 뺍니다.
             - 학교는 지원한 회차의 학교입니다. 회원의 지금 학교, 학교의 기수 참여·지부 배정과 상관없습니다.
-            - 결과(`result`)는 `PENDING`(발표 전) · `DOCUMENT_PASSED`(서류합격) · `ACCEPTED`(합격) · `REJECTED`(불합격)입니다. 판정은 그 결과의 발표 시각 전까지 숨기고, 최종 판정은 최종 발표 전까지 서류합격으로만 보입니다. 공고 칩(`noticeStatus`)은 공고 탭의 마감 판정과 같습니다.
+            - 결과(`result`)는 `PENDING`(발표 전) · `DOCUMENT_PASSED`(서류합격) · `ACCEPTED`(합격) · `REJECTED`(불합격)입니다. 판정은 그 결과의 발표 시각 전까지 숨기고, 최종 판정은 최종 발표 전까지 서류합격으로만 보입니다(아래 표). 모르는 값은 `PENDING`처럼 보여 주세요.
+            - 공고 칩(`noticeStatus`)은 공고 탭의 마감 판정과 같습니다.
             - 정렬은 제출 시각 내림차순, 같으면 지원서 ID 내림차순, 제출 시각이 없으면 맨 뒤입니다.
+
+            | 운영진 판정 | 서류 발표 전 | 서류 발표 뒤 ~ 최종 발표 전 | 최종 발표 뒤 |
+            |---|---|---|---|
+            | 판정 전 | `PENDING` | `PENDING` | `PENDING` |
+            | 서류 불합격 | `PENDING` | `REJECTED` | `REJECTED` |
+            | 서류 통과(면접 배정 · 면접 생략) | `PENDING` | `DOCUMENT_PASSED` | `DOCUMENT_PASSED` |
+            | 최종 불합격 | `PENDING` | `DOCUMENT_PASSED` | `REJECTED` |
+            | 최종 합격 | `PENDING` | `DOCUMENT_PASSED` | `ACCEPTED` |
+
+            발표 시각 정각부터 발표 뒤입니다. 발표 시각이 비어 있는 회차는 그 결과를 계속 숨깁니다.
 
             | 상황 | 상태 | 오류 코드 |
             |---|---|---|
@@ -69,6 +80,7 @@ public class RecruitingMyApplicationV2Controller {
             - 공고가 지금 진행 중·마감 탭에 보이지 않아도(지난 기수, 전학 전 학교, 고르지 않은 진행 중 공고) 조회합니다.
             - 공고 본문(`notice`)은 공고 본문 조회와 같은 모양이고 값은 지금 회차 값입니다.
             - 지원 파트(`appliedTrack`)는 1지망이고, 합격 파트는 주지 않습니다.
+            - 결과(`result`)는 내 지원서 목록과 같은 값과 규칙입니다(`PENDING` · `DOCUMENT_PASSED` · `ACCEPTED` · `REJECTED`).
             - 없는 지원서와 남의 지원서를 구분하지 않고 같은 404로 응답합니다.
 
             | 상황 | 상태 | 오류 코드 |

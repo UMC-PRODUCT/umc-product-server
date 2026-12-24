@@ -24,6 +24,7 @@ import com.umc.product.recruiting.domain.RecruitingNoticeStatus;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -94,6 +95,7 @@ public class RecruitingNoticeV2Controller {
     }
 
     @Public
+    @SecurityRequirements
     @GetMapping("/public")
     @Operation(
         operationId = "RECRUITING-NOTICE-205",
@@ -107,12 +109,14 @@ public class RecruitingNoticeV2Controller {
             - 공고 상세는 없습니다. 카드를 누르면 로그인을 안내합니다.
             - `page`는 1부터입니다. 범위를 넘으면 가장 가까운 페이지(1 또는 마지막)를 돌려주고, 실제 페이지를 `page`에 담습니다.
             - 기수 사이 공백기면 `generation`이 `null`이고 `notices`가 빈 배열입니다.
+            - 숫자(`generation`·`page`·`totalPages`·`noticeId`)는 공통 규칙대로 JSON 문자열입니다(예: `"page": "1"`).
 
             | 상황 | 상태 | 오류 코드 |
             |---|---|---|
             | 공고가 있음 | 200 | - |
-            | 공고가 없음 | 200 (`notices: []`, `totalPages: 0`, `page: 1`) | - |
-            | `status`가 없거나 `OPEN`·`CLOSED`가 아님 | 400 | 요청 검증 오류 |
+            | 공고가 없음 | 200 (`notices: []`, `page: "1"`, `totalPages: "0"`) | - |
+            | 범위를 넘는 `page`(0, 음수, 마지막보다 큼) | 200 (가장 가까운 페이지) | - |
+            | `status`가 없거나 `OPEN`·`CLOSED`가 아님, `page`가 정수가 아님 | 400 | `COMMON-400` |
             | 학교 로고 열람 주소를 만들지 못함 | 500 | `STORAGE-0009` |
             """
     )
