@@ -210,36 +210,21 @@ public class RecruitingApplication extends BaseEntity {
         recordStatusChange(memberId, null);
     }
 
-    public boolean allowsReapplication() {
-        return !blocksReapplication();
-    }
-
-    public boolean blocksReapplication() {
-        return status.blocksReapplication();
-    }
-
     /**
-     * 지금 이 지원서가 같은 기수의 다른 지원을 막는지 본다.
-     * 서류·최종 불합격은 그 결과의 발표 전까지 막고(결과를 짐작하지 못하게),
-     * 접수가 끝난 회차에 남은 작성 중 지원서는 막지 않는다(v2에는 철회가 없어 풀 방법이 없으므로).
+     * 제출한 지원서인지 본다. 작성 중·철회는 제출하지 않은 것으로 본다({@link RecruitingApplicationState#from}).
+     * 같은 기수에는 한 번만 지원하므로 제출한 지원서는 결과와 상관없이 같은 기수의 다른 지원을 막는다.
      */
-    public boolean blocksReapplicationAt(Instant currentTime) {
-        return switch (status) {
-            case DRAFT -> !round.isClosedAt(currentTime);
-            case DOCUMENT_FAILED -> !round.isDocumentResultPublishedAt(currentTime);
-            case FINAL_FAILED -> !round.isFinalResultPublishedAt(currentTime);
-            default -> status.blocksReapplication();
-        };
+    public boolean isSubmitted() {
+        return RecruitingApplicationState.from(status) == RecruitingApplicationState.SUBMITTED;
     }
 
     /**
      * 내 지원서 화면에 보이는지 본다. 본인이 제출한 지원서이고 회차가 지워지지 않았을 때만 보인다.
-     * 작성 중·철회 지원서는 지원자에게 없는 것으로 본다({@link RecruitingApplicationState#from}).
      */
     public boolean isShownToApplicant(Long memberId) {
         return memberId != null
             && memberId.equals(applicantMemberId)
-            && RecruitingApplicationState.from(status) == RecruitingApplicationState.SUBMITTED
+            && isSubmitted()
             && !round.isDeleted();
     }
 

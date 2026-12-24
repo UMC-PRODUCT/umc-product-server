@@ -334,6 +334,36 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("정규 모집 불합격이 발표된 뒤에도 같은 기수 추가 모집에는 지원할 수 없고 409 RECRUITING-0303이다")
+    void rejectedApplicantCannotApplyToAdditionalRoundOfSameGisu() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture regular = saveNotice(now.minus(Duration.ofDays(30)));
+        RecruitingApplication rejected = saveSubmittedApplication(regular.notice(), memberId);
+        rejected.failDocument(FORM_OWNER_ID, "서류 불합격");
+        saveApplicationPort.save(rejected);
+        RecruitingRound additionalRound = RecruitingRound.createAdditional(
+            regular.notice().getRound().getSeason(),
+            1,
+            "11기 추가모집 1차"
+        );
+        NoticeFixture additional = saveNotice(additionalRound, now.minus(Duration.ofDays(1)));
+
+        // when & then
+        perform(get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(additional.noticeId())), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canApply").value(false))
+            .andExpect(jsonPath("$.result.reasons.length()").value(1))
+            .andExpect(jsonPath("$.result.reasons[0]").value("ACTIVE_IN_GISU"));
+        perform(submitRequest(additional, requiredAnswers(additional)), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0303"));
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL))
+            .extracting(RecruitingApplication::getId)
+            .containsExactly(rejected.getId());
+    }
+
+    @Test
     @DisplayName("제출한 지원자가 유예 뒤 다시 내면 마감이 아니라 409 RECRUITING-0301이다")
     void resubmissionAfterClosingGraceIsAlreadyApplied() throws Exception {
         // given
@@ -475,6 +505,11 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
      * 면접 기간은 서류 마감 사흘 뒤부터 이틀(한국 시간 자정 기준)이다.
      */
     private NoticeFixture saveNotice(Instant documentStartAt) {
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        return saveNotice(RecruitingRound.createRegular(season, "11기 본모집"), documentStartAt);
+    }
+
+    private NoticeFixture saveNotice(RecruitingRound round, Instant documentStartAt) {
         Long formId = manageFormUseCase.createDraft(CreateDraftFormCommand.builder()
             .createdMemberId(FORM_OWNER_ID)
             .title("지원서")
@@ -497,8 +532,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         LocalDate interviewDate = LocalDate.ofInstant(documentEndAt, KOREA_ZONE).plusDays(3);
         Instant interviewStartAt = interviewDate.atStartOfDay(KOREA_ZONE).toInstant();
         Instant interviewEndAt = interviewDate.plusDays(2).atStartOfDay(KOREA_ZONE).toInstant();
-        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
-        RecruitingRound round = RecruitingRound.createRegular(season, "11기 본모집", RecruitingRoundConfiguration.of(
+        round.updateConfiguration(RecruitingRoundConfiguration.of(
             List.of(TRACK, OTHER_TRACK),
             false,
             documentStartAt,
@@ -511,7 +545,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
             null,
             "공고 본문",
             null
-        ));
+        ), false);
         round.open();
         RecruitingRound savedRound = saveRoundPort.save(round);
         RecruitingApplicationForm form = RecruitingApplicationForm.create(savedRound, formId);

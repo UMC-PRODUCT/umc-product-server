@@ -14,7 +14,8 @@ import com.umc.product.recruiting.domain.enums.RecruitingIneligibleReason;
 /**
  * 공고 하나에 지금 지원할 수 있는지 판단한다. 사유를 판정 순서대로 모두 모은다.
  * <p>
- * 접수 기간은 회차가, 막는 상태와 발표 전 숨김은 지원서가 판단한다. 같은 사람의 지원서인지는 조회 쿼리가 이미 걸러서 넘긴다.
+ * 접수 기간은 회차가, 제출했는지는 지원서가 판단한다. 같은 사람의 지원서인지는 조회 쿼리가 이미 걸러서 넘긴다.
+ * 같은 기수에는 한 번만 지원한다. 다른 회차에 제출한 지원서는 결과(진행 중·불합격·합격)와 상관없이 막는다.
  * 이 공고(같은 회차)의 지원서는 {@code ALREADY_APPLIED}로만 세고,
  * 같은 기수 사유({@code ACTIVE_IN_OTHER_SCHOOL}·{@code ACTIVE_IN_GISU})에서는 뺀다.
  */
@@ -41,9 +42,9 @@ public final class RecruitingApplicationEligibilityPolicy {
         List<RecruitingApplication> sameRound = applicationsInGisu.stream()
             .filter(application -> isOfRound(application, round))
             .toList();
-        List<RecruitingApplication> blocking = applicationsInGisu.stream()
+        List<RecruitingApplication> submittedInOtherRounds = applicationsInGisu.stream()
             .filter(application -> !isOfRound(application, round))
-            .filter(application -> application.blocksReapplicationAt(currentTime))
+            .filter(RecruitingApplication::isSubmitted)
             .toList();
 
         Set<RecruitingIneligibleReason> reasons = EnumSet.noneOf(RecruitingIneligibleReason.class);
@@ -56,16 +57,15 @@ public final class RecruitingApplicationEligibilityPolicy {
         if (!notice.isAcceptingAt(currentTime, closingGrace)) {
             reasons.add(RecruitingIneligibleReason.APPLICATION_CLOSED);
         }
-        if (blocking.stream().anyMatch(application -> !isOfSchool(application, schoolIdOf(round)))) {
+        if (submittedInOtherRounds.stream().anyMatch(application -> !isOfSchool(application, schoolIdOf(round)))) {
             reasons.add(RecruitingIneligibleReason.ACTIVE_IN_OTHER_SCHOOL);
         }
-        if (!blocking.isEmpty()) {
+        if (!submittedInOtherRounds.isEmpty()) {
             reasons.add(RecruitingIneligibleReason.ACTIVE_IN_GISU);
         }
 
         Optional<RecruitingApplication> submitted = sameRound.stream()
-            .filter(application -> RecruitingApplicationState.from(application.getStatus())
-                == RecruitingApplicationState.SUBMITTED)
+            .filter(RecruitingApplication::isSubmitted)
             .findFirst();
         return new RecruitingApplicationEligibility(
             submitted.isPresent() ? RecruitingApplicationState.SUBMITTED : RecruitingApplicationState.NONE,
