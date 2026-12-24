@@ -233,7 +233,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 | `RECRUITING-NOTICE-205` | `GET /api/v2/recruiting/notices/public?status=OPEN\|CLOSED&page=` | 로그인 없이(`@Public`) 오늘 기수 전체 학교 공고 카드를 6개씩. 진행 중은 학교마다 `/open`과 같은 1건을 서류 마감 임박순, 마감은 최근 마감순. `page`·`totalPages`, 범위를 넘으면 가장 가까운 페이지 |
 
 - 기수 사이 공백기에는 `generation`이 `null`이고 공고는 비어 있다.
-- 비로그인 목록은 로그인 탭과 같은 판정 규칙을 쓴다. `RecruitingNoticeV2Finder`가 규칙(`selectOpenRound`·`selectClosedRounds`)을 조회와 나눠 두고, 기수 전체 공고를 한 번에 읽어(`listActiveByGisuId`) 시즌마다 같은 규칙을 적용한다. 공고 상세는 없다(시안에서 카드를 누르면 로그인 안내).
+- 비로그인 목록은 로그인 탭과 같은 판정 규칙을 쓴다. `RecruitingNoticeV2Finder`가 규칙(`openRoundsOf`·`closedRoundsOf`)을 조회와 나눠 두고, 기수 전체 공고를 한 번에 읽어(`listActiveByGisuId`) 시즌마다 같은 규칙을 적용한다. 한 학교에 진행 중 공고가 여러 건일 때의 경고 로그는 로그인 탭에서만 남긴다(비로그인 목록은 요청마다 모든 학교를 보므로). 공고 상세는 없다(시안에서 카드를 누르면 로그인 안내).
 - 비로그인 목록의 쿼리는 학교·공고 수와 상관없이 기수 · 공고 · 학교 상세(학교 · 링크) 4개다. 그 페이지에 로고가 있으면 파일 1개가 더해진다. 페이지는 판정 규칙을 SQL로 옮기지 않으려고 메모리에서 자른다(한 기수 공고는 학교 수 × 회차 수).
 - 마감은 `RecruitingRound.isClosedAt(now)`가 판정한다. 회차 상태가 `CLOSED`이거나 서류 접수 종료 시각이 지났으면 마감이다.
 - 표시 순서는 `RecruitingRound.DISPLAY_ORDER`(정규 먼저 → 차수 번호 → ID)다.

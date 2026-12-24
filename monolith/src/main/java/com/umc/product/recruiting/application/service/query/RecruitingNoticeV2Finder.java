@@ -47,14 +47,22 @@ public class RecruitingNoticeV2Finder {
      * 시즌에서 지금 접수 중인 공고 1건. 여러 건이면 먼저 만든 공고를 고른다.
      */
     public Optional<RecruitingRound> findOpenRound(RecruitingSeason season, Instant now) {
-        return selectOpenRound(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
+        List<RecruitingRound> openRounds = openRoundsOf(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
+        if (openRounds.size() > 1) {
+            log.warn(
+                "진행 중인 리크루팅 공고가 여러 건이라 먼저 만든 공고를 보여줍니다. seasonId={}, roundIds={}",
+                season.getId(),
+                openRounds.stream().map(RecruitingRound::getId).toList()
+            );
+        }
+        return openRounds.stream().findFirst();
     }
 
     /**
      * 시즌에서 마감된 공고(초안 제외)를 표시 순서대로.
      */
     public List<RecruitingRound> listClosedRounds(RecruitingSeason season, Instant now) {
-        return selectClosedRounds(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
+        return closedRoundsOf(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
     }
 
     /**
@@ -67,40 +75,34 @@ public class RecruitingNoticeV2Finder {
             .collect(Collectors.groupingBy(form -> form.getRound().getSeason().getId()));
         return switch (status) {
             case OPEN -> noticesBySeason.values().stream()
-                .flatMap(seasonNotices -> selectOpenRound(seasonNotices, now).stream())
+                .flatMap(seasonNotices -> openRoundsOf(seasonNotices, now).stream().limit(1))
                 .sorted(CLOSING_SOONEST)
                 .toList();
             case CLOSED -> noticesBySeason.values().stream()
-                .flatMap(seasonNotices -> selectClosedRounds(seasonNotices, now).stream())
+                .flatMap(seasonNotices -> closedRoundsOf(seasonNotices, now).stream())
                 .sorted(CLOSED_MOST_RECENTLY)
                 .toList();
         };
     }
 
     /**
-     * 한 시즌의 공고 중 지금 접수 중인 1건을 고른다. 여러 건이면 먼저 만든 공고를 고른다.
-     * 이미 읽어 온 공고에 같은 규칙을 쓰려고 조회와 나눴다. 공고는 모두 같은 시즌이어야 한다.
+     * 한 시즌의 공고 중 지금 접수 중인 공고를 먼저 만든 순서로. 탭에는 첫 공고만 보인다.
+     * 이미 읽어 온 공고에도 같은 규칙을 쓰려고 조회와 나눴다. 공고는 모두 같은 시즌이어야 한다.
+     * 여러 건일 때 남기는 경고는 자기 학교만 보는 로그인 탭({@link #findOpenRound})에서만 남긴다.
+     * 비로그인 목록은 요청마다 모든 학교를 보므로 여기서 남기면 방문마다 쌓인다.
      */
-    public Optional<RecruitingRound> selectOpenRound(List<RecruitingApplicationForm> seasonNotices, Instant now) {
-        List<RecruitingRound> openRounds = seasonNotices.stream()
+    private List<RecruitingRound> openRoundsOf(List<RecruitingApplicationForm> seasonNotices, Instant now) {
+        return seasonNotices.stream()
             .filter(form -> form.isAcceptingAt(now))
             .map(RecruitingApplicationForm::getRound)
             .sorted(RecruitingRound.EARLIEST_CREATED)
             .toList();
-        if (openRounds.size() > 1) {
-            log.warn(
-                "진행 중인 리크루팅 공고가 여러 건이라 먼저 만든 공고를 보여줍니다. seasonId={}, roundIds={}",
-                openRounds.get(0).getSeason().getId(),
-                openRounds.stream().map(RecruitingRound::getId).toList()
-            );
-        }
-        return openRounds.stream().findFirst();
     }
 
     /**
      * 한 시즌의 공고 중 마감된 공고(초안 제외)를 표시 순서대로 고른다.
      */
-    public List<RecruitingRound> selectClosedRounds(List<RecruitingApplicationForm> seasonNotices, Instant now) {
+    private List<RecruitingRound> closedRoundsOf(List<RecruitingApplicationForm> seasonNotices, Instant now) {
         return seasonNotices.stream()
             .filter(RecruitingNoticeV2Finder::isPublished)
             .map(RecruitingApplicationForm::getRound)

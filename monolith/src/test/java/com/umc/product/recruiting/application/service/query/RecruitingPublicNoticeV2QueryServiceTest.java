@@ -23,6 +23,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
@@ -39,7 +41,7 @@ import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingRoundConfiguration;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 @DisplayName("RecruitingPublicNoticeV2QueryService 비로그인 공고 목록")
 class RecruitingPublicNoticeV2QueryServiceTest {
 
@@ -69,8 +71,8 @@ class RecruitingPublicNoticeV2QueryServiceTest {
     }
 
     @Test
-    @DisplayName("진행 중은 학교마다 로그인 탭이 고르는 1건만 서류 마감이 가까운 순으로 담고, 마감·초안·시작 전 공고는 뺀다")
-    void listsOneOpenNoticePerSchoolClosingSoonestFirst() {
+    @DisplayName("진행 중은 학교마다 로그인 탭이 고르는 1건만 서류 마감이 가까운 순으로 담고, 마감·초안·시작 전 공고는 빼며, 여러 건이어도 경고 로그를 남기지 않는다")
+    void listsOneOpenNoticePerSchoolClosingSoonestFirst(CapturedOutput output) {
         // given
         givenCurrentGisu();
         RecruitingSeason a = season(100L, 10L);
@@ -94,6 +96,7 @@ class RecruitingPublicNoticeV2QueryServiceTest {
             .containsExactly("나대학교", "가대학교");
         assertThat(result.page()).isEqualTo(1);
         assertThat(result.totalPages()).isEqualTo(1);
+        assertThat(output).doesNotContain("진행 중인 리크루팅 공고가 여러 건");
     }
 
     @Test
