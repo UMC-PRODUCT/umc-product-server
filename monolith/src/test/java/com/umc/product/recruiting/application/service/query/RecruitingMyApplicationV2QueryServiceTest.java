@@ -41,7 +41,7 @@ class RecruitingMyApplicationV2QueryServiceTest {
         // given
         RecruitingMyApplicationV2QueryService service = new RecruitingMyApplicationV2QueryService(
             applicationReader,
-            new RecruitingApplicationSchoolReader(getSchoolUseCase),
+            new RecruitingSchoolReader(getSchoolUseCase),
             Clock.fixed(RecruitingApplicationFixtures.DURING_APPLICATION, ZoneOffset.UTC)
         );
         given(applicationReader.listShown(APPLICANT_MEMBER_ID)).willReturn(List.of(

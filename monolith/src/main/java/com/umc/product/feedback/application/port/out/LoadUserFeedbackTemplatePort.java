@@ -1,5 +1,6 @@
 package com.umc.product.feedback.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.umc.product.feedback.domain.UserFeedbackTemplate;
@@ -16,6 +17,8 @@ import com.umc.product.feedback.domain.enums.UserFeedbackTargetType;
  * </ul>
  */
 public interface LoadUserFeedbackTemplatePort {
+
+    List<UserFeedbackTemplate> listAllOrderByCreatedAtDesc();
 
     /**
      * context + targetType 조합으로 활성 템플릿을 단건 조회합니다. 없으면 Optional.empty().

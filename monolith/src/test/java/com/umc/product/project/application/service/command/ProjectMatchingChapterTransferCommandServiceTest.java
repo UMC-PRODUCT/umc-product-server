@@ -77,6 +77,8 @@ class ProjectMatchingChapterTransferCommandServiceTest {
     @Mock
     LoadProjectMemberPort loadProjectMemberPort;
     @Mock
+    com.umc.product.project.application.port.out.LoadProjectPort loadProjectPort;
+    @Mock
     ProjectMatchingChapterResolver matchingChapterResolver;
     @Mock
     GetChallengerUseCase getChallengerUseCase;
@@ -185,10 +187,19 @@ class ProjectMatchingChapterTransferCommandServiceTest {
         }
 
         @Test
-        @DisplayName("기획 파트는 CHAPTER_TRANSFER_PART_NOT_ALLOWED")
-        void 기획_파트는_거부() {
+        @DisplayName("기획 파트도 다른 지부 PM을 맡도록 매칭 지부를 옮길 수 있다")
+        void 기획_파트도_이동한다() {
             given(getChallengerUseCase.getActiveByMemberIdAndGisuId(DESIGNER_ID, GISU_ID))
                 .willReturn(challenger(ChallengerPart.PLAN));
+
+            assertThat(sut.transfer(command(GYEONGGI))).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("파트 없는 소속 챌린저는 CHAPTER_TRANSFER_PART_NOT_ALLOWED")
+        void 파트_없으면_거부() {
+            given(getChallengerUseCase.getActiveByMemberIdAndGisuId(DESIGNER_ID, GISU_ID))
+                .willReturn(challenger(null));
 
             assertError(() -> sut.transfer(command(GYEONGGI)), ProjectErrorCode.CHAPTER_TRANSFER_PART_NOT_ALLOWED);
         }
@@ -220,6 +231,15 @@ class ProjectMatchingChapterTransferCommandServiceTest {
             given(loadProjectMemberPort.existsByGisuAndMember(GISU_ID, DESIGNER_ID)).willReturn(true);
 
             assertError(() -> sut.transfer(command(GYEONGGI)), ProjectErrorCode.CHAPTER_TRANSFER_ALREADY_MATCHED);
+        }
+
+        @Test
+        @DisplayName("이미 그 기수 프로젝트의 PM이면 CHAPTER_TRANSFER_ALREADY_MATCHED")
+        void PM이면_거부() {
+            given(loadProjectPort.existsByOwnerAndGisu(DESIGNER_ID, GISU_ID)).willReturn(true);
+
+            assertError(() -> sut.transfer(command(GYEONGGI)), ProjectErrorCode.CHAPTER_TRANSFER_ALREADY_MATCHED);
+            then(saveTransferPort).should(never()).save(any());
         }
 
         @Test
@@ -284,6 +304,17 @@ class ProjectMatchingChapterTransferCommandServiceTest {
 
             assertThat(result.cancelledApplicationCount()).isEqualTo(1);
             assertThat(openRoundRejected.getStatus()).isEqualTo(ProjectApplicationStatus.CANCELLED);
+        }
+
+        @Test
+        @DisplayName("옮긴 지부에서 PM을 맡은 뒤에는 CHAPTER_TRANSFER_ALREADY_MATCHED")
+        void PM을_맡았으면_해제_거부() {
+            ProjectMatchingChapterTransfer transfer = activeTransfer();
+            given(loadTransferPort.getById(10L)).willReturn(transfer);
+            given(loadProjectPort.existsByOwnerAndGisu(DESIGNER_ID, GISU_ID)).willReturn(true);
+
+            assertError(() -> sut.release(releaseCommand()), ProjectErrorCode.CHAPTER_TRANSFER_ALREADY_MATCHED);
+            assertThat(transfer.isActive()).isTrue();
         }
 
         @Test

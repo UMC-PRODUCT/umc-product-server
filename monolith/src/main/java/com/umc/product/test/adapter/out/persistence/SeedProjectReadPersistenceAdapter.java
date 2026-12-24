@@ -78,6 +78,24 @@ public class SeedProjectReadPersistenceAdapter implements SeedProjectReadPort {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<ChallengerPart, Integer> remainingPopulation(Long gisuId, Long chapterId,
+        Collection<Long> seedOwnerIds) {
+        Map<ChallengerPart, Integer> remaining = new EnumMap<>(ChallengerPart.class);
+        for (Object[] row : rows("""
+            SELECT mp.part, mp.participant_count - COALESCE((
+                SELECT sum(ppq.quota) FROM project_part_quota ppq JOIN project p ON p.id = ppq.project_id
+                WHERE p.gisu_id = mp.gisu_id AND p.chapter_id = mp.chapter_id AND p.status = 'IN_PROGRESS'
+                  AND ppq.part = mp.part AND p.product_owner_member_id NOT IN (:ownerIds)), 0)
+            FROM project_matching_population mp
+            WHERE mp.gisu_id = :gisuId AND mp.chapter_id = :chapterId
+            """, Map.of("gisuId", gisuId, "chapterId", chapterId, "ownerIds", seedOwnerIds))) {
+            remaining.put(ChallengerPart.valueOf((String) row[0]), Math.max(0, toInt(row[1])));
+        }
+        return remaining;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<RoundSnapshot> findRoundSnapshot(Long roundId) {
         Instant observedAt = Instant.now();
         List<Object[]> roundRows = rows("""

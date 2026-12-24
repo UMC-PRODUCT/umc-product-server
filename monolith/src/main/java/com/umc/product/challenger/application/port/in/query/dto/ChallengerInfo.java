@@ -20,6 +20,7 @@ public record ChallengerInfo(
     Long gisuId,
     ChallengerPart part,
     boolean infra,
+    boolean projectNonParticipant,
     List<ChallengerPointInfo> challengerPoints,
     Double totalPoints,
     ChallengerStatus challengerStatus
@@ -33,6 +34,7 @@ public record ChallengerInfo(
             .gisuId(challenger.getGisuId())
             .part(challenger.getPart())
             .infra(challenger.isInfra())
+            .projectNonParticipant(challenger.isProjectNonParticipant())
             .build();
     }
 
@@ -47,6 +49,7 @@ public record ChallengerInfo(
             .gisuId(challenger.getGisuId())
             .part(challenger.getPart())
             .infra(challenger.isInfra())
+            .projectNonParticipant(challenger.isProjectNonParticipant())
             .challengerPoints(challengerPoints)
             .totalPoints(totalPoints)
             .challengerStatus(challenger.getStatus())

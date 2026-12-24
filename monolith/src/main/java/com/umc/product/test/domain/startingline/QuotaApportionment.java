@@ -19,6 +19,18 @@ public final class QuotaApportionment {
     }
 
     /**
+     * 봇 인원이 중앙 확정 인원보다 많으면 TO가 확정 인원을 넘어 프로젝트 공개가 막히므로 남은 인원까지만 나눈다.
+     */
+    public static Map<ChallengerPart, Integer> withinPopulation(
+        Map<ChallengerPart, Integer> headcount, Map<ChallengerPart, Integer> remainingPopulation
+    ) {
+        Map<ChallengerPart, Integer> capped = new HashMap<>(headcount);
+        remainingPopulation.forEach((part, remaining) -> capped.computeIfPresent(part,
+            (key, count) -> Math.min(count, remaining)));
+        return capped;
+    }
+
+    /**
      * @return PO별 TO, owners 순서
      */
     public static Map<RosterKey, ProjectQuota> apportion(

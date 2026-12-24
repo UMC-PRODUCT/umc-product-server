@@ -1,9 +1,13 @@
 package com.umc.product.organization.domain;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 import com.umc.product.common.BaseEntity;
 import com.umc.product.organization.domain.vo.GisuPeriod;
+import com.umc.product.organization.exception.OrganizationDomainException;
+import com.umc.product.organization.exception.OrganizationErrorCode;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -31,6 +35,28 @@ public class Gisu extends BaseEntity {
 
     @Column(name = "is_active")
     private boolean isActive;
+
+    private Instant recruitingStartAt;
+    private Instant recruitingEndAt;
+
+    public void configureRecruiting(Instant start, Instant end, Instant now) {
+        if (recruitingStartAt != null && !now.isBefore(recruitingStartAt)
+            && start != null && !start.equals(recruitingStartAt)) {
+            throw new OrganizationDomainException(OrganizationErrorCode.RECRUITING_START_LOCKED);
+        }
+        Instant from = start == null ? recruitingStartAt : start;
+        Instant until = end == null ? recruitingEndAt : end;
+        if (from == null && until == null) {
+            return;
+        }
+        ZoneId korea = ZoneId.of("Asia/Seoul");
+        if (from == null || until == null || !from.isBefore(until) || !until.isBefore(getStartAt())
+            || ChronoUnit.DAYS.between(from.atZone(korea).toLocalDate(), until.atZone(korea).toLocalDate()) >= 25) {
+            throw new OrganizationDomainException(OrganizationErrorCode.INVALID_RECRUITING_PERIOD);
+        }
+        recruitingStartAt = from;
+        recruitingEndAt = until;
+    }
 
     @Embedded
     private GisuPeriod period;

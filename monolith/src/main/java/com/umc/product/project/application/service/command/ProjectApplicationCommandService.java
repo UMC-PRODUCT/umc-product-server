@@ -110,6 +110,11 @@ public class ProjectApplicationCommandService implements
             command.applicantMemberId(), project.getGisuId()
         );
 
+        // 1-a. 프로젝트 참여 여부 체크 - 미참여자로 지정되면 초안 생성 불가
+        if (challenger.projectNonParticipant()) {
+            throw new ProjectDomainException(ProjectErrorCode.PROJECT_APPLICATION_PARTICIPATION_EXCLUDED);
+        }
+
         // 2. 파트 체크 - 이 프로젝트가 내 파트를 모집 중인지
         if (!loadProjectPartQuotaPort.existsByProjectIdAndPart(command.projectId(), challenger.part())) {
             throw new ProjectDomainException(ProjectErrorCode.PROJECT_APPLICATION_PART_NOT_ALLOWED);
@@ -178,7 +183,9 @@ public class ProjectApplicationCommandService implements
         if (application.isSubmitted() && !application.getAppliedMatchingRound().isOpenAt(Instant.now())) {
             throw new ProjectDomainException(ProjectErrorCode.PROJECT_APPLICATION_ROUND_NOT_OPEN);
         }
-        VisibleQuestionScope questionScope = resolveVisibleQuestionScope(application);
+        ChallengerInfo challenger = getChallengerUseCase.getByMemberIdAndGisuId(
+            application.getApplicantMemberId(), application.getApplicationForm().getProject().getGisuId());
+        VisibleQuestionScope questionScope = resolveVisibleQuestionScope(application, challenger.part());
         validateAnswerQuestionIdsAllowed(command.answers(), questionScope.allowedQuestionIds());
 
         if (application.isDraft()) {
@@ -239,7 +246,14 @@ public class ProjectApplicationCommandService implements
             throw new ProjectDomainException(ProjectErrorCode.PROJECT_APPLICATION_DUPLICATE_SUBMISSION);
         }
 
-        VisibleQuestionScope questionScope = resolveVisibleQuestionScope(application);
+        // 프로젝트 참여 여부 체크 — 임시저장 이후 미참여로 지정된 경우를 막는다
+        ChallengerInfo challenger = getChallengerUseCase.getByMemberIdAndGisuId(
+            application.getApplicantMemberId(), application.getApplicationForm().getProject().getGisuId());
+        if (challenger.projectNonParticipant()) {
+            throw new ProjectDomainException(ProjectErrorCode.PROJECT_APPLICATION_PARTICIPATION_EXCLUDED);
+        }
+
+        VisibleQuestionScope questionScope = resolveVisibleQuestionScope(application, challenger.part());
 
         // Form submitDraft — Project 가 계산한 노출 질문 scope 안에서 필수 답변 누락 검증 포함
         manageFormResponseUseCase.submitDraft(
@@ -463,12 +477,8 @@ public class ProjectApplicationCommandService implements
         return application;
     }
 
-    private VisibleQuestionScope resolveVisibleQuestionScope(ProjectApplication application) {
+    private VisibleQuestionScope resolveVisibleQuestionScope(ProjectApplication application, ChallengerPart applicantPart) {
         ProjectApplicationForm applicationForm = application.getApplicationForm();
-        Project project = applicationForm.getProject();
-        ChallengerPart applicantPart = getChallengerUseCase
-            .getByMemberIdAndGisuId(application.getApplicantMemberId(), project.getGisuId())
-            .part();
 
         Map<Long, ProjectApplicationFormPolicy> policyBySectionId =
             loadProjectApplicationFormPolicyPort.listByApplicationFormId(applicationForm.getId()).stream()

@@ -23,6 +23,19 @@ class QuotaApportionmentTest {
     private final RehearsalCast cast = QaCastFixtures.cast();
 
     @Test
+    @DisplayName("봇 인원이 중앙 확정 인원의 남은 자리보다 많으면 남은 자리까지만 나누고, 확정 인원이 없는 파트는 그대로 둔다")
+    void capsHeadcountByRemainingPopulation() {
+        Map<ChallengerPart, Integer> headcount = Map.of(WEB_PRODUCT_ENGINEER, 54, MOBILE_PRODUCT_ENGINEER, 18,
+            DESIGN, 12);
+
+        Map<ChallengerPart, Integer> capped = QuotaApportionment.withinPopulation(headcount,
+            Map.of(WEB_PRODUCT_ENGINEER, 51, MOBILE_PRODUCT_ENGINEER, 30));
+
+        assertThat(capped).containsExactlyInAnyOrderEntriesOf(Map.of(WEB_PRODUCT_ENGINEER, 51,
+            MOBILE_PRODUCT_ENGINEER, 18, DESIGN, 12));
+    }
+
+    @Test
     @DisplayName("지부마다 개발 파트 TO 합계는 매칭 인원 전부이고 프로젝트마다 디자인 1명과 개발 파트 하나다")
     void totalsCoverEveryEngineerAndEveryProjectHasOneDesignerAndOneEngineerPart() {
         for (String chapter : cast.chapters()) {

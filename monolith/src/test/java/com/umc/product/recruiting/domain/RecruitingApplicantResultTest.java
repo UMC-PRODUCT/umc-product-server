@@ -22,19 +22,27 @@ class RecruitingApplicantResultTest {
     private static final Instant DOCUMENT_START = Instant.parse("2026-10-14T00:00:00Z");
     private static final Instant DOCUMENT_END = Instant.parse("2026-10-20T15:00:00Z");
     private static final Instant DOCUMENT_RESULT = Instant.parse("2026-10-22T05:00:00Z");
+    private static final Instant INTERVIEW_START = Instant.parse("2026-10-24T00:00:00Z");
+    private static final Instant INTERVIEW_END = Instant.parse("2026-10-28T15:00:00Z");
     private static final Instant FINAL_RESULT = Instant.parse("2026-10-29T05:00:00Z");
 
     @ParameterizedTest(name = "{0} · {1} → {2}")
     @CsvSource({
+        "SUBMITTED, AT_FINAL_RESULT, PENDING",
         "DOCUMENT_FAILED, BEFORE_DOCUMENT_RESULT, PENDING",
         "DOCUMENT_FAILED, AT_DOCUMENT_RESULT, REJECTED",
-        "FINAL_FAILED, AT_DOCUMENT_RESULT, PENDING",
+        "INTERVIEW_ASSIGNED, BEFORE_DOCUMENT_RESULT, PENDING",
+        "INTERVIEW_ASSIGNED, AT_DOCUMENT_RESULT, DOCUMENT_PASSED",
+        "INTERVIEW_ASSIGNED, AT_FINAL_RESULT, DOCUMENT_PASSED",
+        "INTERVIEW_SKIPPED, AT_DOCUMENT_RESULT, DOCUMENT_PASSED",
+        "FINAL_FAILED, BEFORE_DOCUMENT_RESULT, PENDING",
+        "FINAL_FAILED, BEFORE_FINAL_RESULT, DOCUMENT_PASSED",
         "FINAL_FAILED, AT_FINAL_RESULT, REJECTED",
-        "FINAL_PASSED, AT_DOCUMENT_RESULT, PENDING",
-        "FINAL_PASSED, AT_FINAL_RESULT, ACCEPTED",
-        "INTERVIEW_ASSIGNED, AT_FINAL_RESULT, PENDING"
+        "FINAL_PASSED, BEFORE_DOCUMENT_RESULT, PENDING",
+        "FINAL_PASSED, BEFORE_FINAL_RESULT, DOCUMENT_PASSED",
+        "FINAL_PASSED, AT_FINAL_RESULT, ACCEPTED"
     })
-    @DisplayName("판정은 그 판정의 발표 시각부터 보이고, 발표 시각 정각은 발표 후다")
+    @DisplayName("서류 발표부터 서류 통과는 서류합격으로 보이고, 최종 판정은 최종 발표 시각부터 보인다. 발표 시각 정각은 발표 후다")
     void revealsDecisionFromItsPublishTime(
         RecruitingApplicationStatus status,
         Moment moment,
@@ -90,9 +98,9 @@ class RecruitingApplicantResultTest {
                 DOCUMENT_START,
                 DOCUMENT_END,
                 DOCUMENT_RESULT,
-                false,
-                null,
-                null,
+                true,
+                INTERVIEW_START,
+                INTERVIEW_END,
                 FINAL_RESULT,
                 null,
                 "공고 본문",
@@ -104,6 +112,7 @@ class RecruitingApplicantResultTest {
     enum Moment {
         BEFORE_DOCUMENT_RESULT(DOCUMENT_RESULT.minusSeconds(1)),
         AT_DOCUMENT_RESULT(DOCUMENT_RESULT),
+        BEFORE_FINAL_RESULT(FINAL_RESULT.minusSeconds(1)),
         AT_FINAL_RESULT(FINAL_RESULT);
 
         private final Instant time;

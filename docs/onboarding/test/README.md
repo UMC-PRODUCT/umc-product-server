@@ -17,7 +17,7 @@
 | LLM | 4 | 15 | [llm.md](llm.md) |
 | Maintenance | 8 | 47 | [maintenance.md](maintenance.md) |
 | Member | 21 | 103 | [member.md](member.md) |
-| Notification | 3 | 10 | [notification.md](notification.md) |
+| Notification | 9 | 31 | [notification.md](notification.md) |
 | Organization | 25 | 148 | [organization.md](organization.md) |
 | Project | 37 | 529 | [project.md](project.md) |
 | Recruiting | 78 | 346 | [recruiting.md](recruiting.md) |

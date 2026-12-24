@@ -1,11 +1,15 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -21,6 +26,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.domain.MemberSystemRoleType;
+import com.umc.product.recruiting.application.port.out.RecruitingActivityPartPort;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.ChallengerFixture;
 import com.umc.product.support.fixture.ChallengerRoleFixture;
@@ -49,6 +55,12 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ChallengerRoleFixture roles;
 
+    @Autowired
+    private RecruitingActivityPartPort activityParts;
+
+    @MockitoSpyBean
+    private Clock clock;
+
     private Long gisuId;
 
     private Long adminId;
@@ -65,6 +77,134 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @Test
+    @DisplayName("활동 파트 초안은 주차 없이 저장하고 순서와 버전을 유지한다")
+    void savesActivityPartDraft() throws Exception {
+        String endpoint = activityEndpoint();
+        String draft = """
+            {"revision":"0","curriculums":[{"title":"시니어","workbooks":[
+              {"title":"워크북","missions":[{"title":"미션"}]}
+            ]},{"title":"주니어","workbooks":[]}]}
+            """;
+        var saved = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(draft))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.updatedAt").isNotEmpty())
+            .andExpect(jsonPath("$.result.curriculums[0].title").value("시니어"))
+            .andExpect(jsonPath("$.result.curriculums[0].missionCount").value(1))
+            .andExpect(jsonPath("$.result.curriculums[0].workbooks[0].workbookId").isNotEmpty())
+            .andExpect(jsonPath("$.result.curriculums[1].title").value("주니어")).andReturn();
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(draft))
+            .andExpect(status().isConflict());
+        var result = mapper.readTree(saved.getResponse().getContentAsString()).path("result");
+        var replacement = mapper.createObjectNode().put("revision", result.path("revision").asText());
+        replacement.putArray("curriculums").add(result.path("curriculums").get(1));
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(replacement)))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(endpoint).headers(headers()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.curriculums.length()").value(1))
+            .andExpect(jsonPath("$.result.curriculums[0].curriculumId")
+                .value(result.path("curriculums").get(1).path("curriculumId").asText()));
+    }
+
+    @Test
+    @DisplayName("다른 활동 파트의 커리큘럼 식별자로 항목을 저장할 수 없다")
+    void rejectsCurriculumIdFromAnotherPart() throws Exception {
+        String endpoint = activityEndpoint();
+        var first = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"revision":"0","curriculums":[{"title":"PM 과정","workbooks":[]}]}
+                    """)).andExpect(status().isOk()).andReturn();
+        var curriculum = mapper.readTree(first.getResponse().getContentAsString()).path("result").path("curriculums").get(0);
+        Long otherPartId = activityParts.listByGisuId(gisuId).getLast().partId();
+        var request = mapper.createObjectNode().put("revision", "0");
+        request.putArray("curriculums").add(curriculum);
+        mockMvc.perform(put(path + "/activity-parts/" + otherPartId + "/curriculums")
+                .headers(headers()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CURRICULUM-0041"));
+    }
+
+    @Test
+    @DisplayName("학교 운영진은 활동 파트를 읽을 수 있고 초안을 저장할 수 없다")
+    void schoolStaffCanOnlyReadActivityPart() throws Exception {
+        String endpoint = activityEndpoint();
+        var member = members.일반("activity-part-school");
+        var challenger = challengers.챌린저(member.getId(), ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId);
+        String roleId = roles.학교_회장(challenger.getId(), 1L, gisuId).getId().toString();
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(member.getId());
+
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", roleId))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.canEdit").value(false));
+        mockMvc.perform(put(endpoint).headers(headers()).param("challengerRoleId", roleId)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"revision":"0","curriculums":[]}
+                    """))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("예약한 편집본만 한국 시간 자정부터 읽기 전용 화면에 표시한다")
+    void publishesSnapshotAtKoreanMidnight() throws Exception {
+        String endpoint = activityEndpoint();
+        Instant midnight = Instant.parse("2027-01-10T15:00:00Z");
+        doReturn(midnight.minusNanos(1)).when(clock).instant();
+        var saved = mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"revision":"0","curriculums":[{"title":"공개 버전","workbooks":[]}]}
+                    """))
+            .andExpect(status().isOk()).andReturn();
+        String revision = mapper.readTree(saved.getResponse().getContentAsString()).path("result").path("revision").asText();
+        String request = mapper.writeValueAsString(mapper.createObjectNode().put("revision", revision));
+        for (int retry = 0; retry < 2; retry++) {
+            mockMvc.perform(post(endpoint + "/publish").headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(request))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.revision").value(revision))
+                .andExpect(jsonPath("$.result.effectiveAt").value(midnight.toString()));
+        }
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content("""
+                {"revision":"%s","curriculums":[{"title":"이후 수정","workbooks":[]}]}
+                """.formatted(revision)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.pendingPublication.revision").value(revision));
+
+        var reader = members.일반("activity-part-public-reader");
+        var challenger = challengers.챌린저(reader.getId(), ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId);
+        String roleId = roles.학교_회장(challenger.getId(), 1L, gisuId).getId().toString();
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(reader.getId());
+        doReturn(midnight.minusNanos(1)).when(clock).instant();
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", roleId))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.curriculums").isEmpty())
+            .andExpect(jsonPath("$.result.pendingPublication").doesNotExist());
+        doReturn(midnight).when(clock).instant();
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", roleId))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.curriculums[0].title").value("공개 버전"))
+            .andExpect(jsonPath("$.result.currentPublication.revision").value(revision));
+
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
+        var edited = mockMvc.perform(get(endpoint).headers(headers()))
+            .andExpect(status().isOk()).andReturn();
+        String editedRevision = mapper.readTree(edited.getResponse().getContentAsString())
+            .path("result").path("revision").asText();
+        Instant nextMidnight = midnight.plusSeconds(86_400);
+        mockMvc.perform(post(endpoint + "/publish").headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(mapper.createObjectNode().put("revision", editedRevision))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.effectiveAt").value(nextMidnight.toString()));
+
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(reader.getId());
+        doReturn(nextMidnight.minusNanos(1)).when(clock).instant();
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", roleId))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.curriculums[0].title").value("공개 버전"));
+        doReturn(nextMidnight).when(clock).instant();
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", roleId))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result.curriculums[0].title").value("이후 수정"));
+    }
+
+    private String activityEndpoint() {
+        activityParts.saveAll(gisuId, List.of("PM", "Design"));
+        return path + "/activity-parts/" + activityParts.listByGisuId(gisuId).getFirst().partId() + "/curriculums";
     }
 
     @Test

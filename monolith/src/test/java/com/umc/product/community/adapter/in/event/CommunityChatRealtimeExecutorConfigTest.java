@@ -1,9 +1,11 @@
 package com.umc.product.community.adapter.in.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.BDDMockito.given;
 
 import java.sql.Connection;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
@@ -29,7 +31,7 @@ class CommunityChatRealtimeExecutorConfigTest {
     private Connection connection;
 
     @Test
-    @DisplayName("전송 작업의 큐 대기와 JDBC 연결 획득을 별도로 기록한다")
+    @DisplayName("전송 작업의 큐 대기, 실행 시간, JDBC 연결 획득을 별도로 기록한다")
     void measuresQueueWaitAndJdbcAcquisitionSeparately() throws Exception {
         // given
         given(delegate.getConnection()).willReturn(connection);
@@ -51,6 +53,8 @@ class CommunityChatRealtimeExecutorConfigTest {
 
             // then
             assertThat(registry.get("community.chat.realtime.queue.wait").timer().count()).isEqualTo(1);
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                assertThat(registry.get("community.chat.realtime.execution").timer().count()).isEqualTo(1));
             assertThat(registry.get("community.chat.realtime.jdbc.acquire").timer().count()).isEqualTo(1);
         } finally {
             executor.shutdown();

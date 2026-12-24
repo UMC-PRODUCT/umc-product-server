@@ -34,7 +34,19 @@ class RecruitingGraphQlSurfaceTest {
         "scores",
         "saveRecruitingApplicationEvaluation",
         "availabilityFormResponseId",
-        "csv"
+        "csv",
+        "publicRecruitingRounds",
+        "recruitingApplicationFormStructure",
+        "recruitingApplicationByCredential",
+        "recruitingApplication",
+        "createRecruitingApplicationDraft",
+        "createAnonymousRecruitingApplicationDraft",
+        "updateRecruitingApplicationDraft",
+        "updateAnonymousRecruitingApplication",
+        "submitRecruitingApplication",
+        "submitAnonymousRecruitingApplication",
+        "cancelRecruitingApplication",
+        "cancelAnonymousRecruitingApplication"
     );
 
     @Test
@@ -53,8 +65,6 @@ class RecruitingGraphQlSurfaceTest {
             Map<String, Object> data = result.getData();
             assertThat(fieldNames(data, "Query"))
                 .contains(
-                    "publicRecruitingRounds",
-                    "recruitingApplication",
                     "recruitingRoundGroups",
                     "recruitingRoundTitleAvailable",
                     "recruitingSeasonConfiguration",
@@ -120,14 +130,12 @@ class RecruitingGraphQlSurfaceTest {
                 .isEqualTo("[ChallengerTrack!]!");
             assertThat(fieldType(data, "RecruitingRoundConfiguration", "documentStartAt"))
                 .isEqualTo("Instant!");
-            assertThat(fieldType(data, "RecruitingApplication", "status"))
+            assertThat(fieldType(data, "RecruitingApplicationReview", "status"))
                 .isEqualTo("RecruitingApplicationStatus!");
-            assertThat(fieldType(data, "RecruitingApplication", "registrationStatus"))
+            assertThat(fieldType(data, "RecruitingApplicationReview", "registrationStatus"))
                 .isEqualTo("RecruitingApplicationRegistrationStatus!");
-            assertThat(fieldType(data, "RecruitingApplication", "acceptedTrack"))
+            assertThat(fieldType(data, "RecruitingApplicationReview", "acceptedTrack"))
                 .isEqualTo("ChallengerTrack");
-            assertThat(fieldType(data, "RecruitingPublicApplication", "gisuId")).isEqualTo("ID!");
-            assertThat(fieldType(data, "RecruitingPublicApplication", "roundId")).isEqualTo("ID!");
             assertThat(fieldType(data, "Mutation", "submitRecruitingInterviewAvailability")).isEqualTo("Boolean!");
             assertThat(inputFieldType(data, "SubmitRecruitingInterviewAvailabilityInput", "times")).isEqualTo("[Instant!]!");
             assertThat(inputFieldType(data, "ConfirmRecruitingInterviewScheduleInput", "sessionId")).isEqualTo("ID!");

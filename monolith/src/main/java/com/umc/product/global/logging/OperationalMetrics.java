@@ -18,9 +18,9 @@ import io.micrometer.core.instrument.Timer;
  */
 public class OperationalMetrics {
 
-    private static final String METRIC_EXTERNAL_LATENCY = "operational.external.call.seconds";
+    private static final String METRIC_EXTERNAL_LATENCY = "operational.external.call.duration";
     private static final String METRIC_EXTERNAL_TOTAL = "operational.external.call.total";
-    private static final String METRIC_BATCH_LATENCY = "operational.batch.job.seconds";
+    private static final String METRIC_BATCH_LATENCY = "operational.batch.job.duration";
     private static final String METRIC_BATCH_TOTAL = "operational.batch.job.total";
     private static final String METRIC_BATCH_PROCESSED = "operational.batch.job.processed.total";
     private static final String METRIC_NOTIFICATION_TOTAL = "operational.notification.send.total";

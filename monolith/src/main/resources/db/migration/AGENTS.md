@@ -9,6 +9,10 @@ This directory contains PostgreSQL/PostGIS Flyway migrations. Files are ordered 
 - File names use `VYYYY.MM.DD.HH.MM__snake_case.sql`.
 - Use a descriptive verb phrase after `__`: `create_*`, `add_*`, `alter_*`, `drop_*`, `migrate_*`, `seed_*`, `fix_*`, `restrict_*`.
 - Never reuse a version. Gradle task `checkDuplicateFlywayMigrationVersions` enforces this before tests.
+- A new migration's version must be later than every migration on the base branch, because deployed
+  environments run with `out-of-order=false`. If the base branch gained newer migrations while a PR
+  was open, rename the PR's file to the current time before merging. CI enforces this with
+  `.github/scripts/check-flyway-migration-order.mjs`.
 - Keep data migrations explicit and idempotency-aware where possible.
 - Prefer additive migrations for production data safety. Drops and constraint tightening need clear sequencing.
 - Match application entity changes with a migration in the same work item.

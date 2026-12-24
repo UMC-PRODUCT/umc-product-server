@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -295,13 +296,24 @@ public class RecruitingRound extends BaseEntity {
         Instant currentTime,
         RecruitingApplicationFormStatus localApplicationFormStatus
     ) {
+        return isLocalApplicationPeriodOpenAt(currentTime, localApplicationFormStatus, Duration.ZERO);
+    }
+
+    /**
+     * 접수 종료 시각 뒤 {@code closingGrace}까지도 접수 중으로 본다. 제출만 유예를 받고, 회차 상태가 CLOSED면 유예 없이 마감이다.
+     */
+    public boolean isLocalApplicationPeriodOpenAt(
+        Instant currentTime,
+        RecruitingApplicationFormStatus localApplicationFormStatus,
+        Duration closingGrace
+    ) {
         if (currentTime == null || documentStartAt == null || documentEndAt == null) {
             return false;
         }
         return status == RecruitingRoundStatus.OPEN
             && localApplicationFormStatus == RecruitingApplicationFormStatus.PUBLISHED
             && !currentTime.isBefore(documentStartAt)
-            && currentTime.isBefore(documentEndAt);
+            && currentTime.isBefore(documentEndAt.plus(closingGrace));
     }
 
     /**
