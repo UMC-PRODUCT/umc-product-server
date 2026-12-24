@@ -8,7 +8,7 @@ function hasExactKeys(value, keys) {
         && Object.keys(value).sort().join(",") === [...keys].sort().join(",");
 }
 
-function previewReleasePath(prNumber) {
+export function previewReleasePath(prNumber) {
     if (typeof prNumber !== "string" || !/^[1-9][0-9]*$/.test(prNumber)
         || !Number.isSafeInteger(Number(prNumber)) || prNumber !== String(Number(prNumber))) {
         throw new Error("PR number must be a positive canonical integer string");
