@@ -36,7 +36,7 @@ public class RecruitingSubmittedAnswersV2QueryService implements GetMyRecruiting
     private final GetFormUseCase getFormUseCase;
     private final RecruitingApplicationFormSectionAssembler sectionAssembler;
     private final RecruitingAnswerFileReader fileReader;
-    private final RecruitingApplicationSchoolReader schoolReader;
+    private final RecruitingSchoolReader schoolReader;
     private final RecruitingSubmittedAnswerAssembler answerAssembler;
 
     @Override

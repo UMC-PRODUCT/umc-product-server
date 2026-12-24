@@ -34,7 +34,7 @@ public class RecruitingPublicNoticeV2QueryService implements ListPublicRecruitin
 
     private final GetGisuUseCase getGisuUseCase;
     private final RecruitingNoticeV2Finder noticeFinder;
-    private final RecruitingApplicationSchoolReader schoolReader;
+    private final RecruitingSchoolReader schoolReader;
     private final Clock clock;
 
     @Override

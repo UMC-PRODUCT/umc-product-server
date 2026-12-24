@@ -15,12 +15,12 @@ import com.umc.product.recruiting.domain.RecruitingApplication;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 지원서가 지원한 학교(회차 시즌의 학교)를 학교 마스터에서 읽는다.
- * 회원의 지금 학교, 기수 참여, 지부 배정은 보지 않는다. 학교 행 자체가 없으면 결과에 그 지원서가 없다.
+ * 지원서·공고의 학교(회차 시즌의 학교)를 학교 마스터에서 한 번에 읽는다. 내 지원서와 비로그인 공고 목록이 같이 쓴다.
+ * 회원의 지금 학교, 기수 참여, 지부 배정은 보지 않는다. 학교 행 자체가 없으면 결과에 그 학교(지원서)가 없다.
  */
 @Component
 @RequiredArgsConstructor
-public class RecruitingApplicationSchoolReader {
+public class RecruitingSchoolReader {
 
     private final GetSchoolUseCase getSchoolUseCase;
 
@@ -29,7 +29,7 @@ public class RecruitingApplicationSchoolReader {
      */
     public Map<Long, SchoolDetailInfo> readByApplicationId(Collection<RecruitingApplication> applications) {
         Map<Long, SchoolDetailInfo> schoolById = readBySchoolId(applications.stream()
-            .map(RecruitingApplicationSchoolReader::schoolIdOf)
+            .map(RecruitingSchoolReader::schoolIdOf)
             .collect(Collectors.toSet()));
         return applications.stream()
             .filter(application -> schoolById.containsKey(schoolIdOf(application)))

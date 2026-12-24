@@ -300,7 +300,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 보이는 지원서는 `RecruitingApplication.isShownToApplicant(memberId)`가 판단한다. 본인 지원서이고, 지원자 상태가 `SUBMITTED`(작성 중·철회가 아님)이며, 회차가 지워지지 않았어야 한다. 결과(`RecruitingApplicantResult.of`)를 계산하기 전에 거른다. 그러지 않으면 작성 중·철회 지원서 하나 때문에 목록 전체가 `400 RECRUITING-0300`으로 실패한다.
 - 없는 지원서, 남의 지원서, 작성 중·철회 지원서, 지워진 회차의 지원서는 모두 `404 RECRUITING-0004`로 같은 응답이다. 답변 조회는 지원서에 연결된 form 응답의 ID·폼 ID·응답자가 지원서와 다를 때도 같은 404다(`isAnsweredBy`).
 - 목록은 제출 시각이 늦은 것부터 정렬한다. 제출 시각이 같으면 ID가 큰 것이 먼저이고, 제출 시각이 없으면 맨 뒤다(`RecruitingApplication.NEWEST_SUBMITTED_FIRST`). 공고 칩(`noticeStatus`, `RecruitingNoticeStatus`)은 공고 탭과 같은 `RecruitingRound.isClosedAt(now)`로 `OPEN`·`CLOSED`를 정한다. 공고 값은 지금 회차 값이다.
-- 학교는 지원한 회차 시즌의 `schoolId`로 학교 원장(`GetSchoolUseCase.listDetailsByIds`)을 한 번에 읽는다(`RecruitingApplicationSchoolReader`). 이 조회는 기수 참여(`gisu_school_participation`)·지부 배정을 조건으로 하지 않는다. 그래서 학교가 기수 참여에서 빠지거나 지부 배정이 풀려도 이름과 로고가 그대로 보인다. 회원의 지금 학교도 보지 않으므로 전학한 회원에게도 원래 학교가 보인다. 학교 행 자체가 없으면 학교 이름·로고만 `null`로 두고 지원서는 그대로 보인다.
+- 학교는 지원한 회차 시즌의 `schoolId`로 학교 원장(`GetSchoolUseCase.listDetailsByIds`)을 한 번에 읽는다(`RecruitingSchoolReader`). 이 조회는 기수 참여(`gisu_school_participation`)·지부 배정을 조건으로 하지 않는다. 그래서 학교가 기수 참여에서 빠지거나 지부 배정이 풀려도 이름과 로고가 그대로 보인다. 회원의 지금 학교도 보지 않으므로 전학한 회원에게도 원래 학교가 보인다. 학교 행 자체가 없으면 학교 이름·로고만 `null`로 두고 지원서는 그대로 보인다.
 - 답변의 섹션은 공통 섹션과 지원한 파트(1지망·2지망) 섹션이다(`RecruitingApplicationFormSectionAssembler.assembleFor`). 문항은 지금 활성 문항이 아니라 내가 답한 문항이다(`GetFormUseCase.getFormWithStructureByQuestionIds`). 화면에 나오는 섹션의 답만 파일을 읽고 조립한다. 지원 파트 밖 섹션에 남은 파일은 서명하지 않는다.
 - 답이 하나도 없는 지원서는 form이 모든 섹션을 문항 없이 돌려준다. 그래서 공통·지원 파트 섹션이 빈 채로 나온다. 답이 하나라도 있으면 답한 문항이 없는 섹션은 빠진다. v1·v2 제출은 허용 문항의 빈 답을 저장하므로 실제로는 거의 생기지 않는다. 지금 동작 그대로 둔다.
 - 지워진 선택지는 답할 때 남긴 내용과 `optionId: null`로 준다. 제출 뒤 지운 첨부 파일은 `deleted: true`이고 이름·주소는 `null`이다. 파일은 답 전체에서 ID를 모아 `GetFileUseCase.findAllByIds`로 한 번에 읽는다(`RecruitingAnswerFileReader`).
@@ -310,7 +310,7 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 `RecruitingMyApplicationV2Controller`가 `ListMyRecruitingApplicationsV2UseCase`, `GetMyRecruitingApplicationV2UseCase`, `GetMyRecruitingApplicationAnswersV2UseCase`를 호출한다. `RecruitingMyApplicationV2QueryService`와 `RecruitingSubmittedAnswersV2QueryService`는 순서만 잡는다. 실제 일은 아래 컴포넌트가 나눠 맡는다.
 
 - 보이는 지원서 읽기: `RecruitingMyApplicationReader`
-- 학교 읽기: `RecruitingApplicationSchoolReader`
+- 학교 읽기: `RecruitingSchoolReader`
 - 파일 읽기: `RecruitingAnswerFileReader`
 - 섹션 조립: `RecruitingApplicationFormSectionAssembler`
 - 답 조립: `RecruitingSubmittedAnswerAssembler`

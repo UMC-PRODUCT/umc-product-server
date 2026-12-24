@@ -65,7 +65,7 @@ class RecruitingPublicNoticeV2QueryServiceTest {
         service = new RecruitingPublicNoticeV2QueryService(
             getGisuUseCase,
             new RecruitingNoticeV2Finder(getGisuUseCase, loadApplicationFormPort),
-            new RecruitingApplicationSchoolReader(getSchoolUseCase),
+            new RecruitingSchoolReader(getSchoolUseCase),
             clock
         );
     }

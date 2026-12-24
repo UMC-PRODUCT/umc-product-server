@@ -50,7 +50,7 @@ class RecruitingSubmittedAnswersV2QueryServiceTest {
     @Mock
     RecruitingAnswerFileReader fileReader;
     @Mock
-    RecruitingApplicationSchoolReader schoolReader;
+    RecruitingSchoolReader schoolReader;
     @Mock
     RecruitingSubmittedAnswerAssembler answerAssembler;
 

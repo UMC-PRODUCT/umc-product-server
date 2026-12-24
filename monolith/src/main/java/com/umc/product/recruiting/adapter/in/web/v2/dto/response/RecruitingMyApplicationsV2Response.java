@@ -30,7 +30,7 @@ public record RecruitingMyApplicationsV2Response(
         @Schema(description = "공고 칩. 운영진이 닫았거나 서류 접수 종료 시각이 지났으면 CLOSED")
         RecruitingNoticeStatus noticeStatus,
         @Schema(description = "지원한 공고. 마감된 공고 목록 카드와 같은 모양이고 값은 지금 회차 값")
-        RecruitingClosedNoticesV2Response.Notice notice
+        RecruitingNoticeCardV2Response notice
     ) {
         static Application from(RecruitingMyApplicationV2Info info) {
             return new Application(
@@ -38,7 +38,7 @@ public record RecruitingMyApplicationsV2Response(
                 info.submittedAt(),
                 info.result(),
                 info.noticeStatus(),
-                RecruitingClosedNoticesV2Response.Notice.from(info.notice())
+                RecruitingNoticeCardV2Response.from(info.notice())
             );
         }
     }
