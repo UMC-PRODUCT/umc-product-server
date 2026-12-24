@@ -90,6 +90,36 @@ class RecruitingApplicationFormPersistenceAdapterTest {
         assertThat(Hibernate.isInitialized(forms.get(0).getRound().getSeason())).isTrue();
     }
 
+    @Test
+    @DisplayName("기수의 모든 학교 지원 양식을 회차·시즌까지 한 번에 읽고, 삭제된 회차·다른 기수는 빠진다")
+    void listActiveByGisuId() {
+        RecruitingSeason schoolA = seasonAdapter.save(RecruitingSeason.create(23L, 230L));
+        RecruitingSeason schoolB = seasonAdapter.save(RecruitingSeason.create(23L, 231L));
+        RecruitingSeason otherGisu = seasonAdapter.save(RecruitingSeason.create(24L, 230L));
+        RecruitingRound a = roundAdapter.save(RecruitingRound.createRegular(schoolA, "가 본모집", configuration()));
+        RecruitingRound b = roundAdapter.save(RecruitingRound.createRegular(schoolB, "나 본모집", configuration()));
+        RecruitingRound deleted = roundAdapter.save(
+            RecruitingRound.createAdditional(schoolB, 1, "나 추가모집 1차", configuration()));
+        RecruitingRound other = roundAdapter.save(
+            RecruitingRound.createRegular(otherGisu, "다음 기수 본모집", configuration()));
+        formAdapter.save(RecruitingApplicationForm.create(a, 921L));
+        formAdapter.save(RecruitingApplicationForm.create(b, 922L));
+        formAdapter.save(RecruitingApplicationForm.create(deleted, 923L));
+        formAdapter.save(RecruitingApplicationForm.create(other, 924L));
+        deleted.delete(Instant.parse("2026-08-16T00:00:00Z"));
+        roundAdapter.save(deleted);
+        em.flush();
+        em.clear();
+
+        List<RecruitingApplicationForm> forms = formAdapter.listActiveByGisuId(23L);
+
+        assertThat(forms).extracting(RecruitingApplicationForm::getFormId).containsExactlyInAnyOrder(921L, 922L);
+        assertThat(forms).allSatisfy(form -> {
+            assertThat(Hibernate.isInitialized(form.getRound())).isTrue();
+            assertThat(Hibernate.isInitialized(form.getRound().getSeason())).isTrue();
+        });
+    }
+
     private RecruitingRoundConfiguration configuration() {
         return RecruitingRoundConfiguration.of(
             List.of(ChallengerTrack.PLAN, ChallengerTrack.DESIGN),

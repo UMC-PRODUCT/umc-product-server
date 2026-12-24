@@ -34,4 +34,9 @@ public interface LoadRecruitingApplicationFormPort {
      * 시즌에서 삭제되지 않은 회차의 지원 양식을 회차·시즌과 함께 읽는다. 양식이 없는 회차는 빠진다.
      */
     List<RecruitingApplicationForm> listActiveBySeasonId(Long seasonId);
+
+    /**
+     * 기수의 모든 시즌(학교)에서 삭제되지 않은 회차의 지원 양식을 회차·시즌과 함께 한 번에 읽는다. 순서는 정하지 않는다.
+     */
+    List<RecruitingApplicationForm> listActiveByGisuId(Long gisuId);
 }

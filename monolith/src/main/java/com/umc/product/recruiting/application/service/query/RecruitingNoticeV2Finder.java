@@ -1,8 +1,11 @@
 package com.umc.product.recruiting.application.service.query;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -10,6 +13,7 @@ import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
+import com.umc.product.recruiting.domain.RecruitingNoticeStatus;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
@@ -29,6 +33,13 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class RecruitingNoticeV2Finder {
 
+    private static final Comparator<RecruitingRound> CLOSING_SOONEST = Comparator
+        .comparing(RecruitingRound::getDocumentEndAt, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(RecruitingRound::getId);
+    private static final Comparator<RecruitingRound> CLOSED_MOST_RECENTLY = Comparator
+        .comparing(RecruitingRound::getDocumentEndAt, Comparator.nullsLast(Comparator.<Instant>reverseOrder()))
+        .thenComparing(RecruitingRound::getId, Comparator.reverseOrder());
+
     private final GetGisuUseCase getGisuUseCase;
     private final LoadRecruitingApplicationFormPort loadApplicationFormPort;
 
@@ -44,6 +55,26 @@ public class RecruitingNoticeV2Finder {
      */
     public List<RecruitingRound> listClosedRounds(RecruitingSeason season, Instant now) {
         return selectClosedRounds(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
+    }
+
+    /**
+     * 기수 전체 학교의 공고 중 로그인하지 않은 사람에게 보여 줄 공고. 시즌(학교)마다 로그인 탭과 같은 규칙으로 고른다.
+     * 진행 중은 학교마다 1건을 마감 임박순으로, 마감은 최근 마감순으로 정렬한다. 같으면 회차 ID 순이다.
+     */
+    public List<RecruitingRound> listPublicRounds(Long gisuId, RecruitingNoticeStatus status, Instant now) {
+        Map<Long, List<RecruitingApplicationForm>> noticesBySeason = loadApplicationFormPort.listActiveByGisuId(gisuId)
+            .stream()
+            .collect(Collectors.groupingBy(form -> form.getRound().getSeason().getId()));
+        return switch (status) {
+            case OPEN -> noticesBySeason.values().stream()
+                .flatMap(seasonNotices -> selectOpenRound(seasonNotices, now).stream())
+                .sorted(CLOSING_SOONEST)
+                .toList();
+            case CLOSED -> noticesBySeason.values().stream()
+                .flatMap(seasonNotices -> selectClosedRounds(seasonNotices, now).stream())
+                .sorted(CLOSED_MOST_RECENTLY)
+                .toList();
+        };
     }
 
     /**
