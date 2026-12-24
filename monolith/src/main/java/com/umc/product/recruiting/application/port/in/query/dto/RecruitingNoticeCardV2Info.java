@@ -8,9 +8,10 @@ import com.umc.product.organization.application.port.in.query.dto.school.SchoolD
 import com.umc.product.recruiting.domain.RecruitingRound;
 
 /**
- * 마감된 공고 목록 카드 한 건입니다. 공고 ID는 회차 ID를 씁니다.
+ * 공고 목록 카드 한 건입니다. 마감 공고 목록, 비로그인 공고 목록, 내 지원서 목록이 같은 카드를 씁니다.
+ * 공고 ID는 회차 ID를 씁니다.
  */
-public record RecruitingClosedNoticeV2Info(
+public record RecruitingNoticeCardV2Info(
     Long noticeId,
     String title,
     String schoolName,
@@ -22,8 +23,8 @@ public record RecruitingClosedNoticeV2Info(
     /**
      * 학교 행이 지워져 학교를 찾지 못하면({@code school == null}) 학교 이름·로고만 비운다. 내 지원서 목록이 쓴다.
      */
-    public static RecruitingClosedNoticeV2Info of(RecruitingRound round, SchoolDetailInfo school) {
-        return new RecruitingClosedNoticeV2Info(
+    public static RecruitingNoticeCardV2Info of(RecruitingRound round, SchoolDetailInfo school) {
+        return new RecruitingNoticeCardV2Info(
             round.getId(),
             round.getTitle(),
             school == null ? null : school.schoolName(),

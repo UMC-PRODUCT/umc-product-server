@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.List;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticeV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticesV2Info;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNoticeCardV2Info;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -23,7 +23,7 @@ public record RecruitingClosedNoticesV2Response(
         );
     }
 
-    @Schema(description = "마감된 공고 목록 카드")
+    @Schema(description = "공고 목록 카드. 마감 공고, 비로그인 공고 목록, 내 지원서 목록이 같은 모양을 씁니다")
     public record Notice(
         @Schema(description = "공고 ID. 회차 ID와 같습니다")
         Long noticeId,
@@ -37,7 +37,7 @@ public record RecruitingClosedNoticesV2Response(
         Instant documentStartAt,
         Instant documentEndAt
     ) {
-        public static Notice from(RecruitingClosedNoticeV2Info info) {
+        public static Notice from(RecruitingNoticeCardV2Info info) {
             return new Notice(
                 info.noticeId(),
                 info.title(),

@@ -15,7 +15,7 @@ public record RecruitingMyApplicationV2Info(
     Instant submittedAt,
     RecruitingApplicantResult result,
     RecruitingNoticeStatus noticeStatus,
-    RecruitingClosedNoticeV2Info notice
+    RecruitingNoticeCardV2Info notice
 ) {
 
     /**
@@ -31,7 +31,7 @@ public record RecruitingMyApplicationV2Info(
             application.getSubmittedAt(),
             RecruitingApplicantResult.of(application.getStatus(), application.getRound(), currentTime),
             RecruitingNoticeStatus.of(application.getRound(), currentTime),
-            RecruitingClosedNoticeV2Info.of(application.getRound(), school)
+            RecruitingNoticeCardV2Info.of(application.getRound(), school)
         );
     }
 }

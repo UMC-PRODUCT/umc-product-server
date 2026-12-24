@@ -10,13 +10,13 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
  */
 public record RecruitingClosedNoticesV2Info(
     Long generation,
-    List<RecruitingClosedNoticeV2Info> notices
+    List<RecruitingNoticeCardV2Info> notices
 ) {
     public static RecruitingClosedNoticesV2Info withoutGisu() {
         return new RecruitingClosedNoticesV2Info(null, List.of());
     }
 
-    public static RecruitingClosedNoticesV2Info of(GisuInfo gisu, List<RecruitingClosedNoticeV2Info> notices) {
+    public static RecruitingClosedNoticesV2Info of(GisuInfo gisu, List<RecruitingNoticeCardV2Info> notices) {
         return new RecruitingClosedNoticesV2Info(gisu.generation(), List.copyOf(notices));
     }
 }
