@@ -241,6 +241,26 @@ class RecruitingMyApplicationV2ApiIntegrationTest extends IntegrationTestSupport
     }
 
     @Test
+    @DisplayName("서류 발표 뒤 최종 발표 전에는 최종 합격 판정이 나 있어도 DOCUMENT_PASSED만 준다")
+    void showsDocumentPassedUntilFinalResultIsPublished() throws Exception {
+        // given
+        Long memberId = memberOf("me@test.com", null);
+        RecruitingApplicationForm notice = saveNotice(gisu, schoolFixture.학교().getId(), now.minus(Duration.ofDays(10)));
+        RecruitingApplication judged = submitted(notice, memberId, now.minus(Duration.ofDays(5)));
+        judged.assignInterview(OPERATOR_ID, null);
+        judged.passFinal(OPERATOR_ID, null, TRACK);
+        judged = saveApplication(judged);
+
+        // when & then
+        perform(get(LIST_PATH), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.applications[0].result").value("DOCUMENT_PASSED"));
+        perform(get(DETAIL_PATH, judged.getId()), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.result").value("DOCUMENT_PASSED"));
+    }
+
+    @Test
     @DisplayName("다른 회원의 지원서는 404 RECRUITING-0004다")
     void hidesApplicationOfAnotherMember() throws Exception {
         // given

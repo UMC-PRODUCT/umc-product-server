@@ -6,30 +6,37 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.umc.product.global.security.MemberPrincipal;
 import com.umc.product.global.security.annotation.CurrentMember;
+import com.umc.product.global.security.annotation.Public;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingApplicationFormV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingClosedNoticesV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingNoticeDetailV2Response;
 import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingOpenNoticeV2Response;
+import com.umc.product.recruiting.adapter.in.web.v2.dto.response.RecruitingPublicNoticesV2Response;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationFormV2UseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingNoticeV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.ListPublicRecruitingNoticesV2UseCase;
+import com.umc.product.recruiting.domain.RecruitingNoticeStatus;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v2/recruiting/notices")
 @RequiredArgsConstructor
-@Tag(name = "Recruiting V2 | 모집 공고", description = "로그인한 지원자가 자기 학교의 모집 공고를 조회합니다.")
+@Tag(name = "Recruiting V2 | 모집 공고", description = "로그인한 지원자가 자기 학교의 모집 공고를 조회합니다. 로그인하지 않은 사람은 전체 학교 공고 목록만 봅니다.")
 public class RecruitingNoticeV2Controller {
 
     private final GetRecruitingNoticeV2UseCase getRecruitingNoticeV2UseCase;
     private final GetRecruitingApplicationFormV2UseCase getApplicationFormV2UseCase;
+    private final ListPublicRecruitingNoticesV2UseCase listPublicNoticesUseCase;
     private final Clock clock;
 
     @GetMapping("/open")
@@ -85,6 +92,39 @@ public class RecruitingNoticeV2Controller {
         return RecruitingClosedNoticesV2Response.from(
             getRecruitingNoticeV2UseCase.getClosedNotices(memberPrincipal.getMemberId())
         );
+    }
+
+    @Public
+    @SecurityRequirements
+    @GetMapping("/public")
+    @Operation(
+        operationId = "RECRUITING-NOTICE-205",
+        summary = "비로그인 모집 공고 목록 조회",
+        description = """
+            로그인하지 않은 사람에게 오늘 날짜 기수의 전체 학교 공고를 6개씩 보여 줍니다. 토큰이 없어도 됩니다.
+
+            - `status=OPEN`은 학교마다 `/notices/open`이 고르는 진행 중 공고 1건을 서류 마감이 가까운 순으로 보여 줍니다.
+            - `status=CLOSED`는 `/notices/closed`와 같은 마감 공고(초안 제외)를 서류 마감이 최근인 순으로 보여 줍니다.
+            - 같은 마감 시각이면 공고 ID 순입니다. 정규 모집과 추가 모집을 모두 담습니다.
+            - 공고 상세는 없습니다. 카드를 누르면 로그인을 안내합니다.
+            - `page`는 1부터입니다. 범위를 넘으면 가장 가까운 페이지(1 또는 마지막)를 돌려주고, 실제 페이지를 `page`에 담습니다.
+            - 기수 사이 공백기면 `generation`이 `null`이고 `notices`가 빈 배열입니다.
+            - 숫자(`generation`·`page`·`totalPages`·`noticeId`)는 공통 규칙대로 JSON 문자열입니다(예: `"page": "1"`).
+
+            | 상황 | 상태 | 오류 코드 |
+            |---|---|---|
+            | 공고가 있음 | 200 | - |
+            | 공고가 없음 | 200 (`notices: []`, `page: "1"`, `totalPages: "0"`) | - |
+            | 범위를 넘는 `page`(0, 음수, 마지막보다 큼) | 200 (가장 가까운 페이지) | - |
+            | `status`가 없거나 `OPEN`·`CLOSED`가 아님, `page`가 정수가 아님 | 400 | `COMMON-400` |
+            | 학교 로고 열람 주소를 만들지 못함 | 500 | `STORAGE-0009` |
+            """
+    )
+    public RecruitingPublicNoticesV2Response listPublicNotices(
+        @Parameter(description = "OPEN(진행 중) 또는 CLOSED(마감)", required = true) @RequestParam RecruitingNoticeStatus status,
+        @Parameter(description = "페이지(1부터)") @RequestParam(defaultValue = "1") int page
+    ) {
+        return RecruitingPublicNoticesV2Response.from(listPublicNoticesUseCase.listPublicNotices(status, page));
     }
 
     @GetMapping("/{noticeId}")

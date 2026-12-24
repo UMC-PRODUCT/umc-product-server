@@ -64,4 +64,14 @@ public interface RecruitingApplicationFormJpaRepository extends JpaRepository<Re
         order by round.roundNo asc, round.id asc
         """)
     List<RecruitingApplicationForm> findAllActiveBySeasonId(@Param("seasonId") Long seasonId);
+
+    @Query("""
+        select applicationForm
+        from RecruitingApplicationForm applicationForm
+        join fetch applicationForm.round round
+        join fetch round.season season
+        where season.gisuId = :gisuId
+          and round.deletedAt is null
+        """)
+    List<RecruitingApplicationForm> findAllActiveByGisuId(@Param("gisuId") Long gisuId);
 }

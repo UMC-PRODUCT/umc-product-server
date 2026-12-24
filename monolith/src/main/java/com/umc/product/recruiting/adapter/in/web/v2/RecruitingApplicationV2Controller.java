@@ -48,6 +48,7 @@ public class RecruitingApplicationV2Controller {
 
             - 공고 ID는 회차 ID입니다.
             - 다른 학교 공고는 404가 아니라 `NOT_MY_SCHOOL` 사유로 응답합니다.
+            - 한 기수에는 한 번만 지원합니다. 같은 기수 다른 회차(추가 모집 포함)에 제출한 지원서가 있으면 결과(진행 중·불합격·합격)와 상관없이 `ACTIVE_IN_GISU` 사유입니다.
             - 사유별 판정 순서와 제출 때 나는 오류 코드는 응답 `reasons` 설명에 있습니다.
 
             | 상황 | 상태 | 오류 코드 |
@@ -92,8 +93,8 @@ public class RecruitingApplicationV2Controller {
             | 내 학교 공고가 아님 | 409 | `RECRUITING-0331` |
             | 이 공고에 이미 지원서가 있음 (마감 뒤 다시 낸 경우 포함) | 409 | `RECRUITING-0301` |
             | 마감된 공고 (유예 뒤 도착, 제출 중 운영진이 마감한 경우 포함) | 409 | `RECRUITING-0332` |
-            | 같은 기수 다른 학교에 진행 중인 지원서가 있음 | 409 | `RECRUITING-0302` |
-            | 같은 기수에 진행 중인 지원서가 있음 | 409 | `RECRUITING-0303` |
+            | 같은 기수 다른 학교에 제출한 지원서가 있음 | 409 | `RECRUITING-0302` |
+            | 같은 기수 다른 회차에 제출한 지원서가 있음(불합격·합격 포함) | 409 | `RECRUITING-0303` |
             | 같은 회원이 동시에 두 번 제출, 앞 요청이 처리 중 (나중 요청) | 409 | `RECRUITING-0334` |
             | 같은 회원이 두 번 제출, 앞 요청이 끝남 (나중 요청) | 409 | `RECRUITING-0301` |
             | 운영진 작업과 겹쳐 락 대기 시간(`applicant-lock-timeout`, 기본 10초)을 넘김 | 409 | `RECRUITING-0322` |

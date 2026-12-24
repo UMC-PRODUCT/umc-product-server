@@ -75,6 +75,11 @@ public class RecruitingApplicationFormPersistenceAdapter
     }
 
     @Override
+    public List<RecruitingApplicationForm> listActiveByGisuId(Long gisuId) {
+        return recruitingApplicationFormJpaRepository.findAllActiveByGisuId(gisuId);
+    }
+
+    @Override
     public RecruitingApplicationForm save(RecruitingApplicationForm applicationForm) {
         return recruitingApplicationFormJpaRepository.save(applicationForm);
     }

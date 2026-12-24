@@ -42,10 +42,10 @@ public record RecruitingApplicationEligibilityV2Response(
         | 1 | `NOT_MY_SCHOOL` | 내 학교 공고 아님 | `RECRUITING-0331` | 내 학교의 모집 공고에만 지원할 수 있어요. |
         | 2 | `ALREADY_APPLIED` | 이 공고에 지원서 있음 | `RECRUITING-0301` | 이미 같은 모집 차수에 제출한 지원서가 있어요. |
         | 3 | `APPLICATION_CLOSED` | 접수 기간 아님 | `RECRUITING-0332` | 모집이 마감되어 지원할 수 없어요. |
-        | 4 | `ACTIVE_IN_OTHER_SCHOOL` | 같은 기수 다른 학교에 진행 중인 지원서 | `RECRUITING-0302` \
+        | 4 | `ACTIVE_IN_OTHER_SCHOOL` | 같은 기수 다른 학교에 제출한 지원서 | `RECRUITING-0302` \
         | 같은 기수의 다른 학교 모집에 이미 지원했어요. |
-        | 5 | `ACTIVE_IN_GISU` | 같은 기수에 진행 중인 지원서 | `RECRUITING-0303` \
-        | 진행 중이거나 합격한 지원서가 있어 재지원할 수 없어요. |
+        | 5 | `ACTIVE_IN_GISU` | 같은 기수 다른 회차에 제출한 지원서(결과와 상관없음) | `RECRUITING-0303` \
+        | 같은 기수에 이미 지원했어요. 한 기수에는 한 번만 지원할 수 있어요. |
         """;
 
     public static RecruitingApplicationEligibilityV2Response from(
