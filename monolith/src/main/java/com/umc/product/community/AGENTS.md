@@ -191,6 +191,9 @@ consumer는 이 범위에 없다.
 - Chat message lifecycle invariant는 Chat에 두고 Community는 resource 권한과 mapping을 검증한다.
 - thread 기존 상태 변경 순서는 CommunityThread lock → ACTIVE membership/role 검증 → ChatRoom lock
   → Chat membership/reply/mention/idempotency 재검증 → mutation → projection/outbox다.
+- 메시지 발송만 예외로 검증을 먼저 하고 락을 늦게 잡는다: 값 조회로 thread/ACTIVE/Chat 검증 → CommunityThread lock
+  → ACTIVE 재확인 → 저장 → projection/outbox. ChatRoom lock은 잡지 않는다. 락 전에는 thread와 member를
+  엔티티로 읽지 않는다.
 - REST DTO의 numeric ID/count/offset 변환은 adapter response record에서만 수행하며 global ObjectMapper를
   수정하지 않는다.
 

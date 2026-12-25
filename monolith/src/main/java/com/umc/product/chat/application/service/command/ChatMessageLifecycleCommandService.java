@@ -67,25 +67,27 @@ public class ChatMessageLifecycleCommandService implements
         CreateChatMessageCommand command,
         ChatMessageAttachmentValidation attachmentValidation
     ) {
-        return create(command, attachmentValidation, domainEventPublisher::publish);
+        loadChatRoomPort.getByIdForUpdate(command.roomId());
+        return create(command, attachmentValidation, () -> { }, domainEventPublisher::publish);
     }
 
     @Override
     public ChatMessageMutationResult createWithRealtimeAfterCommit(
         CreateChatMessageCommand command,
-        ChatMessageAttachmentValidation attachmentValidation
+        ChatMessageAttachmentValidation attachmentValidation,
+        Runnable beforeSave
     ) {
-        return create(command, attachmentValidation, publishChatRealtimePort::publishAfterCommit);
+        return create(command, attachmentValidation, beforeSave, publishChatRealtimePort::publishAfterCommit);
     }
 
     private ChatMessageMutationResult create(
         CreateChatMessageCommand command,
         ChatMessageAttachmentValidation attachmentValidation,
+        Runnable beforeSave,
         Consumer<ChatMessageCreatedEvent> publishEvent
     ) {
         Objects.requireNonNull(attachmentValidation, "attachmentValidation");
         String payloadFingerprint = ChatMessagePayloadFingerprint.from(command);
-        loadChatRoomPort.getByIdForUpdate(command.roomId());
         chatRoomAccessPolicy.verifyMember(command.roomId(), command.senderMemberId());
         validateReply(command.roomId(), command.replyToMessageId());
         validateMentions(command.roomId(), command.mentionedMemberIds());
@@ -99,6 +101,7 @@ public class ChatMessageLifecycleCommandService implements
         }
 
         attachmentValidation.validate(command);
+        beforeSave.run();
         Optional<ChatMessage> inserted = saveChatMessagePort.saveIfAbsent(ChatMessage.create(
             command.roomId(),
             command.senderMemberId(),

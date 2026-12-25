@@ -15,6 +15,9 @@ public interface CommunityThreadRepository extends JpaRepository<CommunityThread
 
     Optional<CommunityThread> findByChatRoomId(Long chatRoomId);
 
+    @Query("select thread.chatRoomId from CommunityThread thread where thread.id = :threadId and thread.deletedAt is null")
+    Optional<Long> findActiveChatRoomId(@Param("threadId") Long threadId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select thread from CommunityThread thread where thread.id = :threadId")
     Optional<CommunityThread> findByIdForUpdate(@Param("threadId") Long threadId);

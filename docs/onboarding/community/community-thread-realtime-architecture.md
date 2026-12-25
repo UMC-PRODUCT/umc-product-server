@@ -271,10 +271,12 @@ sequenceDiagram
     W->>W: JWT·rate limit·destination·ACTIVE membership 검증
     W->>C: 허용된 command
     C->>CS: create(command)
-    CS->>DB: CommunityThread lock 및 ACTIVE 멤버 검증
+    CS->>DB: 락 없이 스레드와 ACTIVE 멤버 검증
     CS->>CH: CreateChatMessageCommand
-    CH->>DB: ChatRoom lock 및 ChatMember 검증
+    CH->>DB: ChatMember 검증
     CH->>CH: reply·mention·attachment·payload 검증
+    CH->>CS: 저장 직전 알림
+    CS->>DB: CommunityThread lock 및 ACTIVE 멤버 재확인
     CH->>DB: chat_message INSERT ... ON CONFLICT DO NOTHING
 
     alt 같은 ID와 같은 payload

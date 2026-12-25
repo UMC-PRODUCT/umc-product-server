@@ -72,6 +72,8 @@ class ChatMessageLifecycleCreateServiceTest {
     @Mock
     ChatMessageAttachmentValidation attachmentValidation;
     @Mock
+    Runnable beforeSave;
+    @Mock
     ChatRoomAccessPolicy chatRoomAccessPolicy;
     @Mock
     ChatMessageInfoAssembler chatMessageInfoAssembler;
@@ -85,7 +87,7 @@ class ChatMessageLifecycleCreateServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    @DisplayName("room lock 아래에서 메시지를 한 번만 생성하고 선택한 경로로 발행한다")
+    @DisplayName("검증이 끝난 뒤 메시지를 한 번만 생성하고 선택한 경로로 발행하며, 실시간 경로는 방 락을 잡지 않는다")
     void create_fresh(boolean realtimeAfterCommit) {
         UUID clientMessageId = UUID.fromString("6f2189d2-b356-4cd0-877f-c16558bbca98");
         CreateChatMessageCommand command = text(clientMessageId, List.of(30L, 20L, 30L));
@@ -100,7 +102,7 @@ class ChatMessageLifecycleCreateServiceTest {
         given(chatMessageInfoAssembler.assemble(saved, 10L)).willReturn(info);
 
         ChatMessageMutationResult result = realtimeAfterCommit
-            ? sut.createWithRealtimeAfterCommit(command, attachmentValidation)
+            ? sut.createWithRealtimeAfterCommit(command, attachmentValidation, beforeSave)
             : sut.create(command, attachmentValidation);
 
         assertThat(result.deduplicated()).isFalse();
@@ -123,15 +125,25 @@ class ChatMessageLifecycleCreateServiceTest {
 
         InOrder validationOrder = inOrder(
             attachmentValidation,
+            beforeSave,
             loadChatRoomPort,
             chatRoomAccessPolicy,
             loadChatMemberPort,
             saveChatMessagePort
         );
-        validationOrder.verify(loadChatRoomPort).getByIdForUpdate(1L);
+        if (realtimeAfterCommit) {
+            then(loadChatRoomPort).shouldHaveNoInteractions();
+        } else {
+            validationOrder.verify(loadChatRoomPort).getByIdForUpdate(1L);
+        }
         validationOrder.verify(chatRoomAccessPolicy).verifyMember(1L, 10L);
         validationOrder.verify(loadChatMemberPort).listByRoomId(1L);
         validationOrder.verify(attachmentValidation).validate(command);
+        if (realtimeAfterCommit) {
+            validationOrder.verify(beforeSave).run();
+        } else {
+            then(beforeSave).shouldHaveNoInteractions();
+        }
         validationOrder.verify(saveChatMessagePort).saveIfAbsent(any(ChatMessage.class));
     }
 

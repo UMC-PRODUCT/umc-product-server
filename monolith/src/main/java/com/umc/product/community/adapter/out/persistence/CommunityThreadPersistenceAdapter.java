@@ -66,6 +66,11 @@ public class CommunityThreadPersistenceAdapter implements
     }
 
     @Override
+    public Optional<Long> findActiveChatRoomId(Long threadId) {
+        return threadRepository.findActiveChatRoomId(threadId);
+    }
+
+    @Override
     public Optional<CommunityThread> findByIdForUpdate(Long threadId) {
         return threadRepository.findByIdForUpdate(threadId);
     }
@@ -83,6 +88,11 @@ public class CommunityThreadPersistenceAdapter implements
     @Override
     public Optional<CommunityThreadMember> findByThreadIdAndMemberId(Long threadId, Long memberId) {
         return memberRepository.findByThreadIdAndMemberId(threadId, memberId);
+    }
+
+    @Override
+    public Optional<CommunityThreadMemberState> findState(Long threadId, Long memberId) {
+        return memberRepository.findState(threadId, memberId);
     }
 
     @Override

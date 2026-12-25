@@ -19,6 +19,17 @@ public interface CommunityThreadMemberRepository extends JpaRepository<Community
 
     Optional<CommunityThreadMember> findByThreadIdAndMemberId(Long threadId, Long memberId);
 
+    @Query("""
+        select member.state
+        from CommunityThreadMember member
+        where member.threadId = :threadId
+          and member.memberId = :memberId
+        """)
+    Optional<CommunityThreadMemberState> findState(
+        @Param("threadId") Long threadId,
+        @Param("memberId") Long memberId
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         select member

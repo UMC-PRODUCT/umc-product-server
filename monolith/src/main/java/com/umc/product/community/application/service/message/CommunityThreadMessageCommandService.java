@@ -3,6 +3,7 @@ package com.umc.product.community.application.service.message;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -49,6 +50,7 @@ import com.umc.product.community.application.port.out.thread.SaveCommunityThread
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadMember;
 import com.umc.product.community.domain.enums.CommunityThreadMemberRole;
+import com.umc.product.community.domain.enums.CommunityThreadMemberState;
 import com.umc.product.community.domain.exception.CommunityDomainException;
 import com.umc.product.community.domain.exception.CommunityErrorCode;
 import com.umc.product.global.event.application.port.out.DomainEventPublisher;
@@ -80,10 +82,13 @@ public class CommunityThreadMessageCommandService implements
 
     @Override
     public CommunityThreadMessageMutationInfo create(CreateCommunityThreadMessageCommand command) {
-        CommunityThread thread = loadLockedThread(command.threadId());
-        loadActiveMember(thread.getId(), command.senderMemberId());
+        Long threadId = command.threadId();
+        // 락 전에는 값만 조회한다. 엔티티로 읽으면 락을 잡은 뒤에도 옛 상태가 남는다.
+        Long chatRoomId = loadThreadPort.findActiveChatRoomId(threadId)
+            .orElseThrow(() -> new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND));
+        verifyActiveMember(threadId, command.senderMemberId());
         CreateChatMessageCommand chatCommand = new CreateChatMessageCommand(
-            thread.getChatRoomId(),
+            chatRoomId,
             command.senderMemberId(),
             command.clientMessageId(),
             toChatType(command.type()),
@@ -93,17 +98,23 @@ public class CommunityThreadMessageCommandService implements
             command.replyToMessageId()
         );
         messagePolicy.validateCreate(chatCommand);
+        AtomicReference<CommunityThread> lockedThread = new AtomicReference<>();
         ChatMessageMutationResult result = createChatMessageUseCase.createWithRealtimeAfterCommit(
             chatCommand,
-            messagePolicy::validateAttachments
+            messagePolicy::validateAttachments,
+            () -> {
+                lockedThread.set(loadLockedThread(threadId));
+                verifyActiveMember(threadId, command.senderMemberId());
+            }
         );
         CommunityThreadMessageInfo message = infoAssembler.assemble(
-            thread.getId(), result.message(), command.senderMemberId()
+            threadId, result.message(), command.senderMemberId()
         );
         if (result.deduplicated()) {
             return new CommunityThreadMessageMutationInfo(message, true);
         }
 
+        CommunityThread thread = lockedThread.get();
         ChatMessageInfo created = result.message();
         thread.updateLastMessage(
             created.messageId(),
@@ -113,9 +124,9 @@ public class CommunityThreadMessageCommandService implements
         );
         saveThreadPort.save(thread);
 
-        List<Long> mentionedMemberIds = activeMentions(thread.getId(), command);
+        List<Long> mentionedMemberIds = activeMentions(threadId, command);
         DomainEvent createdFact = CommunityThreadMessageCreatedEvent.of(
-            thread.getId(),
+            threadId,
             created.messageId(),
             command.senderMemberId()
         );
@@ -124,7 +135,7 @@ public class CommunityThreadMessageCommandService implements
             : List.of(
                 createdFact,
                 CommunityThreadMentionedEvent.of(
-                    thread.getId(),
+                    threadId,
                     created.messageId(),
                     command.senderMemberId(),
                     mentionedMemberIds
@@ -243,6 +254,14 @@ public class CommunityThreadMessageCommandService implements
             throw new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND);
         }
         return thread;
+    }
+
+    private void verifyActiveMember(Long threadId, Long memberId) {
+        CommunityThreadMemberState state = loadThreadMemberPort.findState(threadId, memberId)
+            .orElseThrow(() -> new CommunityDomainException(CommunityErrorCode.THREAD_MEMBER_NOT_FOUND));
+        if (state != CommunityThreadMemberState.ACTIVE) {
+            throw new CommunityDomainException(CommunityErrorCode.THREAD_ACCESS_DENIED);
+        }
     }
 
     private CommunityThreadMember loadActiveMember(Long threadId, Long memberId) {
