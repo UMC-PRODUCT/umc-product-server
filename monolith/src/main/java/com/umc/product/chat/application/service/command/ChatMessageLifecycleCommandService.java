@@ -90,18 +90,16 @@ public class ChatMessageLifecycleCommandService implements
         validateReply(command.roomId(), command.replyToMessageId());
         validateMentions(command.roomId(), command.mentionedMemberIds());
 
-        Optional<ChatMessage> existing = loadChatMessagePort
-            .findByRoomIdAndSenderMemberIdAndClientMessageId(
-                command.roomId(),
-                command.senderMemberId(),
-                command.clientMessageId()
-            );
-        if (existing.isPresent()) {
-            return replay(existing.get(), command, payloadFingerprint);
+        if (!command.fileMetadataIds().isEmpty()) {
+            // 이미 보낸 첨부 메시지의 재시도는 지금 첨부 상태와 상관없이 기존 메시지를 돌려준다.
+            Optional<ChatMessage> existing = findExisting(command);
+            if (existing.isPresent()) {
+                return replay(existing.get(), command, payloadFingerprint);
+            }
         }
 
         attachmentValidation.validate(command);
-        ChatMessage saved = saveChatMessagePort.save(ChatMessage.create(
+        Optional<ChatMessage> inserted = saveChatMessagePort.saveIfAbsent(ChatMessage.create(
             command.roomId(),
             command.senderMemberId(),
             command.contentType(),
@@ -111,6 +109,13 @@ public class ChatMessageLifecycleCommandService implements
             command.clientMessageId(),
             payloadFingerprint
         ));
+        if (inserted.isEmpty()) {
+            return replay(findExisting(command).orElseThrow(
+                () -> new ChatDomainException(ChatErrorCode.CHAT_MESSAGE_NOT_FOUND)
+            ), command, payloadFingerprint);
+        }
+
+        ChatMessage saved = inserted.get();
         saveChatMessageMentionPort.saveAll(saved.getId(), command.mentionedMemberIds());
         saveChatMemberPort.bumpLastReadMessageId(
             command.roomId(),
@@ -171,6 +176,14 @@ public class ChatMessageLifecycleCommandService implements
         return new ChatMessageMutationResult(
             chatMessageInfoAssembler.assemble(saved, command.requesterMemberId()),
             false
+        );
+    }
+
+    private Optional<ChatMessage> findExisting(CreateChatMessageCommand command) {
+        return loadChatMessagePort.findByRoomIdAndSenderMemberIdAndClientMessageId(
+            command.roomId(),
+            command.senderMemberId(),
+            command.clientMessageId()
         );
     }
 

@@ -96,9 +96,7 @@ class ChatMessageLifecycleCreateServiceTest {
             ChatMember.of(1L, 20L),
             ChatMember.of(1L, 30L)
         ));
-        given(loadChatMessagePort.findByRoomIdAndSenderMemberIdAndClientMessageId(1L, 10L, clientMessageId))
-            .willReturn(Optional.empty());
-        given(saveChatMessagePort.save(any(ChatMessage.class))).willReturn(saved);
+        given(saveChatMessagePort.saveIfAbsent(any(ChatMessage.class))).willReturn(Optional.of(saved));
         given(chatMessageInfoAssembler.assemble(saved, 10L)).willReturn(info);
 
         ChatMessageMutationResult result = realtimeAfterCommit
@@ -108,7 +106,7 @@ class ChatMessageLifecycleCreateServiceTest {
         assertThat(result.deduplicated()).isFalse();
         assertThat(command.mentionedMemberIds()).containsExactly(20L, 30L);
         ArgumentCaptor<ChatMessage> persisted = ArgumentCaptor.forClass(ChatMessage.class);
-        then(saveChatMessagePort).should().save(persisted.capture());
+        then(saveChatMessagePort).should().saveIfAbsent(persisted.capture());
         assertThat(persisted.getValue().getClientPayloadFingerprint()).hasSize(64);
         then(saveChatMessageMentionPort).should().saveAll(100L, List.of(20L, 30L));
         then(saveChatMemberPort).should().bumpLastReadMessageId(1L, 10L, 100L);
@@ -128,16 +126,13 @@ class ChatMessageLifecycleCreateServiceTest {
             loadChatRoomPort,
             chatRoomAccessPolicy,
             loadChatMemberPort,
-            loadChatMessagePort,
             saveChatMessagePort
         );
         validationOrder.verify(loadChatRoomPort).getByIdForUpdate(1L);
         validationOrder.verify(chatRoomAccessPolicy).verifyMember(1L, 10L);
         validationOrder.verify(loadChatMemberPort).listByRoomId(1L);
-        validationOrder.verify(loadChatMessagePort)
-            .findByRoomIdAndSenderMemberIdAndClientMessageId(1L, 10L, clientMessageId);
         validationOrder.verify(attachmentValidation).validate(command);
-        validationOrder.verify(saveChatMessagePort).save(any(ChatMessage.class));
+        validationOrder.verify(saveChatMessagePort).saveIfAbsent(any(ChatMessage.class));
     }
 
     @Test
@@ -189,6 +184,33 @@ class ChatMessageLifecycleCreateServiceTest {
         then(saveChatMessageMentionPort).shouldHaveNoInteractions();
         then(saveChatMemberPort).shouldHaveNoInteractions();
         then(publishChatRealtimePort).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("이미 저장된 clientMessageId라 저장되지 않으면 기존 메시지를 반환하고 읽음과 이벤트를 만들지 않는다")
+    void create_conflictReturnsExisting() {
+        UUID clientMessageId = UUID.fromString("5c1f1bb0-6f0c-4b0d-9a37-0f3d3a4d2a10");
+        CreateChatMessageCommand command = text(clientMessageId, List.of());
+        ChatMessage existing = savedText(100L, clientMessageId, "본문", null);
+        ReflectionTestUtils.setField(
+            existing,
+            "clientPayloadFingerprint",
+            ChatMessagePayloadFingerprint.from(command)
+        );
+        ChatMessageInfo info = ChatMessageInfo.from(existing);
+        given(saveChatMessagePort.saveIfAbsent(any(ChatMessage.class))).willReturn(Optional.empty());
+        given(loadChatMessagePort.findByRoomIdAndSenderMemberIdAndClientMessageId(1L, 10L, clientMessageId))
+            .willReturn(Optional.of(existing));
+        given(loadChatMessageMentionPort.listMemberIdsByMessageId(100L)).willReturn(List.of());
+        given(chatMessageInfoAssembler.assemble(existing, 10L)).willReturn(info);
+
+        ChatMessageMutationResult result = sut.create(command, attachmentValidation);
+
+        assertThat(result.deduplicated()).isTrue();
+        assertThat(result.message()).isSameAs(info);
+        then(saveChatMessageMentionPort).shouldHaveNoInteractions();
+        then(saveChatMemberPort).shouldHaveNoInteractions();
+        then(domainEventPublisher).shouldHaveNoInteractions();
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.umc.product.chat.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,33 @@ public interface ChatMessageJpaRepository extends JpaRepository<ChatMessage, Lon
         Long roomId,
         Long senderMemberId,
         UUID clientMessageId
+    );
+
+    /**
+     * 유일 제약에 걸리면 예외 없이 저장하지 않는다. 저장한 행을 한 번에 돌려받아 다시 조회하지 않는다.
+     */
+    @Query(value = """
+        INSERT INTO chat_message (
+            room_id, sender_member_id, content_type, content, file_metadata_ids, reply_to_message_id,
+            client_message_id, client_payload_fingerprint, created_at, updated_at
+        )
+        VALUES (
+            :roomId, :senderMemberId, :contentType, CAST(:content AS text), CAST(:fileMetadataIds AS text[]),
+            CAST(CAST(:replyToMessageId AS text) AS bigint), :clientMessageId, :fingerprint, :now, :now
+        )
+        ON CONFLICT (room_id, sender_member_id, client_message_id) DO NOTHING
+        RETURNING *
+        """, nativeQuery = true)
+    Optional<ChatMessage> insertIfAbsent(
+        @Param("roomId") Long roomId,
+        @Param("senderMemberId") Long senderMemberId,
+        @Param("contentType") String contentType,
+        @Param("content") String content,
+        @Param("fileMetadataIds") String[] fileMetadataIds,
+        @Param("replyToMessageId") Long replyToMessageId,
+        @Param("clientMessageId") UUID clientMessageId,
+        @Param("fingerprint") String fingerprint,
+        @Param("now") Instant now
     );
 
     /**
