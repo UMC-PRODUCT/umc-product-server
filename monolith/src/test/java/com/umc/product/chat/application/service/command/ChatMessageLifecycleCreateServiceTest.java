@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,7 +73,7 @@ class ChatMessageLifecycleCreateServiceTest {
     @Mock
     ChatMessageAttachmentValidation attachmentValidation;
     @Mock
-    Runnable beforeSave;
+    Consumer<ChatMessageInfo> afterSave;
     @Mock
     ChatRoomAccessPolicy chatRoomAccessPolicy;
     @Mock
@@ -102,7 +103,7 @@ class ChatMessageLifecycleCreateServiceTest {
         given(chatMessageInfoAssembler.assemble(saved, 10L)).willReturn(info);
 
         ChatMessageMutationResult result = realtimeAfterCommit
-            ? sut.createWithRealtimeAfterCommit(command, attachmentValidation, beforeSave)
+            ? sut.createWithRealtimeAfterCommit(command, attachmentValidation, afterSave)
             : sut.create(command, attachmentValidation);
 
         assertThat(result.deduplicated()).isFalse();
@@ -125,7 +126,8 @@ class ChatMessageLifecycleCreateServiceTest {
 
         InOrder validationOrder = inOrder(
             attachmentValidation,
-            beforeSave,
+            afterSave,
+            saveChatMemberPort,
             loadChatRoomPort,
             chatRoomAccessPolicy,
             loadChatMemberPort,
@@ -139,12 +141,13 @@ class ChatMessageLifecycleCreateServiceTest {
         validationOrder.verify(chatRoomAccessPolicy).verifyMember(1L, 10L);
         validationOrder.verify(loadChatMemberPort).listByRoomId(1L);
         validationOrder.verify(attachmentValidation).validate(command);
-        if (realtimeAfterCommit) {
-            validationOrder.verify(beforeSave).run();
-        } else {
-            then(beforeSave).shouldHaveNoInteractions();
-        }
         validationOrder.verify(saveChatMessagePort).saveIfAbsent(any(ChatMessage.class));
+        if (realtimeAfterCommit) {
+            validationOrder.verify(afterSave).accept(info);
+        } else {
+            then(afterSave).shouldHaveNoInteractions();
+        }
+        validationOrder.verify(saveChatMemberPort).bumpLastReadMessageId(1L, 10L, 100L);
     }
 
     @Test

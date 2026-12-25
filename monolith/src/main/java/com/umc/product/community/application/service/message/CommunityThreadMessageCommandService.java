@@ -3,7 +3,6 @@ package com.umc.product.community.application.service.message;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -83,7 +82,7 @@ public class CommunityThreadMessageCommandService implements
     @Override
     public CommunityThreadMessageMutationInfo create(CreateCommunityThreadMessageCommand command) {
         Long threadId = command.threadId();
-        // 락 전에는 값만 조회한다. 엔티티로 읽으면 락을 잡은 뒤에도 옛 상태가 남는다.
+        // 스레드는 엔티티로 읽지 않는다. save하면 동시에 바뀐 제목이나 삭제 상태를 옛 값으로 덮을 수 있다.
         Long chatRoomId = loadThreadPort.findActiveChatRoomId(threadId)
             .orElseThrow(() -> new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND));
         verifyActiveMember(threadId, command.senderMemberId());
@@ -98,14 +97,10 @@ public class CommunityThreadMessageCommandService implements
             command.replyToMessageId()
         );
         messagePolicy.validateCreate(chatCommand);
-        AtomicReference<CommunityThread> lockedThread = new AtomicReference<>();
         ChatMessageMutationResult result = createChatMessageUseCase.createWithRealtimeAfterCommit(
             chatCommand,
             messagePolicy::validateAttachments,
-            () -> {
-                lockedThread.set(loadLockedThread(threadId));
-                verifyActiveMember(threadId, command.senderMemberId());
-            }
+            created -> projectLastMessage(threadId, created)
         );
         CommunityThreadMessageInfo message = infoAssembler.assemble(
             threadId, result.message(), command.senderMemberId()
@@ -114,16 +109,7 @@ public class CommunityThreadMessageCommandService implements
             return new CommunityThreadMessageMutationInfo(message, true);
         }
 
-        CommunityThread thread = lockedThread.get();
         ChatMessageInfo created = result.message();
-        thread.updateLastMessage(
-            created.messageId(),
-            created.content(),
-            created.senderMemberId(),
-            created.createdAt()
-        );
-        saveThreadPort.save(thread);
-
         List<Long> mentionedMemberIds = activeMentions(threadId, command);
         DomainEvent createdFact = CommunityThreadMessageCreatedEvent.of(
             threadId,
@@ -254,6 +240,24 @@ public class CommunityThreadMessageCommandService implements
             throw new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND);
         }
         return thread;
+    }
+
+    /**
+     * 마지막 메시지를 갱신하고, 그 사이 스레드 삭제나 발신자 퇴장이 커밋됐으면 발송을 취소한다.
+     * 갱신에 성공하면 커밋할 때까지 스레드 행이 잠겨 퇴장, 강퇴, 삭제가 이 발송 뒤로 밀린다.
+     */
+    private void projectLastMessage(Long threadId, ChatMessageInfo created) {
+        boolean updated = saveThreadPort.updateLastMessageIfNewer(
+            threadId,
+            created.messageId(),
+            created.content(),
+            created.senderMemberId(),
+            created.createdAt()
+        );
+        if (!updated && loadThreadPort.findActiveChatRoomId(threadId).isEmpty()) {
+            throw new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND);
+        }
+        verifyActiveMember(threadId, created.senderMemberId());
     }
 
     private void verifyActiveMember(Long threadId, Long memberId) {

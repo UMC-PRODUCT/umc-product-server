@@ -20,6 +20,7 @@ import com.umc.product.chat.application.port.in.command.dto.ChatMessageMutationR
 import com.umc.product.chat.application.port.in.command.dto.CreateChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.EditChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.TombstoneChatMessageCommand;
+import com.umc.product.chat.application.port.in.query.dto.ChatMessageInfo;
 import com.umc.product.chat.application.port.out.LoadChatMemberPort;
 import com.umc.product.chat.application.port.out.LoadChatMessageMentionPort;
 import com.umc.product.chat.application.port.out.LoadChatMessagePort;
@@ -68,22 +69,22 @@ public class ChatMessageLifecycleCommandService implements
         ChatMessageAttachmentValidation attachmentValidation
     ) {
         loadChatRoomPort.getByIdForUpdate(command.roomId());
-        return create(command, attachmentValidation, () -> { }, domainEventPublisher::publish);
+        return create(command, attachmentValidation, saved -> { }, domainEventPublisher::publish);
     }
 
     @Override
     public ChatMessageMutationResult createWithRealtimeAfterCommit(
         CreateChatMessageCommand command,
         ChatMessageAttachmentValidation attachmentValidation,
-        Runnable beforeSave
+        Consumer<ChatMessageInfo> afterSave
     ) {
-        return create(command, attachmentValidation, beforeSave, publishChatRealtimePort::publishAfterCommit);
+        return create(command, attachmentValidation, afterSave, publishChatRealtimePort::publishAfterCommit);
     }
 
     private ChatMessageMutationResult create(
         CreateChatMessageCommand command,
         ChatMessageAttachmentValidation attachmentValidation,
-        Runnable beforeSave,
+        Consumer<ChatMessageInfo> afterSave,
         Consumer<ChatMessageCreatedEvent> publishEvent
     ) {
         Objects.requireNonNull(attachmentValidation, "attachmentValidation");
@@ -101,7 +102,6 @@ public class ChatMessageLifecycleCommandService implements
         }
 
         attachmentValidation.validate(command);
-        beforeSave.run();
         Optional<ChatMessage> inserted = saveChatMessagePort.saveIfAbsent(ChatMessage.create(
             command.roomId(),
             command.senderMemberId(),
@@ -120,6 +120,8 @@ public class ChatMessageLifecycleCommandService implements
 
         ChatMessage saved = inserted.get();
         saveChatMessageMentionPort.saveAll(saved.getId(), command.mentionedMemberIds());
+        ChatMessageInfo savedInfo = chatMessageInfoAssembler.assemble(saved, command.senderMemberId());
+        afterSave.accept(savedInfo);
         saveChatMemberPort.bumpLastReadMessageId(
             command.roomId(),
             command.senderMemberId(),
@@ -127,10 +129,7 @@ public class ChatMessageLifecycleCommandService implements
         );
         publishEvent.accept(ChatMessageCreatedEvent.from(saved, command.mentionedMemberIds()));
 
-        return new ChatMessageMutationResult(
-            chatMessageInfoAssembler.assemble(saved, command.senderMemberId()),
-            false
-        );
+        return new ChatMessageMutationResult(savedInfo, false);
     }
 
     @Override

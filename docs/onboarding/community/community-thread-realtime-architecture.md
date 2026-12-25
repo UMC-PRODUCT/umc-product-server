@@ -275,17 +275,16 @@ sequenceDiagram
     CS->>CH: CreateChatMessageCommand
     CH->>DB: ChatMember 검증
     CH->>CH: reply·mention·attachment·payload 검증
-    CH->>CS: 저장 직전 알림
-    CS->>DB: CommunityThread lock 및 ACTIVE 멤버 재확인
     CH->>DB: chat_message INSERT ... ON CONFLICT DO NOTHING
 
     alt 같은 ID와 같은 payload
         CH-->>CS: 기존 message, deduplicated=true
     else 신규 message
         CH->>DB: mention 저장
+        CH->>CS: 저장한 메시지 전달
+        CS->>DB: Thread last-message 조건부 UPDATE 및 ACTIVE 멤버 재확인
         CH->>DB: 발신자 lastReadMessageId 갱신
         CH->>O: ChatMessageCreatedEvent 저장
-        CS->>DB: Thread last-message projection 갱신
         CS->>O: 알림용 created·mentioned fact 저장
     end
 

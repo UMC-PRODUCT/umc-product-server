@@ -1,5 +1,6 @@
 package com.umc.product.community.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -83,6 +84,19 @@ public class CommunityThreadPersistenceAdapter implements
     @Override
     public CommunityThread save(CommunityThread thread) {
         return threadRepository.save(thread);
+    }
+
+    @Override
+    public boolean updateLastMessageIfNewer(
+        Long threadId,
+        Long messageId,
+        String preview,
+        Long senderMemberId,
+        Instant messageCreatedAt
+    ) {
+        return threadRepository.updateLastMessageIfNewer(
+            threadId, messageId, preview == null ? "" : preview, senderMemberId, messageCreatedAt, Instant.now()
+        ) > 0;
     }
 
     @Override
