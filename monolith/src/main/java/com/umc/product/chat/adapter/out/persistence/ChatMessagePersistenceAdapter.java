@@ -76,6 +76,11 @@ public class ChatMessagePersistenceAdapter implements
 
     @Override
     public List<RoomUnreadCount> countUnreadByRooms(Long memberId, List<Long> roomIds) {
-        return chatMessageQueryRepository.countUnreadByRooms(memberId, roomIds);
+        if (roomIds == null || roomIds.isEmpty()) {
+            return List.of();
+        }
+        return chatMessageJpaRepository.countUnreadByRooms(memberId, roomIds).stream()
+            .map(row -> new RoomUnreadCount(row.getRoomId(), row.getUnreadCount()))
+            .toList();
     }
 }

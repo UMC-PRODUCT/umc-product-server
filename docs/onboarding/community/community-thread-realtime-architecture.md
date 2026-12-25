@@ -284,7 +284,6 @@ sequenceDiagram
         CH->>DB: 발신자 lastReadMessageId 갱신
         CH->>O: ChatMessageCreatedEvent 저장
         CS->>DB: Thread last-message projection 갱신
-        CS->>DB: 발신자 unread=0, 다른 ACTIVE 멤버 unread +1
         CS->>O: 알림용 created·mentioned fact 저장
     end
 
@@ -421,8 +420,6 @@ sequenceDiagram
         CH-->>CS: lastReadMessageId=150
     end
 
-    CS->>DB: messageId > 150인 unread 수 재계산
-    CS->>DB: CommunityThreadMember.unreadCount 동기화
     CS-->>WS: 처리 결과
     WS-->>B: command.acknowledged
     O->>R: ChatReadUpdatedEvent

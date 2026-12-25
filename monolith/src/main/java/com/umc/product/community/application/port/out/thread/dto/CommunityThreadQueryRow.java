@@ -13,7 +13,7 @@ public record CommunityThreadQueryRow(
     CommunityThreadCategory category,
     String icon,
     long memberCount,
-    long unreadCount,
+    Long chatRoomId,
     boolean pinned,
     boolean muted,
     CommunityThreadMemberRole requesterRole,

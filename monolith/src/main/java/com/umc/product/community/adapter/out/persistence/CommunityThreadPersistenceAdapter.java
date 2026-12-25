@@ -15,6 +15,7 @@ import com.umc.product.community.application.port.out.thread.dto.CommunityThread
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadMemberRow;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadQueryRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadMember;
 import com.umc.product.community.domain.enums.CommunityThreadMemberState;
@@ -42,6 +43,11 @@ public class CommunityThreadPersistenceAdapter implements
     @Override
     public CommunityThreadListRows browseThreads(CommunityThreadListCondition condition) {
         return queryRepository.browseThreads(condition);
+    }
+
+    @Override
+    public List<JoinedThreadLastMessageRow> listJoinedThreadLastMessages(Long memberId) {
+        return queryRepository.listJoinedThreadLastMessages(memberId);
     }
 
     @Override

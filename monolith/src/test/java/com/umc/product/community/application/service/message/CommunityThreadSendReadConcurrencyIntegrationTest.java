@@ -15,7 +15,6 @@ import com.umc.product.chat.application.port.in.query.dto.ChatRoomSummaryInfo;
 import com.umc.product.community.application.port.in.command.thread.message.dto.UpdateCommunityThreadReadCommand;
 import com.umc.product.community.application.port.in.query.thread.message.dto.CommunityThreadMessageMutationInfo;
 import com.umc.product.community.application.port.in.query.thread.message.dto.CommunityThreadReadMutationInfo;
-import com.umc.product.community.domain.CommunityThreadMember;
 import com.umc.product.support.concurrency.PostgreSqlTransactionRace.TransactionCall;
 
 @DisplayName("Community thread send/read 실제 transaction 동시성")
@@ -25,7 +24,7 @@ class CommunityThreadSendReadConcurrencyIntegrationTest
 
     @Test
     @DisplayName("Community 메시지 생성과 읽음은 스레드 락으로 직렬화되고 읽음 위치 이후 미읽음 수를 보존한다")
-    void sendAndExactRead_keepWatermarkDerivedCommunityUnreadConsistent() throws Exception {
+    void sendAndRead_keepUnreadCountAfterReadPosition() throws Exception {
         ThreadContext thread = createThread();
         Long watermark = createThreadMessageUseCase.create(communityText(
             thread,
@@ -37,7 +36,6 @@ class CommunityThreadSendReadConcurrencyIntegrationTest
             OWNER_ID,
             UUID.fromString("ae4d37ee-34ff-4bff-9e55-4acc353f4adb")
         ));
-        assertThat(threadMember(thread.threadId(), MEMBER_ID).getUnreadCount()).isEqualTo(2L);
         CountDownLatch sendApplied = new CountDownLatch(1);
         CountDownLatch allowSendCommit = new CountDownLatch(1);
         TransactionCall<CommunityThreadMessageMutationInfo> send = race.submit(() -> {
@@ -78,7 +76,6 @@ class CommunityThreadSendReadConcurrencyIntegrationTest
             MEMBER_ID,
             List.of(thread.roomId())
         ).get(0);
-        CommunityThreadMember projected = threadMember(thread.threadId(), MEMBER_ID);
         assertThat(readResult.lastReadMessageId()).isEqualTo(watermark);
         assertThat(loadChatMemberPort.getByRoomIdAndMemberId(
             thread.roomId(),
@@ -87,6 +84,5 @@ class CommunityThreadSendReadConcurrencyIntegrationTest
         assertThat(summary.lastMessage().messageId())
             .isEqualTo(secondMessage.message().messageId());
         assertThat(summary.unreadCount()).isEqualTo(2L);
-        assertThat(projected.getUnreadCount()).isEqualTo(summary.unreadCount());
     }
 }

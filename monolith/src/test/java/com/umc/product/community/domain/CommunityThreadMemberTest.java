@@ -29,11 +29,10 @@ class CommunityThreadMemberTest {
         assertThat(owner.getLeftAt()).isNull();
         assertThat(owner.isPinned()).isFalse();
         assertThat(owner.isMuted()).isFalse();
-        assertThat(owner.getUnreadCount()).isZero();
     }
 
     @Test
-    @DisplayName("LEFT 재가입은 설정을 유지하고 과거 unread를 초기화한다")
+    @DisplayName("LEFT 재가입은 설정을 유지한다")
     void settingsAndRejoin_상태를_명시적으로_전이한다() {
         // given
         CommunityThreadMember member = CommunityThreadMember.createMember(1L, 11L, JOINED_AT);
@@ -43,14 +42,12 @@ class CommunityThreadMemberTest {
         // when
         member.pin();
         member.mute();
-        member.incrementUnreadCount();
         member.leave(leftAt);
         member.rejoin(rejoinedAt);
 
         // then
         assertThat(member.isPinned()).isTrue();
         assertThat(member.isMuted()).isTrue();
-        assertThat(member.getUnreadCount()).isZero();
         assertThat(member.getState()).isEqualTo(CommunityThreadMemberState.ACTIVE);
         assertThat(member.getRole()).isEqualTo(CommunityThreadMemberRole.MEMBER);
         assertThat(member.getJoinedAt()).isEqualTo(rejoinedAt);
@@ -58,7 +55,7 @@ class CommunityThreadMemberTest {
     }
 
     @Test
-    @DisplayName("KICKED 멤버 재가입과 음수 unread projection을 거절한다")
+    @DisplayName("KICKED 멤버 재가입을 거절한다")
     void invalidTransitions_거절한다() {
         // given
         CommunityThreadMember member = CommunityThreadMember.createMember(1L, 11L, JOINED_AT);
@@ -67,8 +64,6 @@ class CommunityThreadMemberTest {
         // when & then
         assertThatThrownBy(() -> member.rejoin(JOINED_AT.plusSeconds(20)))
             .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> member.updateUnreadCount(-1))
-            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

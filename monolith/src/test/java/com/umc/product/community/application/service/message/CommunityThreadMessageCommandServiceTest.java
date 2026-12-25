@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -39,10 +40,8 @@ import com.umc.product.chat.application.port.in.command.dto.CreateChatMessageCom
 import com.umc.product.chat.application.port.in.command.dto.EditChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.TombstoneChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.UpdateChatReadCommand;
-import com.umc.product.chat.application.port.in.query.ListChatRoomSummariesUseCase;
 import com.umc.product.chat.application.port.in.query.dto.ChatMessageInfo;
 import com.umc.product.chat.application.port.in.query.dto.ChatReactionInfo;
-import com.umc.product.chat.application.port.in.query.dto.ChatRoomSummaryInfo;
 import com.umc.product.chat.domain.MessageContentType;
 import com.umc.product.chat.domain.exception.ChatDomainException;
 import com.umc.product.chat.domain.exception.ChatErrorCode;
@@ -61,7 +60,6 @@ import com.umc.product.community.application.port.in.query.thread.message.dto.Co
 import com.umc.product.community.application.port.in.query.thread.message.dto.CommunityThreadReadMutationInfo;
 import com.umc.product.community.application.port.out.thread.LoadCommunityThreadMemberPort;
 import com.umc.product.community.application.port.out.thread.LoadCommunityThreadPort;
-import com.umc.product.community.application.port.out.thread.SaveCommunityThreadMemberPort;
 import com.umc.product.community.application.port.out.thread.SaveCommunityThreadPort;
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadMember;
@@ -90,8 +88,6 @@ class CommunityThreadMessageCommandServiceTest {
     @Mock
     SaveCommunityThreadPort saveThreadPort;
     @Mock
-    SaveCommunityThreadMemberPort saveThreadMemberPort;
-    @Mock
     CreateChatMessageUseCase createChatMessageUseCase;
     @Mock
     EditChatMessageUseCase editChatMessageUseCase;
@@ -101,8 +97,6 @@ class CommunityThreadMessageCommandServiceTest {
     ManageChatMessageReactionUseCase reactionUseCase;
     @Mock
     UpdateChatReadUseCase updateChatReadUseCase;
-    @Mock
-    ListChatRoomSummariesUseCase listChatRoomSummariesUseCase;
     @Mock
     CommunityThreadMessagePolicy messagePolicy;
     @Mock
@@ -139,7 +133,6 @@ class CommunityThreadMessageCommandServiceTest {
             });
         given(infoAssembler.assemble(THREAD_ID, chatInfo, OWNER_ID)).willReturn(communityMessageInfo);
         given(saveThreadPort.save(thread)).willReturn(thread);
-        given(saveThreadMemberPort.saveAll(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         CommunityThreadMessageMutationInfo result = sut.create(new CreateCommunityThreadMessageCommand(
             THREAD_ID,
@@ -156,13 +149,9 @@ class CommunityThreadMessageCommandServiceTest {
         assertThat(thread.getLastMessageId()).isEqualTo(chatInfo.messageId());
         assertThat(thread.getLastMessagePreview()).isEqualTo(chatInfo.content());
         assertThat(thread.getLastMessageSenderMemberId()).isEqualTo(OWNER_ID);
-        assertThat(sender.getUnreadCount()).isZero();
-        assertThat(recipient.getUnreadCount()).isEqualTo(1L);
-        assertThat(secondRecipient.getUnreadCount()).isEqualTo(1L);
-        assertThat(left.getUnreadCount()).isZero();
 
         InOrder order = inOrder(loadThreadPort, loadThreadMemberPort, messagePolicy, createChatMessageUseCase,
-            saveThreadPort, saveThreadMemberPort, domainEventPublisher);
+            saveThreadPort, domainEventPublisher);
         order.verify(loadThreadPort).findByIdForUpdate(THREAD_ID);
         order.verify(loadThreadMemberPort).findByThreadIdAndMemberId(THREAD_ID, OWNER_ID);
         order.verify(messagePolicy).validateCreate(any(CreateChatMessageCommand.class));
@@ -170,7 +159,6 @@ class CommunityThreadMessageCommandServiceTest {
             .createWithRealtimeAfterCommit(any(CreateChatMessageCommand.class), any());
         order.verify(messagePolicy).validateAttachments(any(CreateChatMessageCommand.class));
         order.verify(saveThreadPort).save(thread);
-        order.verify(saveThreadMemberPort).saveAll(any());
         order.verify(domainEventPublisher).publishAll(any(Collection.class));
 
         ArgumentCaptor<Collection> facts = ArgumentCaptor.forClass(Collection.class);
@@ -223,7 +211,6 @@ class CommunityThreadMessageCommandServiceTest {
 
         assertThat(result.deduplicated()).isTrue();
         then(saveThreadPort).shouldHaveNoInteractions();
-        then(saveThreadMemberPort).shouldHaveNoInteractions();
         then(domainEventPublisher).shouldHaveNoInteractions();
         assertThat(thread.getLastMessageId()).isEqualTo(800L);
     }
@@ -243,7 +230,6 @@ class CommunityThreadMessageCommandServiceTest {
             .isEqualTo(ChatErrorCode.CHAT_MESSAGE_INVALID_CONTENT_LENGTH);
         then(createChatMessageUseCase).shouldHaveNoInteractions();
         then(saveThreadPort).shouldHaveNoInteractions();
-        then(saveThreadMemberPort).shouldHaveNoInteractions();
     }
 
     @Test
@@ -251,17 +237,14 @@ class CommunityThreadMessageCommandServiceTest {
     void create_withoutMentionsPublishesOnlyCreatedFact() {
         CommunityThread thread = thread();
         CommunityThreadMember sender = active(OWNER_ID, CommunityThreadMemberRole.OWNER);
-        CommunityThreadMember recipient = active(MEMBER_ID, CommunityThreadMemberRole.MEMBER);
         ChatMessageInfo chatInfo = chatInfo(901L, OWNER_ID, "멘션 없음");
         given(loadThreadPort.findByIdForUpdate(THREAD_ID)).willReturn(Optional.of(thread));
         given(loadThreadMemberPort.findByThreadIdAndMemberId(THREAD_ID, OWNER_ID))
             .willReturn(Optional.of(sender));
-        given(loadThreadMemberPort.listByThreadId(THREAD_ID)).willReturn(List.of(sender, recipient));
         given(createChatMessageUseCase.createWithRealtimeAfterCommit(any(CreateChatMessageCommand.class), any()))
             .willReturn(new ChatMessageMutationResult(chatInfo, false));
         given(infoAssembler.assemble(THREAD_ID, chatInfo, OWNER_ID)).willReturn(communityMessageInfo);
         given(saveThreadPort.save(thread)).willReturn(thread);
-        given(saveThreadMemberPort.saveAll(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         sut.create(createCommand(OWNER_ID));
 
@@ -270,6 +253,7 @@ class CommunityThreadMessageCommandServiceTest {
         Collection<?> publishedFacts = facts.getValue();
         assertThat(publishedFacts).singleElement()
             .isInstanceOf(CommunityThreadMessageCreatedEvent.class);
+        then(loadThreadMemberPort).should(never()).listByThreadId(any());
     }
 
     @Test
@@ -443,54 +427,25 @@ class CommunityThreadMessageCommandServiceTest {
     }
 
     @Test
-    @DisplayName("read는 Chat watermark 이후 정확한 unread summary를 조회하고 projection이 다를 때만 저장한다")
-    void readRefreshesExactUnreadProjection() {
-        CommunityThread thread = thread();
-        CommunityThreadMember member = active(MEMBER_ID, CommunityThreadMemberRole.MEMBER);
-        member.updateUnreadCount(7L);
-        given(loadThreadPort.findByIdForUpdate(THREAD_ID)).willReturn(Optional.of(thread));
+    @DisplayName("읽음은 멤버 검증 뒤 Chat에 위임하고 스레드나 이벤트를 저장하지 않는다")
+    void read_validatesMemberThenDelegatesToChat() {
+        given(loadThreadPort.findByIdForUpdate(THREAD_ID)).willReturn(Optional.of(thread()));
         given(loadThreadMemberPort.findByThreadIdAndMemberId(THREAD_ID, MEMBER_ID))
-            .willReturn(Optional.of(member));
+            .willReturn(Optional.of(active(MEMBER_ID, CommunityThreadMemberRole.MEMBER)));
         given(updateChatReadUseCase.update(any(UpdateChatReadCommand.class)))
             .willReturn(new ChatReadMutationResult(ROOM_ID, MEMBER_ID, 900L, false));
-        given(listChatRoomSummariesUseCase.listRoomSummaries(MEMBER_ID, List.of(ROOM_ID)))
-            .willReturn(List.of(new ChatRoomSummaryInfo(ROOM_ID, null, 2L)));
-        given(saveThreadMemberPort.save(member)).willReturn(member);
 
         CommunityThreadReadMutationInfo result = sut.update(
             new UpdateCommunityThreadReadCommand(THREAD_ID, MEMBER_ID, 900L)
         );
 
         assertThat(result.lastReadMessageId()).isEqualTo(900L);
-        assertThat(member.getUnreadCount()).isEqualTo(2L);
-        InOrder order = inOrder(loadThreadPort, loadThreadMemberPort, updateChatReadUseCase,
-            listChatRoomSummariesUseCase, saveThreadMemberPort);
+        assertThat(result.deduplicated()).isFalse();
+        InOrder order = inOrder(loadThreadPort, loadThreadMemberPort, updateChatReadUseCase);
         order.verify(loadThreadPort).findByIdForUpdate(THREAD_ID);
         order.verify(loadThreadMemberPort).findByThreadIdAndMemberId(THREAD_ID, MEMBER_ID);
         order.verify(updateChatReadUseCase).update(any(UpdateChatReadCommand.class));
-        order.verify(listChatRoomSummariesUseCase).listRoomSummaries(MEMBER_ID, List.of(ROOM_ID));
-        order.verify(saveThreadMemberPort).save(member);
-    }
-
-    @Test
-    @DisplayName("non-advancing read dedup이라도 unread projection이 이미 정확하면 추가 save와 fact를 만들지 않는다")
-    void read_deduplicatedWithMatchingProjectionSkipsSave() {
-        CommunityThreadMember member = active(MEMBER_ID, CommunityThreadMemberRole.MEMBER);
-        member.updateUnreadCount(2L);
-        given(loadThreadPort.findByIdForUpdate(THREAD_ID)).willReturn(Optional.of(thread()));
-        given(loadThreadMemberPort.findByThreadIdAndMemberId(THREAD_ID, MEMBER_ID))
-            .willReturn(Optional.of(member));
-        given(updateChatReadUseCase.update(any(UpdateChatReadCommand.class)))
-            .willReturn(new ChatReadMutationResult(ROOM_ID, MEMBER_ID, 900L, true));
-        given(listChatRoomSummariesUseCase.listRoomSummaries(MEMBER_ID, List.of(ROOM_ID)))
-            .willReturn(List.of(new ChatRoomSummaryInfo(ROOM_ID, null, 2L)));
-
-        CommunityThreadReadMutationInfo result = sut.update(
-            new UpdateCommunityThreadReadCommand(THREAD_ID, MEMBER_ID, 900L)
-        );
-
-        assertThat(result.deduplicated()).isTrue();
-        then(saveThreadMemberPort).shouldHaveNoInteractions();
+        then(saveThreadPort).shouldHaveNoInteractions();
         then(domainEventPublisher).shouldHaveNoInteractions();
     }
 
