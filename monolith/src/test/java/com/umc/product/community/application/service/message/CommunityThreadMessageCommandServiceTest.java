@@ -427,9 +427,9 @@ class CommunityThreadMessageCommandServiceTest {
     }
 
     @Test
-    @DisplayName("읽음은 멤버 검증 뒤 Chat에 위임하고 스레드나 이벤트를 저장하지 않는다")
+    @DisplayName("읽음은 스레드 락 없이 멤버를 검증한 뒤 Chat에 위임하고 스레드나 이벤트를 저장하지 않는다")
     void read_validatesMemberThenDelegatesToChat() {
-        given(loadThreadPort.findByIdForUpdate(THREAD_ID)).willReturn(Optional.of(thread()));
+        given(loadThreadPort.findById(THREAD_ID)).willReturn(Optional.of(thread()));
         given(loadThreadMemberPort.findByThreadIdAndMemberId(THREAD_ID, MEMBER_ID))
             .willReturn(Optional.of(active(MEMBER_ID, CommunityThreadMemberRole.MEMBER)));
         given(updateChatReadUseCase.update(any(UpdateChatReadCommand.class)))
@@ -442,7 +442,7 @@ class CommunityThreadMessageCommandServiceTest {
         assertThat(result.lastReadMessageId()).isEqualTo(900L);
         assertThat(result.deduplicated()).isFalse();
         InOrder order = inOrder(loadThreadPort, loadThreadMemberPort, updateChatReadUseCase);
-        order.verify(loadThreadPort).findByIdForUpdate(THREAD_ID);
+        order.verify(loadThreadPort).findById(THREAD_ID);
         order.verify(loadThreadMemberPort).findByThreadIdAndMemberId(THREAD_ID, MEMBER_ID);
         order.verify(updateChatReadUseCase).update(any(UpdateChatReadCommand.class));
         then(saveThreadPort).shouldHaveNoInteractions();

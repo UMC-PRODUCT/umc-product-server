@@ -198,7 +198,7 @@ public class CommunityThreadMessageCommandService implements
 
     @Override
     public CommunityThreadReadMutationInfo update(UpdateCommunityThreadReadCommand command) {
-        CommunityThread thread = loadLockedThread(command.threadId());
+        CommunityThread thread = loadThread(command.threadId());
         loadActiveMember(thread.getId(), command.memberId());
         ChatReadMutationResult result = updateChatReadUseCase.update(new UpdateChatReadCommand(
             thread.getChatRoomId(),

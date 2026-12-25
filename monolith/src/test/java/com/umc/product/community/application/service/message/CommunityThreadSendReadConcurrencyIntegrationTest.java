@@ -23,8 +23,8 @@ class CommunityThreadSendReadConcurrencyIntegrationTest
     extends CommunityThreadConcurrencyIntegrationSupport {
 
     @Test
-    @DisplayName("Community 메시지 생성과 읽음은 스레드 락으로 직렬화되고 읽음 위치 이후 미읽음 수를 보존한다")
-    void sendAndRead_keepUnreadCountAfterReadPosition() throws Exception {
+    @DisplayName("읽음은 커밋 전인 메시지 발송을 기다리지 않고 끝나며 읽음 위치 이후 미읽음 수를 보존한다")
+    void read_doesNotWaitForUncommittedSend() throws Exception {
         ThreadContext thread = createThread();
         Long watermark = createThreadMessageUseCase.create(communityText(
             thread,
@@ -57,17 +57,14 @@ class CommunityThreadSendReadConcurrencyIntegrationTest
                 watermark
             ))
         );
+        CommunityThreadReadMutationInfo readResult;
         try {
-            race.awaitPostgreSqlLockWait(read);
-            assertThat(read.future().isDone()).isFalse();
+            readResult = read.future().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertThat(send.future().isDone()).isFalse();
         } finally {
             allowSendCommit.countDown();
         }
         CommunityThreadMessageMutationInfo secondMessage = send.future().get(
-            TIMEOUT_SECONDS,
-            TimeUnit.SECONDS
-        );
-        CommunityThreadReadMutationInfo readResult = read.future().get(
             TIMEOUT_SECONDS,
             TimeUnit.SECONDS
         );

@@ -407,9 +407,8 @@ sequenceDiagram
 
     B->>WS: SEND /app/community/threads/{id}/read, lastReadMessageId=150
     WS->>CS: UpdateCommunityThreadReadCommand
-    CS->>DB: Thread lock 및 ACTIVE membership 확인
+    CS->>DB: Thread 조회(락 없음) 및 ACTIVE membership 확인
     CS->>CH: UpdateChatReadCommand
-    CH->>DB: ChatRoom lock
     CH->>DB: message 150이 해당 room인지 검증
     CH->>DB: chat_member.last_read_message_id 단조 증가
 
