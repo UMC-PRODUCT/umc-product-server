@@ -65,7 +65,7 @@ public class SchoolParticipationCommandService implements ManageSchoolParticipat
             .map(link -> new SchoolLinkItem(link.title(), link.type(), link.url())).toList();
         participants.updateSettings(gisuId, schoolId, new SchoolSettings(command.schoolName(),
             command.shortName(), command.remark(), command.logoImageId(), removeLogo || command.logoImageId() != null,
-            links, null));
+            links, null, null));
     }
 
     @Override

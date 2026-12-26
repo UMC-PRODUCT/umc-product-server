@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo.SchoolLinkItem;
 
@@ -20,6 +21,6 @@ public interface SchoolParticipationPort {
     boolean remove(Long gisuId, Long schoolId);
 
     record SchoolSettings(String schoolName, String shortName, String remark, String logoImageId,
-                          boolean logoOverridden, List<SchoolLinkItem> links, Instant updatedAt) {
+                          boolean logoOverridden, List<SchoolLinkItem> links, Instant updatedAt, UUID revision) {
     }
 }

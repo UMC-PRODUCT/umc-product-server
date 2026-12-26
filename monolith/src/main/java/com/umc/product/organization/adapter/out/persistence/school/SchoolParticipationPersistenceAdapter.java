@@ -3,6 +3,7 @@ package com.umc.product.organization.adapter.out.persistence.school;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,14 +36,16 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
     public Map<Long, SchoolSettings> listSettings(Long gisuId, Set<Long> schoolIds) {
         return jdbc.sql("""
             SELECT school_id, school_name, short_name, remark, logo_image_id, logo_overridden, links,
-                settings_updated_at
+                settings_updated_at, revision
             FROM gisu_school_participation
-            WHERE gisu_id = :gisuId AND school_id IN (:schoolIds) AND settings_updated_at IS NOT NULL
+            WHERE gisu_id = :gisuId AND school_id IN (:schoolIds)
             """).param("gisuId", gisuId).param("schoolIds", schoolIds)
             .query((rs, row) -> Map.entry(rs.getLong("school_id"),
                 new SchoolSettings(rs.getString("school_name"), rs.getString("short_name"), rs.getString("remark"),
                     rs.getString("logo_image_id"), rs.getBoolean("logo_overridden"), readLinks(rs.getString("links")),
-                    rs.getTimestamp("settings_updated_at").toInstant())))
+                    rs.getTimestamp("settings_updated_at") == null ? null
+                        : rs.getTimestamp("settings_updated_at").toInstant(),
+                    rs.getObject("revision", UUID.class))))
             .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
@@ -56,7 +59,7 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
                 logo_image_id = CASE WHEN :logoOverridden THEN :logoImageId ELSE logo_image_id END,
                 logo_overridden = logo_overridden OR :logoOverridden,
                 links = COALESCE(CAST(:links AS JSONB), links),
-                settings_updated_at = CURRENT_TIMESTAMP
+                settings_updated_at = CURRENT_TIMESTAMP, revision = gen_random_uuid()
             WHERE gisu_id = :gisuId AND school_id = :schoolId
             """).param("gisuId", gisuId).param("schoolId", schoolId)
             .param("schoolName", settings.schoolName()).param("shortName", settings.shortName())
