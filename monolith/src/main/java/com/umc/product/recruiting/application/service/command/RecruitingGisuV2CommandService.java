@@ -63,7 +63,6 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
     @Override
     public GisuInfo update(Long memberId, Long gisuId, Long challengerRoleId, ReviseGisuCommand command,
                            List<EditRecruitingActivityPartCommand> partChanges, List<Long> deletePartIds) {
-        requireManager(memberId, gisuId, challengerRoleId);
         boolean revisingGisuInfo = (partChanges.isEmpty() && deletePartIds.isEmpty()) || command.generation() != null
             || command.startAt() != null || command.endAt() != null
             || command.recruitingStartAt() != null || command.recruitingEndAt() != null;
@@ -144,7 +143,6 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
 
     @Override
     public void delete(Long memberId, Long gisuId, Long challengerRoleId) {
-        requireManager(memberId, gisuId, challengerRoleId);
         manageGisu.lockForSettingsUpdate(gisuId, false);
         requireManager(memberId, gisuId, challengerRoleId);
         GisuInfo gisu = getGisu.getById(gisuId);

@@ -34,12 +34,14 @@ public class RecruitingSettingsRoleSelection {
     private final GetChapterUseCase chapters;
 
     public SelectedRole requireForWrite(Long memberId, Long gisuId, Long challengerRoleId) {
-        var selected = requireInGisu(memberId, gisuId, challengerRoleId);
-        // 다른 기수의 총괄단은 최초 활성화 전까지만 초기 설정을 변경할 수 있다.
-        if (selected.gisuId() != null && !gisuId.equals(selected.gisuId())) {
+        // 직책 조회가 기수까지 영속화하므로 초기 설정 대상 여부만 먼저 확인한다.
+        boolean initializer = challengerRoleId != null && initializers
+            .filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent();
+        if (initializer) {
             gisus.lockForSettingsUpdate(gisuId, false);
-            require(initializers.filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent());
         }
+        var selected = requireInGisu(memberId, gisuId, challengerRoleId);
+        require(initializer || selected.gisuId() == null || gisuId.equals(selected.gisuId()));
         return selected;
     }
 
