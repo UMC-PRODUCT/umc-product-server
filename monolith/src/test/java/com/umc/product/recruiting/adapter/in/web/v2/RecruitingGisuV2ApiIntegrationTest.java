@@ -252,9 +252,10 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             """, Boolean.class, id)).isTrue();
     }
 
-    @Test
-    @DisplayName("기수 활성화와 경합하면 잠금 획득 후 초기화 권한을 다시 확인한다")
-    void rechecksInitializerAuthorityAfterConcurrentActivation() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"직책 회수", "파트 수정", "학교 등록", "학교 수정", "참여 해제", "지부 배정", "초안 저장", "게시"})
+    @DisplayName("기수 활성화 또는 직책 회수가 먼저 완료되면 대기하던 초기 설정 변경을 거부한다")
+    void 활성화_후_초기화_권한을_다시_확인한다(String operation) throws Exception {
         // given
         Long memberId = memberFixture.일반("concurrent-gisu-initializer").getId();
         Long roleId = challengerRoleFixture.중앙운영사무국_총괄(
@@ -264,24 +265,56 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .path("result").path("gisuId").asLong();
         activityParts.saveAll(targetId, List.of("PM"));
         long partId = activityParts.listByGisuId(targetId).getFirst().partId();
-        CountDownLatch renameReachedLock = new CountDownLatch(1);
+        String base = LIST_PATH + "/" + targetId;
+        String curriculum = base + "/activity-parts/" + partId + "/curriculums";
+        String chapter = base + "/chapter-assignments";
+        String schools = base + "/schools";
+        Long schoolId = schoolFixture.학교().getId();
+        String school = schools + "/" + schoolId;
+        String registration = "{\"schoolId\":" + schoolId + "}";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(TOKEN);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String role = roleId.toString();
+        if (operation.equals("학교 수정") || operation.equals("참여 해제")) {
+            mockMvc.perform(post(schools).headers(headers).param("challengerRoleId", role).content(registration))
+                .andExpect(status().isCreated());
+        }
+        var request = switch (operation) {
+            case "직책 회수", "학교 등록" -> post(schools).content(registration);
+            case "학교 수정" -> patch(school).content("{\"shortName\":\"변경\"}");
+            case "참여 해제" -> delete(school);
+            case "지부 배정" -> put(chapter).content("""
+                {"revision":"0","chapters":[{"temporaryKey":"new","name":"새 지부","schoolIds":[]}],"deletedChapterIds":[]}
+                """);
+            case "초안 저장" -> put(curriculum).content("{\"revision\":\"0\",\"curriculums\":[]}");
+            case "게시" -> post(curriculum + "/publish").content("{\"revision\":\"0\"}");
+            case "파트 수정" -> patch(base).content("""
+                {"parts":[{"partId":%d,"name":"Design"}]}
+                """.formatted(partId));
+            default -> throw new IllegalArgumentException(operation);
+        };
+        CountDownLatch reachedLock = new CountDownLatch(1);
         doAnswer(invocation -> {
-            renameReachedLock.countDown();
+            reachedLock.countDown();
             return invocation.callRealMethod();
         }).when(manageGisu).lockForSettingsUpdate(targetId, false);
 
         // when
         try (var executor = Executors.newSingleThreadExecutor()) {
             var activation = new TransactionTemplate(transactionManager);
-            var rename = activation.execute(transaction -> {
-                jdbcTemplate.update("UPDATE gisu SET is_active = true WHERE id = ?", targetId);
-                var pending = executor.submit(() -> mockMvc.perform(
-                    patch(PATH, targetId).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
-                        .param("challengerRoleId", roleId.toString()).contentType(MediaType.APPLICATION_JSON).content("""
-                            {"parts":[{"partId":%d,"name":"Design"}]}
-                            """.formatted(partId))));
+            var change = activation.execute(transaction -> {
+                if (operation.equals("직책 회수")) {
+                    jdbcTemplate.queryForObject("SELECT id FROM gisu WHERE id = ? FOR UPDATE", Long.class, targetId);
+                    jdbcTemplate.update("DELETE FROM challenger_role WHERE id = ?", roleId);
+                } else {
+                    jdbcTemplate.update("UPDATE gisu SET is_active = false WHERE is_active");
+                    jdbcTemplate.update("UPDATE gisu SET is_active = true WHERE id = ?", targetId);
+                }
+                var pending = executor.submit(() -> mockMvc.perform(request.headers(headers)
+                    .param("challengerRoleId", role)));
                 try {
-                    assertThat(renameReachedLock.await(10, TimeUnit.SECONDS)).isTrue();
+                    assertThat(reachedLock.await(10, TimeUnit.SECONDS)).isTrue();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException(e);
@@ -290,7 +323,7 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             });
 
             // then
-            rename.get(10, TimeUnit.SECONDS).andExpect(status().isForbidden());
+            change.get(10, TimeUnit.SECONDS).andExpect(status().isForbidden());
         }
         assertThat(activityParts.listByGisuId(targetId).getFirst().name()).isEqualTo("PM");
     }
@@ -865,6 +898,33 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
     }
 
+    @Test
+    void 잠금_대기_중_모집이_시작되면_총괄의_파트_삭제를_거절한다() throws Exception {
+        // given
+        long partId = preparePartDeletion();
+        Long memberId = memberFixture.일반("period-manager").getId();
+        Long roleId = challengerRoleFixture.중앙운영사무국_총괄(
+            registerChallenger(memberId, gisu), gisu.getId()).getId();
+        authenticate(memberId);
+        doAnswer(invocation -> {
+            try (var executor = Executors.newSingleThreadExecutor()) {
+                executor.submit(() -> jdbcTemplate.update("""
+                    UPDATE gisu SET recruiting_start_at = '2026-12-01 00:00:00+00' WHERE id = ?
+                    """, gisu.getId())).get(10, TimeUnit.SECONDS);
+            }
+            return invocation.callRealMethod();
+        }).when(manageGisu).lockForSettingsUpdate(gisu.getId(), false);
+
+        // when & then
+        mockMvc.perform(patch(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                .param("challengerRoleId", roleId.toString()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"deletePartIds":[%d]}
+                    """.formatted(partId)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RECRUITING-0602"));
+        assertThat(activityParts.listByGisuId(gisu.getId())).hasSize(2);
+    }
+
     private long preparePartDeletion() throws Exception {
         authenticate(registerSuperAdmin());
         activityParts.saveAll(gisu.getId(), List.of("PM", "Web"));
@@ -942,6 +1002,30 @@ class RecruitingGisuV2ApiIntegrationTest extends IntegrationTestSupport {
             """.formatted(id, id)).andExpect(status().isBadRequest());
         assertThat(activityParts.listByGisuId(gisu.getId())).hasSize(2);
         assertThat(activityParts.listByGisuId(other)).hasSize(1);
+    }
+
+    @Test
+    void 모집_기간_최초_설정과_파트_삭제를_함께_요청하면_초안까지_보존한다() throws Exception {
+        authenticate(registerSuperAdmin());
+        activityParts.saveAll(gisu.getId(), List.of("PM"));
+        Long id = activityParts.listByGisuId(gisu.getId()).getFirst().partId();
+        jdbcTemplate.update("""
+            INSERT INTO recruiting_activity_part_curriculum_draft (activity_part_id, revision, updated_at, content)
+            VALUES (?, '1', now(), '[]')
+            """, id);
+
+        changeParts("""
+            {"startAt":"2026-12-21T00:00:00Z","recruitingStartAt":"2026-12-10T00:00:00Z",
+             "recruitingEndAt":"2026-12-20T00:00:00Z","deletePartIds":[%d]}
+            """.formatted(id)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0602"));
+
+        mockMvc.perform(get(PATH, gisu.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+            .andExpect(jsonPath("$.result.recruitingStartAt").doesNotExist())
+            .andExpect(jsonPath("$.result.canDeleteParts").value(false));
+        assertThat(jdbcTemplate.queryForObject("""
+            SELECT count(*) FROM recruiting_activity_part_curriculum_draft WHERE activity_part_id = ?
+            """, Integer.class, id)).isOne();
     }
 
     private void authenticate(Long memberId) {

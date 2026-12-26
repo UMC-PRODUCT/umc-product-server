@@ -35,7 +35,7 @@ public record RecruitingGisuDetailV2Info(
             editable,
             editable && (gisu.recruitingStartAt() == null || now.isBefore(gisu.recruitingStartAt())),
             open,
-            open && gisu.recruitingStartAt() != null && now.isBefore(gisu.recruitingStartAt()),
+            open && gisu.canDeleteActivityParts(now),
             canManage && !gisu.deletionClosed(now),
             parts
         );
