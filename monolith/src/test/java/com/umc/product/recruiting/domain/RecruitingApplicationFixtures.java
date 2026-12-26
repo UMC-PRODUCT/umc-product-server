@@ -79,8 +79,7 @@ public final class RecruitingApplicationFixtures {
                 RecruitingApplicantEmail.from(APPLICANT_EMAIL),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            String.format("K%05d", applicationId)
+            )
         );
         ReflectionTestUtils.setField(application, "id", applicationId);
         ReflectionTestUtils.setField(application, "status", status);

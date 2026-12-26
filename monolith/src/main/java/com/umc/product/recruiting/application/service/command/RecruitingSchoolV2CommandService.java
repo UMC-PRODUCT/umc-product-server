@@ -14,7 +14,6 @@ import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingSchoolV2UseCase;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
-import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
 import com.umc.product.recruiting.application.service.RecruitingSettingsSchoolAccess;
 import com.umc.product.storage.application.port.in.query.GetFileUseCase;
 import com.umc.product.storage.domain.enums.FileCategory;
@@ -37,8 +36,7 @@ public class RecruitingSchoolV2CommandService implements ManageRecruitingSchoolV
     @Override
     public SchoolDetailInfo register(Long memberId, Long gisuId,
                                      Long challengerRoleId, Long schoolId, CreateSchoolCommand command) {
-        RecruitingSettingsRoleSelection.require(schoolAccess.inGisu(memberId, gisuId, challengerRoleId)
-            .role().centralMember());
+        schoolAccess.requireCentralMemberForWrite(memberId, gisuId, challengerRoleId);
         validateLogo(memberId, command.logoImageId());
         return getSchool.getByGisuAndSchool(gisuId, schools.register(gisuId, schoolId, command));
     }
@@ -55,8 +53,7 @@ public class RecruitingSchoolV2CommandService implements ManageRecruitingSchoolV
 
     @Override
     public void remove(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId) {
-        RecruitingSettingsRoleSelection.require(schoolAccess.inGisu(memberId, gisuId, challengerRoleId)
-            .role().centralMember());
+        schoolAccess.requireCentralMemberForWrite(memberId, gisuId, challengerRoleId);
         if (seasons.existsByGisuIdAndSchoolId(gisuId, schoolId)) {
             throw new OrganizationDomainException(OrganizationErrorCode.SCHOOL_PARTICIPATION_CONFLICT,
                 "연결된 모집 시즌이 있어 학교의 기수 참여를 해제할 수 없어요.");

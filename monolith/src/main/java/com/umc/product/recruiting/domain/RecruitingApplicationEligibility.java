@@ -12,13 +12,11 @@ import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
  * @param state            이 공고에 대한 내 지원서 상태(NONE·SUBMITTED)
  * @param applicationId    제출한 지원서 ID. SUBMITTED일 때만 있다
  * @param reasons          지원할 수 없는 사유, 판정 순서대로 모두
- * @param resumableDraftId 이어서 제출할 같은 공고의 본인 작성 중 지원서 ID. 지원자에게 내보내지 않는다
  */
 public record RecruitingApplicationEligibility(
     RecruitingApplicationState state,
     Long applicationId,
-    List<RecruitingIneligibleReason> reasons,
-    Long resumableDraftId
+    List<RecruitingIneligibleReason> reasons
 ) {
 
     public RecruitingApplicationEligibility {

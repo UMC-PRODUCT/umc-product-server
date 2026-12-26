@@ -15,8 +15,8 @@ import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingNoticeV2UseCase;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticeV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticesV2Info;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNoticeCardV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNoticeV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingOpenNoticeV2Info;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
@@ -73,7 +73,7 @@ public class RecruitingNoticeV2QueryService implements GetRecruitingNoticeV2UseC
         SchoolDetailInfo school = getSchoolUseCase.getSchoolDetail(schoolId);
         return RecruitingClosedNoticesV2Info.of(
             gisu,
-            closedRounds.stream().map(round -> RecruitingClosedNoticeV2Info.of(round, school)).toList()
+            closedRounds.stream().map(round -> RecruitingNoticeCardV2Info.of(round, school)).toList()
         );
     }
 

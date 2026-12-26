@@ -15,6 +15,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -77,6 +79,31 @@ class RecruitingCurriculumV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"커리큘럼", "워크북", "미션"})
+    void 초안_제목에_NUL이_있으면_버전을_변경하지_않는다(String field) throws Exception {
+        String endpoint = activityEndpoint();
+        var body = mapper.createObjectNode().put("revision", "0");
+        var curriculum = body.putArray("curriculums").addObject().put("title", "주니어");
+        var workbook = curriculum.putArray("workbooks").addObject().put("title", "워크북");
+        var mission = workbook.putArray("missions").addObject().put("title", "미션");
+        var target = switch (field) {
+            case "커리큘럼" -> curriculum;
+            case "워크북" -> workbook;
+            default -> mission;
+        };
+
+        target.put("title", "입력" + (char) 0);
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        target.put("title", "");
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isOk());
     }
 
     @Test

@@ -95,7 +95,7 @@ public class RecruitingAdminController {
         operationId = "RECRUITING-ADMIN-022",
         summary = "지원 Form 전체 구조 조회",
         description = "편집 화면에서 저장된 section, question, option과 COMMON/TRACK 정책을 한 번에 불러옵니다. "
-            + "공개 조회와 달리 Form 상태와 지망 트랙에 관계없이 전체 구조를 반환하며, "
+            + "Form 상태와 지망 트랙에 관계없이 전체 구조를 반환하며, "
             + "Form을 아직 만들지 않은 차수는 exists=false인 빈 구조를 반환합니다."
     )
     public RecruitingAdminFormStructureResponse getForm(

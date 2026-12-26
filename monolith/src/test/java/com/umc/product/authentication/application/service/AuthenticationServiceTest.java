@@ -417,6 +417,21 @@ class AuthenticationServiceTest {
         }
     }
 
+    @Test
+    void 비밀번호_찾기에서_이름과_이메일이_불일치하면_세션을_저장하거나_발송하지_않는다() {
+        // given
+        given(getMemberCredentialUseCase.findPasswordResetAccountByNameAndEmail("김회원", EMAIL))
+            .willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> service.createPasswordResetVerificationSession("김회원", EMAIL))
+            .isInstanceOf(AuthenticationDomainException.class)
+            .extracting("baseCode")
+            .isEqualTo(AuthenticationErrorCode.NO_MATCHING_MEMBER);
+        then(saveEmailVerificationPort).should(never()).save(any());
+        then(eventPublisher).should(never()).publish(any(SendVerificationEmailEvent.class));
+    }
+
     @Nested
     @DisplayName("createEmailVerificationSession")
     class CreateSession {

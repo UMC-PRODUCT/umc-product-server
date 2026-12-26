@@ -3,7 +3,6 @@ package com.umc.product.recruiting.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -43,9 +42,9 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
     @DisplayName("회원 ID로 본인 지원서를 최신순 조회하고 다른 회원 지원서는 제외한다")
     void listApplicationsByApplicantMemberId() {
         RecruitingSeason season = seasonAdapter.save(RecruitingSeason.create(1L, 10L));
-        RecruitingApplication first = saveMemberApplication(season, 1, 200L, 1_001L, "A1B2C3");
-        RecruitingApplication second = saveMemberApplication(season, 2, 200L, 1_002L, "D4E5F6");
-        saveMemberApplication(season, 3, 201L, 1_003L, "G7H8I9");
+        RecruitingApplication first = saveMemberApplication(season, 1, 200L, 1_001L);
+        RecruitingApplication second = saveMemberApplication(season, 2, 200L, 1_002L);
+        saveMemberApplication(season, 3, 201L, 1_003L);
         em.flush();
         em.clear();
 
@@ -108,8 +107,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         ));
         em.flush();
         em.clear();
@@ -123,59 +121,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
         assertThat(formAdapter.findByRoundId(round.getId()))
             .map(RecruitingApplicationForm::getId)
             .contains(form.getId());
-        assertThat(applicationAdapter.existsByApplicantEmailAndApplicationKey(
-            "applicant@example.com",
-            "A1B2C3"
-        )).isTrue();
-        assertThat(applicationAdapter.existsByRoundIdAndApplicantEmail(
-            round.getId(),
-            "applicant@example.com"
-        )).isTrue();
-        assertThat(applicationAdapter.existsByRoundIdAndApplicantEmailAndIdNot(
-            round.getId(),
-            "applicant@example.com",
-            application.getId()
-        )).isFalse();
-        assertThat(applicationAdapter.existsByRoundIdAndApplicantEmailAndIdNot(
-            round.getId(),
-            "applicant@example.com",
-            application.getId() + 1
-        )).isTrue();
         assertThat(reloaded.getApplicationForm().getRound().getSeason().getSchoolId()).isEqualTo(10L);
-    }
-
-    @Test
-    @DisplayName("익명 지원서는 email과 application key로 조회하고 Form raw key를 내부에 보존한다")
-    void saveAndLoadAnonymousApplicationByCredential() {
-        RecruitingSeason season = seasonAdapter.save(RecruitingSeason.create(1L, 10L));
-        RecruitingRound round = roundAdapter.save(RecruitingRound.createRegular(season, applicationConfiguration()));
-        RecruitingApplicationForm form = formAdapter.save(RecruitingApplicationForm.create(round, 100L));
-        RecruitingApplication application = applicationAdapter.save(RecruitingApplication.createAnonymousDraft(
-            form,
-            1_000L,
-            "raw-form-access-key",
-            RecruitingApplicantProfile.create(
-                round,
-                "익명지원자",
-                RecruitingApplicantEmail.from("anonymous@example.com"),
-                ChallengerTrack.WEB_PRODUCT_ENGINEER,
-                null
-            ),
-            "A1B2C3",
-            3L,
-            Instant.parse("2026-07-15T00:00:00Z")
-        ));
-        em.flush();
-        em.clear();
-
-        RecruitingApplication found = applicationAdapter.findByApplicantEmailAndApplicationKey(
-            "anonymous@example.com",
-            "A1B2C3"
-        ).orElseThrow();
-
-        assertThat(found.getId()).isEqualTo(application.getId());
-        assertThat(found.isAnonymous()).isTrue();
-        assertThat(found.getFormResponseAccessKey()).isEqualTo("raw-form-access-key");
     }
 
     @Test
@@ -225,44 +171,17 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
     }
 
     @Test
-    @DisplayName("지원서_중복_및_재지원_차단_조회가_상태와_학교를_구분한다")
-    void duplicateAndReapplicationQueriesRespectStatusAndSchool() {
-        RecruitingGraph submitted = persistApplicationGraph(
-            1L,
-            10L,
-            1,
-            "identity:block",
-            RecruitingApplicationStatus.SUBMITTED
-        );
-        persistApplicationGraph(1L, 11L, 1, "identity:block", RecruitingApplicationStatus.SUBMITTED);
-        persistApplicationGraph(1L, 10L, 2, "identity:failed", RecruitingApplicationStatus.DOCUMENT_FAILED);
+    @DisplayName("최종_합격_조회는_같은_기수의_최종_합격_지원서만_찾는다")
+    void finalPassedQueryFindsOnlyFinalPassedApplication() {
+        persistApplicationGraph(1L, 10L, 1, "identity:block", RecruitingApplicationStatus.SUBMITTED);
         persistApplicationGraph(1L, 10L, 3, "identity:passed", RecruitingApplicationStatus.FINAL_PASSED);
         em.flush();
         em.clear();
 
-        boolean sameRoundEmail = applicationAdapter.existsByRoundIdAndApplicantEmail(
-            submitted.round().getId(),
-            "identity.block@example.com"
-        );
-
-        assertThat(sameRoundEmail).isTrue();
-        assertThat(applicationAdapter.existsBlockingApplicationByGisuIdAndApplicant(
+        assertThat(applicationAdapter.existsFinalPassedByGisuIdAndApplicant(
             1L,
             null,
             "identity.block@example.com",
-            null
-        )).isTrue();
-        assertThat(applicationAdapter.existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-            1L,
-            10L,
-            null,
-            "identity.block@example.com",
-            null
-        )).isTrue();
-        assertThat(applicationAdapter.existsBlockingApplicationByGisuIdAndApplicant(
-            1L,
-            null,
-            "identity.failed@example.com",
             null
         )).isFalse();
         assertThat(applicationAdapter.existsFinalPassedByGisuIdAndApplicant(
@@ -330,8 +249,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
                 RecruitingApplicantEmail.from("duplicate.second@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "Z9Z9Z9"
+            )
         );
 
         assertThatThrownBy(() -> applicationAdapter.saveNew(duplicate))
@@ -397,8 +315,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
         RecruitingSeason season,
         int roundNo,
         Long memberId,
-        Long formResponseId,
-        String applicationKey
+        Long formResponseId
     ) {
         RecruitingRound round = roundAdapter.save(RecruitingRound.createAdditional(
             season,
@@ -419,8 +336,7 @@ class RecruitingPersistenceAdapterTest extends RecruitingPersistenceAdapterTestS
                 RecruitingApplicantEmail.from("applicant" + memberId + "@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            applicationKey
+            )
         ));
     }
 }

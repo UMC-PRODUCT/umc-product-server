@@ -31,6 +31,8 @@ public interface ManageAuthenticationUseCase {
      */
     Long createEmailVerificationSession(String email, EmailVerificationPurpose purpose);
 
+    Long createPasswordResetVerificationSession(String name, String email);
+
     /**
      * 기존 이메일 인증 세션의 인증 코드를 재발급하고 이메일을 재전송합니다.
      */

@@ -10,7 +10,25 @@ public record GisuInfo(
     Long generation,
     Instant startAt,
     Instant endAt,
-    boolean isActive) {
+    boolean isActive,
+    Instant recruitingStartAt,
+    Instant recruitingEndAt) {
+
+    public GisuInfo(Long gisuId, Long generation, Instant startAt, Instant endAt, boolean isActive) {
+        this(gisuId, generation, startAt, endAt, isActive, null, null);
+    }
+
+    public boolean deletionClosed(Instant now) {
+        return !now.isBefore(recruitingStartAt == null ? endAt : recruitingStartAt);
+    }
+
+    public boolean canDeleteActivityParts(Instant now) {
+        return recruitingStartAt != null && now.isBefore(recruitingStartAt);
+    }
+
+    public boolean settingsClosed(Instant now) {
+        return !now.isBefore(recruitingEndAt == null ? endAt : recruitingEndAt);
+    }
 
     public static GisuInfo from(Gisu gisu) {
         return new GisuInfo(
@@ -18,7 +36,7 @@ public record GisuInfo(
             gisu.getGeneration(),
             gisu.getStartAt(),
             gisu.getEndAt(),
-            gisu.isActive()
+            gisu.isActive(), gisu.getRecruitingStartAt(), gisu.getRecruitingEndAt()
         );
     }
 

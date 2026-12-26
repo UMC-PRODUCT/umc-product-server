@@ -2,6 +2,8 @@ package com.umc.product.recruiting.adapter.in.web.v2.dto.request;
 
 import java.util.List;
 
+import org.hibernate.validator.constraints.CodePointLength;
+
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand;
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand.SchoolLinkCommand;
 import com.umc.product.organization.application.port.in.command.dto.UpdateSchoolCommand;
@@ -13,46 +15,94 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 
 public final class RecruitingSchoolV2Request {
+
+    private static final String WITHOUT_NUL = "[^\\x00]*";
+
+    private static String normalizeSchoolName(String name) {
+        if (name == null) {
+            return null;
+        }
+        int start = 0;
+        int end = name.length();
+        while (start < end && isSpace(name.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSpace(name.charAt(end - 1))) {
+            end--;
+        }
+        return name.substring(start, end);
+    }
+
+    private static boolean isSpace(char value) {
+        return Character.isWhitespace(value) || Character.isSpaceChar(value);
+    }
 
     private RecruitingSchoolV2Request() {
     }
 
-    public record Register(@Positive Long schoolId, @Size(max = 255) String schoolName,
-                           @Size(max = 255) String shortName, String remark,
-                           String logoFileId, List<@NotNull @Valid Link> links) {
+    public record Register(
+        @Positive Long schoolId,
+        @Pattern(regexp = WITHOUT_NUL) @CodePointLength(max = 255) String schoolName,
+        @Pattern(regexp = WITHOUT_NUL) @CodePointLength(max = 50) String shortName,
+        @Pattern(regexp = WITHOUT_NUL) @CodePointLength(max = 255) String remark,
+        @Pattern(regexp = WITHOUT_NUL) String logoFileId,
+        List<@NotNull @Valid Link> links
+    ) {
+
+        @AssertTrue public boolean isLinkLengthValid() {
+            return links == null || links.stream().allMatch(link -> link == null || link.fitsSchoolRegister());
+        }
 
         @AssertTrue public boolean isRegistrationValid() {
             if (schoolId == null) {
-                return schoolName != null && !schoolName.isBlank() && logoFileId != null && !logoFileId.isBlank();
+                return schoolName != null && !normalizeSchoolName(schoolName).isEmpty()
+                    && logoFileId != null && !logoFileId.isBlank();
             }
             return schoolName == null && shortName == null && remark == null && logoFileId == null && links == null;
         }
 
         public CreateSchoolCommand toCommand() {
-            return CreateSchoolCommand.builder().schoolName(schoolName == null ? null : schoolName.strip())
+            return CreateSchoolCommand.builder().schoolName(normalizeSchoolName(schoolName))
                 .shortName(shortName).remark(remark).logoImageId(logoFileId)
                 .links(links == null ? List.of() : commands(links)).build();
         }
     }
 
-    public record Update(@Pattern(regexp = "(?s).*\\S.*") @Size(max = 255) String schoolName,
-                         @Size(max = 255) String shortName, String remark, String logoFileId,
-                         boolean removeLogo, List<@NotNull @Valid Link> links) {
+    public record Update(
+        @Pattern(regexp = WITHOUT_NUL) @CodePointLength(max = 255) String schoolName,
+        @Pattern(regexp = WITHOUT_NUL) @CodePointLength(max = 255) String shortName,
+        @Pattern(regexp = WITHOUT_NUL) String remark,
+        @Pattern(regexp = WITHOUT_NUL) String logoFileId,
+        boolean removeLogo,
+        List<@NotNull @Valid Link> links
+    ) {
+
+        @AssertTrue public boolean isSchoolNameValid() {
+            return schoolName == null || !normalizeSchoolName(schoolName).isEmpty();
+        }
 
         @AssertTrue public boolean isLogoChangeValid() {
             return !removeLogo || logoFileId == null;
         }
 
         public UpdateSchoolCommand toCommand() {
-            return new UpdateSchoolCommand(schoolName == null ? null : schoolName.strip(), shortName, null, remark,
+            return new UpdateSchoolCommand(normalizeSchoolName(schoolName), shortName, null, remark,
                 logoFileId, commands(links));
         }
     }
 
-    public record Link(@NotBlank String title, @NotNull SchoolLinkType type, @NotBlank String url) {
+    public record Link(
+        @NotBlank @Pattern(regexp = WITHOUT_NUL) String title,
+        @NotNull SchoolLinkType type,
+        @NotBlank @Pattern(regexp = WITHOUT_NUL) String url
+    ) {
+        private boolean fitsSchoolRegister() {
+            return (title == null || title.codePointCount(0, title.length()) <= 255)
+                && (url == null || url.codePointCount(0, url.length()) <= 255);
+        }
+
         SchoolLinkCommand toCommand() {
             return new SchoolLinkCommand(title, type, url);
         }

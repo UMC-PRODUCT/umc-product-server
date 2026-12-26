@@ -14,8 +14,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,22 +28,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
 import com.umc.product.form.application.port.in.command.ManageFormSectionUseCase;
 import com.umc.product.form.application.port.in.command.ManageFormUseCase;
 import com.umc.product.form.application.port.in.command.ManageQuestionUseCase;
-import com.umc.product.form.application.port.in.command.dto.AnswerCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateDraftFormCommand;
-import com.umc.product.form.application.port.in.command.dto.CreateDraftFormResponseCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateFormSectionCommand;
 import com.umc.product.form.application.port.in.command.dto.CreateQuestionCommand;
 import com.umc.product.form.application.port.in.command.dto.PublishFormCommand;
-import com.umc.product.form.application.port.in.command.dto.UpdateDraftFormResponseCommand;
 import com.umc.product.form.application.port.in.query.GetFormResponseUseCase;
 import com.umc.product.form.application.port.in.query.dto.AnswerInfo;
 import com.umc.product.form.application.port.in.query.dto.FormResponseWithAnswersInfo;
@@ -54,6 +58,7 @@ import com.umc.product.organization.domain.School;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationInterviewAvailabilityUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingInterviewAvailabilityInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
+import com.umc.product.recruiting.application.port.out.LockRecruitingApplicantPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingFormSectionPolicyPort;
@@ -71,7 +76,11 @@ import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.SchoolFixture;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
 @DisplayName("리크루팅 V2 지원하기")
+@TestPropertySource(properties = "app.recruiting.submission.applicant-lock-timeout=300ms")
 class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private static final String ELIGIBILITY_PATH = "/api/v2/recruiting/applications/eligibility";
@@ -112,8 +121,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private ManageQuestionUseCase manageQuestionUseCase;
     @Autowired
-    private ManageFormResponseUseCase manageFormResponseUseCase;
-    @Autowired
     private GetFormResponseUseCase getFormResponseUseCase;
     @Autowired
     private LoadRecruitingApplicationPort loadApplicationPort;
@@ -123,6 +130,12 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     private GetRecruitingApplicationInterviewAvailabilityUseCase interviewAvailabilityUseCase;
     @Autowired
     private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+    @Autowired
+    private LockRecruitingApplicantPort lockApplicantPort;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     private Instant now;
     private Gisu gisu;
@@ -171,6 +184,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.result.noticeId").value(fixture.noticeId()))
             .andExpect(jsonPath("$.result.sections.length()").value(3))
+            .andExpect(jsonPath("$.result.serverTime").isNotEmpty())
             .andExpect(jsonPath("$.result.sections[0].type").value("COMMON"))
             .andExpect(jsonPath("$.result.sections[0].questions[0].questionId").value(fixture.commonQuestionId()))
             .andExpect(jsonPath("$.result.sections[0].questions[0].type").value("SHORT_TEXT"))
@@ -236,6 +250,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         assertThat(application.getApplicantName()).isEqualTo(MEMBER_NAME);
         assertThat(application.getSecondChoice()).isNull();
         assertThat(application.getSubmittedAt()).isBetween(before, clock.instant());
+        assertThat(application.getClientRequestedAt()).isNull();
         FormResponseWithAnswersInfo response = formResponseOf(application);
         assertThat(response.status()).isEqualTo(FormResponseStatus.SUBMITTED);
         assertThat(response.answers())
@@ -270,6 +285,150 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(availability.roundId()).isEqualTo(fixture.noticeId());
         assertThat(availability.availableTimes()).containsExactly(fixture.firstInterviewSlot(), secondSlot);
+    }
+
+    @Test
+    @DisplayName("접수 종료 몇 초 뒤 도착한 제출은 받고 누른 시각을 남기지만, 지원 가능 여부 조회는 바로 마감으로 답한다")
+    void acceptsSubmissionWithinClosingGrace() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(5));
+        Instant clientRequestedAt = now.minusSeconds(6).plusMillis(123);
+        Instant before = clock.instant();
+
+        // when
+        String eligibility = perform(
+            get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(fixture.noticeId())),
+            memberId
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canApply").value(false))
+            .andExpect(jsonPath("$.result.reasons[0]").value("APPLICATION_CLOSED"))
+            .andReturn().getResponse().getContentAsString();
+        assertThat(Instant.parse(objectMapper.readTree(eligibility).path("result").path("serverTime").asText()))
+            .isBetween(before.truncatedTo(ChronoUnit.MILLIS), clock.instant());
+        String body = perform(submitRequest(fixture, requiredAnswers(fixture), clientRequestedAt), memberId)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        // then
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+        RecruitingApplication application = loadApplicationPort.getById(applicationId);
+        assertThat(application.getClientRequestedAt()).isEqualTo(clientRequestedAt);
+        assertThat(application.getSubmittedAt()).isAfter(fixture.notice().getRound().getDocumentEndAt());
+    }
+
+    @Test
+    @DisplayName("유예가 지나 도착한 제출은 마감 전에 눌렀다는 시각을 보내도 409 RECRUITING-0332다")
+    void rejectsSubmissionAfterClosingGraceRegardlessOfClientTime() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(40));
+        Instant clientRequestedAt = fixture.notice().getRound().getDocumentEndAt().minus(Duration.ofHours(1));
+
+        // when & then
+        perform(submitRequest(fixture, requiredAnswers(fixture), clientRequestedAt), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0332"));
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("정규 모집 불합격이 발표된 뒤에도 같은 기수 추가 모집에는 지원할 수 없고 409 RECRUITING-0303이다")
+    void rejectedApplicantCannotApplyToAdditionalRoundOfSameGisu() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture regular = saveNotice(now.minus(Duration.ofDays(30)));
+        RecruitingApplication rejected = saveSubmittedApplication(regular.notice(), memberId);
+        rejected.failDocument(FORM_OWNER_ID, "서류 불합격");
+        saveApplicationPort.save(rejected);
+        RecruitingRound additionalRound = RecruitingRound.createAdditional(
+            regular.notice().getRound().getSeason(),
+            1,
+            "11기 추가모집 1차"
+        );
+        NoticeFixture additional = saveNotice(additionalRound, now.minus(Duration.ofDays(1)));
+
+        // when & then
+        perform(get(ELIGIBILITY_PATH).param("noticeId", String.valueOf(additional.noticeId())), memberId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.canApply").value(false))
+            .andExpect(jsonPath("$.result.reasons.length()").value(1))
+            .andExpect(jsonPath("$.result.reasons[0]").value("ACTIVE_IN_GISU"));
+        perform(submitRequest(additional, requiredAnswers(additional)), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0303"));
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL))
+            .extracting(RecruitingApplication::getId)
+            .containsExactly(rejected.getId());
+    }
+
+    @Test
+    @DisplayName("제출한 지원자가 유예 뒤 다시 내면 마감이 아니라 409 RECRUITING-0301이다")
+    void resubmissionAfterClosingGraceIsAlreadyApplied() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(7)).minusSeconds(40));
+        saveSubmittedApplication(fixture.notice(), memberId);
+
+        // when & then
+        perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RECRUITING-0301"));
+    }
+
+    @Test
+    @DisplayName("누른 시각이 도착 시각과 하루 넘게 차이 나면 남기지 않고 제출은 받는다")
+    void dropsImplausibleClientRequestedAt() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+
+        // when
+        String body = perform(
+            submitRequest(fixture, requiredAnswers(fixture), Instant.parse("+200000-01-01T00:00:00Z")),
+            memberId
+        )
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        // then
+        Long applicationId = objectMapper.readTree(body).path("result").path("applicationId").asLong();
+        assertThat(loadApplicationPort.getById(applicationId).getClientRequestedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("운영진 작업이 락을 대기 시간보다 오래 쥐면 409 RECRUITING-0322이고 서버 탓 실패로 센다")
+    void countsLockTimeoutAsServerFault() throws Exception {
+        // given
+        Long memberId = memberOf(school.getId());
+        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
+        double failuresBefore = lockTimeoutFailures();
+        CountDownLatch staffLocked = new CountDownLatch(1);
+        CountDownLatch submitted = new CountDownLatch(1);
+        ExecutorService staff = Executors.newSingleThreadExecutor();
+        Future<?> staffWork = staff.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
+            status -> {
+                lockApplicantPort.lockByGisuAndApplicant(gisu.getId(), memberId, List.of(MEMBER_EMAIL));
+                staffLocked.countDown();
+                awaitQuietly(submitted);
+            }
+        ));
+
+        try {
+            staffLocked.await();
+
+            // when & then
+            perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RECRUITING-0322"));
+        } finally {
+            submitted.countDown();
+            staffWork.get();
+            staff.shutdownNow();
+        }
+        assertThat(lockTimeoutFailures()).isEqualTo(failuresBefore + 1);
+        assertThat(loadApplicationPort.listByGisuIdAndApplicant(gisu.getId(), memberId, MEMBER_EMAIL)).isEmpty();
     }
 
     @Test
@@ -328,29 +487,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 공고에 v1로 만든 본인 작성 중 지원서가 있으면 그 지원서로 제출하고 이름·이메일과 답변을 바꾼다")
-    void resumesOwnV1Draft() throws Exception {
-        // given
-        Long memberId = memberOf(school.getId());
-        NoticeFixture fixture = saveNotice(now.minus(Duration.ofDays(1)));
-        RecruitingApplication draft = saveV1Draft(fixture, memberId);
-
-        // when
-        perform(submitRequest(fixture, requiredAnswers(fixture)), memberId)
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.result.applicationId").value(draft.getId()));
-
-        // then
-        RecruitingApplication submitted = loadApplicationPort.getById(draft.getId());
-        assertThat(submitted.getStatus()).isEqualTo(RecruitingApplicationStatus.SUBMITTED);
-        assertThat(submitted.getApplicantName()).isEqualTo(MEMBER_NAME);
-        assertThat(submitted.getApplicantEmail()).isEqualTo(MEMBER_EMAIL);
-        List<AnswerInfo> answers = formResponseOf(submitted).answers();
-        assertThat(answers).extracting(AnswerInfo::questionId).doesNotContain(fixture.otherTrackQuestionId());
-        assertThat(answers).extracting(AnswerInfo::textValue).contains("자기소개 답", "웹 경험 답");
-    }
-
-    @Test
     @DisplayName("로그인하지 않으면 지원하기 API 모두 401을 응답한다")
     void anonymousRequestIsUnauthorized() throws Exception {
         // when & then
@@ -369,6 +505,11 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
      * 면접 기간은 서류 마감 사흘 뒤부터 이틀(한국 시간 자정 기준)이다.
      */
     private NoticeFixture saveNotice(Instant documentStartAt) {
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        return saveNotice(RecruitingRound.createRegular(season, "11기 본모집"), documentStartAt);
+    }
+
+    private NoticeFixture saveNotice(RecruitingRound round, Instant documentStartAt) {
         Long formId = manageFormUseCase.createDraft(CreateDraftFormCommand.builder()
             .createdMemberId(FORM_OWNER_ID)
             .title("지원서")
@@ -391,8 +532,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         LocalDate interviewDate = LocalDate.ofInstant(documentEndAt, KOREA_ZONE).plusDays(3);
         Instant interviewStartAt = interviewDate.atStartOfDay(KOREA_ZONE).toInstant();
         Instant interviewEndAt = interviewDate.plusDays(2).atStartOfDay(KOREA_ZONE).toInstant();
-        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
-        RecruitingRound round = RecruitingRound.createRegular(season, "11기 본모집", RecruitingRoundConfiguration.of(
+        round.updateConfiguration(RecruitingRoundConfiguration.of(
             List.of(TRACK, OTHER_TRACK),
             false,
             documentStartAt,
@@ -405,7 +545,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
             null,
             "공고 본문",
             null
-        ));
+        ), false);
         round.open();
         RecruitingRound savedRound = saveRoundPort.save(round);
         RecruitingApplicationForm form = RecruitingApplicationForm.create(savedRound, formId);
@@ -453,8 +593,7 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
                 RecruitingApplicantEmail.from(MEMBER_EMAIL),
                 TRACK,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         application.submit(memberId);
         return saveApplicationPort.save(application);
@@ -462,13 +601,40 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
 
     private MockHttpServletRequestBuilder submitRequest(NoticeFixture fixture, List<Map<String, Object>> answers)
         throws Exception {
+        return submitRequest(fixture, answers, null);
+    }
+
+    private MockHttpServletRequestBuilder submitRequest(
+        NoticeFixture fixture,
+        List<Map<String, Object>> answers,
+        Instant clientRequestedAt
+    ) throws Exception {
+        Map<String, Object> body = new HashMap<>(Map.of(
+            "noticeId", fixture.noticeId(),
+            "firstChoice", TRACK.name(),
+            "answers", answers
+        ));
+        if (clientRequestedAt != null) {
+            body.put("clientRequestedAt", clientRequestedAt.toString());
+        }
         return post(SUBMIT_PATH)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(Map.of(
-                "noticeId", fixture.noticeId(),
-                "firstChoice", TRACK.name(),
-                "answers", answers
-            )));
+            .content(objectMapper.writeValueAsString(body));
+    }
+
+    private double lockTimeoutFailures() {
+        Counter counter = meterRegistry.find("recruiting.application.submit.failures")
+            .tag("code", "RECRUITING-0322")
+            .counter();
+        return counter == null ? 0 : counter.count();
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static List<Map<String, Object>> requiredAnswers(NoticeFixture fixture) {
@@ -482,37 +648,6 @@ class RecruitingApplicationV2ApiIntegrationTest extends IntegrationTestSupport {
         return times == null
             ? Map.of("questionId", questionId, "textValue", textValue)
             : Map.of("questionId", questionId, "times", times.stream().map(Instant::toString).toList());
-    }
-
-    /**
-     * v1 지원서 초안 생성과 같은 모양: 회원 form 응답 초안과 다른 이메일의 작성 중 지원서, 옛 답변 하나.
-     */
-    private RecruitingApplication saveV1Draft(NoticeFixture fixture, Long memberId) {
-        Long formResponseId = manageFormResponseUseCase.createDraft(CreateDraftFormResponseCommand.builder()
-            .formId(fixture.notice().getFormId())
-            .respondentMemberId(memberId)
-            .build());
-        manageFormResponseUseCase.updateDraft(UpdateDraftFormResponseCommand.builder()
-            .formResponseId(formResponseId)
-            .requesterMemberId(memberId)
-            .answers(List.of(AnswerCommand.builder()
-                .questionId(fixture.otherTrackQuestionId())
-                .textValue("옛 답")
-                .build()))
-            .build());
-        return saveApplicationPort.save(RecruitingApplication.createMemberDraft(
-            fixture.notice(),
-            formResponseId,
-            memberId,
-            RecruitingApplicantProfile.create(
-                fixture.notice().getRound(),
-                "지원자",
-                RecruitingApplicantEmail.from("old-email@test.com"),
-                OTHER_TRACK,
-                null
-            ),
-            "Q1W2E3"
-        ));
     }
 
     private FormResponseWithAnswersInfo formResponseOf(RecruitingApplication application) {

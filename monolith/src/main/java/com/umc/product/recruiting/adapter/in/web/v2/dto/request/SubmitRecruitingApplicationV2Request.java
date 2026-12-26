@@ -17,16 +17,26 @@ public record SubmitRecruitingApplicationV2Request(
     @Schema(description = "희망 파트")
     @NotNull ChallengerTrack firstChoice,
     @Schema(description = "문항별 답변. 공통 섹션과 희망 파트 섹션의 문항에만 답합니다")
-    @NotNull List<@Valid @NotNull AnswerRequest> answers
+    @NotNull List<@Valid @NotNull AnswerRequest> answers,
+    @Schema(
+        description = "지원자가 제출 버튼을 누른 시각. 응답으로 받은 `serverTime`에 그 뒤 지난 시간을 더해 보냅니다. "
+            + "기록으로만 남기고 마감 판정에는 쓰지 않습니다. 마감 판정은 서버 도착 시각으로 합니다. "
+            + "서버 도착 시각과 하루 넘게 차이 나면 남기지 않습니다",
+        nullable = true,
+        example = "2026-12-15T14:59:58.123Z"
+    )
+    Instant clientRequestedAt
 ) {
 
-    public SubmitRecruitingApplicationV2Command toCommand(Long memberId, String submittedIp) {
+    public SubmitRecruitingApplicationV2Command toCommand(Long memberId, String submittedIp, Instant arrivedAt) {
         return SubmitRecruitingApplicationV2Command.builder()
             .memberId(memberId)
             .noticeId(noticeId)
             .firstChoice(firstChoice)
             .answers(answers.stream().map(AnswerRequest::toAnswer).toList())
             .submittedIp(submittedIp)
+            .arrivedAt(arrivedAt)
+            .clientRequestedAt(clientRequestedAt)
             .build();
     }
 

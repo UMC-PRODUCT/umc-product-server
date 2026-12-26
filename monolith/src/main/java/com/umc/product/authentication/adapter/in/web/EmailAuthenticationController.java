@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.umc.product.authentication.adapter.in.web.dto.request.CompleteEmailVerificationRequest;
 import com.umc.product.authentication.adapter.in.web.dto.request.ResendEmailVerificationRequest;
 import com.umc.product.authentication.adapter.in.web.dto.request.SendEmailVerificationRequest;
+import com.umc.product.authentication.adapter.in.web.dto.request.SendPasswordResetVerificationRequest;
 import com.umc.product.authentication.adapter.in.web.dto.response.CompleteEmailVerificationResponse;
 import com.umc.product.authentication.adapter.in.web.dto.response.SendEmailVerificationResponse;
 import com.umc.product.authentication.application.port.in.command.ManageAuthenticationUseCase;
@@ -85,6 +86,25 @@ public class EmailAuthenticationController {
             .builder()
             .emailVerificationId(sessionId)
             .build();
+    }
+
+    @Operation(operationId = "EMAIL-004", summary = "비밀번호 찾기 인증코드 발송",
+        description = """
+            가입 이름과 이메일이 일치하면 비밀번호 재설정용 6자리 인증코드를 발송합니다.
+            이름은 앞뒤 공백을 제거하고 비교합니다. 인증 목적은 PASSWORD_RESET으로 고정됩니다.
+            반환된 emailVerificationId와 인증코드를 EMAIL-001에 전달한 뒤 발급된 토큰으로 비밀번호를 변경합니다.
+
+            이름 또는 이메일 불일치는 404 AUTHENTICATION-0002, 소셜 전용 계정은 409 AUTHENTICATION-0039,
+            30초 이내 재요청은 429 AUTHENTICATION-0027로 응답합니다.
+            """)
+    @PostMapping("password/reset/email-verification")
+    @Public
+    public SendEmailVerificationResponse sendPasswordResetVerification(
+        @Valid @RequestBody SendPasswordResetVerificationRequest request
+    ) {
+        Long sessionId = manageAuthenticationUseCase.createPasswordResetVerificationSession(
+            request.name(), request.email());
+        return SendEmailVerificationResponse.builder().emailVerificationId(sessionId).build();
     }
 
     @Operation(operationId = "EMAIL-003", summary = "이메일 인증 코드 재전송",
