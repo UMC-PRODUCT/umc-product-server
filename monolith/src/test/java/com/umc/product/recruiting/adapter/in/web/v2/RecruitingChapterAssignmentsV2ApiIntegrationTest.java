@@ -11,6 +11,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -78,6 +80,26 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"길이 초과", "NUL"})
+    void 잘못된_지부명은_배정_버전을_변경하지_않는다(String reason) throws Exception {
+        String endpoint = path + "/chapter-assignments";
+        var body = mapper.createObjectNode().put("revision", resultRevision(endpoint));
+        body.putArray("deletedChapterIds");
+        var chapter = body.putArray("chapters").addObject().put("temporaryKey", "new");
+        chapter.putArray("schoolIds");
+
+        chapter.put("name", reason.equals("NUL") ? "지부" + (char) 0 : "a".repeat(256));
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        chapter.put("name", "a".repeat(255));
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isOk());
     }
 
     @Test
