@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import com.umc.product.organization.domain.enums.SchoolLinkType;
 
 
