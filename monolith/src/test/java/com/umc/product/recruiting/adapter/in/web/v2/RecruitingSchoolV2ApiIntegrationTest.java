@@ -115,15 +115,32 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
             .put("title", "홈").put("url", "https://a.kr");
         var target = field.equals("title") || field.equals("url") ? link : body;
 
-        target.put(field, "a".repeat(limit + 1));
+        target.put(field, "🌱".repeat(limit + 1));
         mockMvc.perform(post(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
 
-        target.put(field, "a".repeat(limit));
+        target.put(field, "🌱".repeat(limit));
         mockMvc.perform(post(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)))
             .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 특수_공백만_있는_학교명은_등록과_수정에서_거부한다() throws Exception {
+        Long id = schoolFixture.학교("기존 학교").getId();
+        participation.register(gisuId, id);
+        String logo = saveUploadedLogo(adminId);
+        for (String name : List.of("\u00a0", "\u2007", "\u202f", "\u3000 \u00a0")) {
+            var body = mapper.createObjectNode().put("schoolName", name);
+            mockMvc.perform(patch(path + "/schools/" + id).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+            body.put("logoFileId", logo);
+            mockMvc.perform(post(path + "/schools").headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+        }
     }
 
     @Test

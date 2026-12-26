@@ -91,12 +91,12 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
         var chapter = body.putArray("chapters").addObject().put("temporaryKey", "new");
         chapter.putArray("schoolIds");
 
-        chapter.put("name", reason.equals("NUL") ? "지부" + (char) 0 : "a".repeat(256));
+        chapter.put("name", reason.equals("NUL") ? "지부" + (char) 0 : "🌱".repeat(256));
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
 
-        chapter.put("name", "a".repeat(255));
+        chapter.put("name", "🌱".repeat(255));
         mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)))
             .andExpect(status().isOk());

@@ -2,6 +2,8 @@ package com.umc.product.recruiting.adapter.in.web.v2.dto.request;
 
 import java.util.List;
 
+import org.hibernate.validator.constraints.CodePointLength;
+
 import com.umc.product.organization.application.port.in.command.dto.ReplaceChapterAssignmentsCommand;
 import com.umc.product.organization.application.port.in.command.dto.ReplaceChapterAssignmentsCommand.ChapterCommand;
 
@@ -10,7 +12,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 
 public record ReplaceChapterAssignmentsV2Request(
     @NotBlank String revision,
@@ -24,7 +25,7 @@ public record ReplaceChapterAssignmentsV2Request(
     }
 
     public record ChapterRequest(@Positive Long chapterId, String temporaryKey,
-                                 @NotBlank @Size(max = 255) @Pattern(regexp = "[^\\x00]*") String name,
+                                 @NotBlank @CodePointLength(max = 255) @Pattern(regexp = "[^\\x00]*") String name,
                                  @NotNull List<@NotNull @Positive Long> schoolIds) {
         ChapterCommand toCommand() {
             return new ChapterCommand(chapterId, temporaryKey, name.strip(), schoolIds);
