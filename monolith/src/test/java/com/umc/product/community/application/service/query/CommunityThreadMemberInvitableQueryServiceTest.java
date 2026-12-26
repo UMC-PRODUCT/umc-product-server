@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerBasicInfo;
+import com.umc.product.chat.application.port.in.query.GetChatReadStateUseCase;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.community.application.port.in.query.thread.dto.GetThreadMembersByIdsQuery;
 import com.umc.product.community.application.port.in.query.thread.dto.ListThreadMembersQuery;
@@ -68,6 +69,9 @@ class CommunityThreadMemberInvitableQueryServiceTest {
     LoadCommunityThreadPort loadThreadPort;
 
     @Mock
+    GetChatReadStateUseCase getChatReadStateUseCase;
+
+    @Mock
     GetMemberUseCase getMemberUseCase;
 
     @Mock
@@ -87,6 +91,7 @@ class CommunityThreadMemberInvitableQueryServiceTest {
             threadQueryPort,
             loadThreadPort,
             loadThreadMemberPort,
+            getChatReadStateUseCase,
             getMemberUseCase,
             getChallengerUseCase,
             getGisuUseCase,

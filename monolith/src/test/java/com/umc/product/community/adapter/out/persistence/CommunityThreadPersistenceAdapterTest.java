@@ -47,7 +47,6 @@ class CommunityThreadPersistenceAdapterTest {
         CommunityThreadMember owner = CommunityThreadMember.createOwner(thread.getId(), 200L, NOW);
         owner.pin();
         owner.mute();
-        owner.updateUnreadCount(2L);
 
         // when
         sut.save(owner);
@@ -68,7 +67,6 @@ class CommunityThreadPersistenceAdapterTest {
         assertThat(reloadedOwner.getRole()).isEqualTo(owner.getRole());
         assertThat(reloadedOwner.isPinned()).isTrue();
         assertThat(reloadedOwner.isMuted()).isTrue();
-        assertThat(reloadedOwner.getUnreadCount()).isEqualTo(2L);
         assertThat(sut.listByThreadId(threadId)).containsExactly(reloadedOwner);
     }
 

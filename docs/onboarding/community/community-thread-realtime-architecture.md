@@ -271,20 +271,20 @@ sequenceDiagram
     W->>W: JWT·rate limit·destination·ACTIVE membership 검증
     W->>C: 허용된 command
     C->>CS: create(command)
-    CS->>DB: CommunityThread lock 및 ACTIVE 멤버 검증
+    CS->>DB: 락 없이 스레드와 ACTIVE 멤버 검증
     CS->>CH: CreateChatMessageCommand
-    CH->>DB: ChatRoom lock 및 ChatMember 검증
+    CH->>DB: ChatMember 검증
     CH->>CH: reply·mention·attachment·payload 검증
-    CH->>DB: clientMessageId 중복 조회
+    CH->>DB: chat_message INSERT ... ON CONFLICT DO NOTHING
 
     alt 같은 ID와 같은 payload
         CH-->>CS: 기존 message, deduplicated=true
     else 신규 message
-        CH->>DB: chat_message와 mention 저장
+        CH->>DB: mention 저장
+        CH->>CS: 저장한 메시지 전달
+        CS->>DB: Thread last-message 조건부 UPDATE 및 ACTIVE 멤버 재확인
         CH->>DB: 발신자 lastReadMessageId 갱신
         CH->>O: ChatMessageCreatedEvent 저장
-        CS->>DB: Thread last-message projection 갱신
-        CS->>DB: 발신자 unread=0, 다른 ACTIVE 멤버 unread +1
         CS->>O: 알림용 created·mentioned fact 저장
     end
 
@@ -408,9 +408,8 @@ sequenceDiagram
 
     B->>WS: SEND /app/community/threads/{id}/read, lastReadMessageId=150
     WS->>CS: UpdateCommunityThreadReadCommand
-    CS->>DB: Thread lock 및 ACTIVE membership 확인
+    CS->>DB: Thread 조회(락 없음) 및 ACTIVE membership 확인
     CS->>CH: UpdateChatReadCommand
-    CH->>DB: ChatRoom lock
     CH->>DB: message 150이 해당 room인지 검증
     CH->>DB: chat_member.last_read_message_id 단조 증가
 
@@ -421,8 +420,6 @@ sequenceDiagram
         CH-->>CS: lastReadMessageId=150
     end
 
-    CS->>DB: messageId > 150인 unread 수 재계산
-    CS->>DB: CommunityThreadMember.unreadCount 동기화
     CS-->>WS: 처리 결과
     WS-->>B: command.acknowledged
     O->>R: ChatReadUpdatedEvent

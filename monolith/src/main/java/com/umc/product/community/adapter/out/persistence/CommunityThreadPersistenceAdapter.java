@@ -1,5 +1,6 @@
 package com.umc.product.community.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -15,6 +16,7 @@ import com.umc.product.community.application.port.out.thread.dto.CommunityThread
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadMemberRow;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadQueryRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadMember;
 import com.umc.product.community.domain.enums.CommunityThreadMemberState;
@@ -45,6 +47,11 @@ public class CommunityThreadPersistenceAdapter implements
     }
 
     @Override
+    public List<JoinedThreadLastMessageRow> listJoinedThreadLastMessages(Long memberId) {
+        return queryRepository.listJoinedThreadLastMessages(memberId);
+    }
+
+    @Override
     public Optional<CommunityThreadQueryRow> findThread(Long threadId, Long requesterMemberId) {
         return queryRepository.findThread(threadId, requesterMemberId);
     }
@@ -57,6 +64,11 @@ public class CommunityThreadPersistenceAdapter implements
     @Override
     public Optional<CommunityThread> findById(Long threadId) {
         return threadRepository.findById(threadId);
+    }
+
+    @Override
+    public Optional<Long> findActiveChatRoomId(Long threadId) {
+        return threadRepository.findActiveChatRoomId(threadId);
     }
 
     @Override
@@ -75,8 +87,26 @@ public class CommunityThreadPersistenceAdapter implements
     }
 
     @Override
+    public boolean updateLastMessageIfNewer(
+        Long threadId,
+        Long messageId,
+        String preview,
+        Long senderMemberId,
+        Instant messageCreatedAt
+    ) {
+        return threadRepository.updateLastMessageIfNewer(
+            threadId, messageId, preview == null ? "" : preview, senderMemberId, messageCreatedAt, Instant.now()
+        ) > 0;
+    }
+
+    @Override
     public Optional<CommunityThreadMember> findByThreadIdAndMemberId(Long threadId, Long memberId) {
         return memberRepository.findByThreadIdAndMemberId(threadId, memberId);
+    }
+
+    @Override
+    public Optional<CommunityThreadMemberState> findState(Long threadId, Long memberId) {
+        return memberRepository.findState(threadId, memberId);
     }
 
     @Override

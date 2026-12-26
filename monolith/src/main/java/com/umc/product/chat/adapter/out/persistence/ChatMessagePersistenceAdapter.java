@@ -1,5 +1,6 @@
 package com.umc.product.chat.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,21 @@ public class ChatMessagePersistenceAdapter implements
     @Override
     public ChatMessage save(ChatMessage chatMessage) {
         return chatMessageJpaRepository.save(chatMessage);
+    }
+
+    @Override
+    public Optional<ChatMessage> saveIfAbsent(ChatMessage chatMessage) {
+        return chatMessageJpaRepository.insertIfAbsent(
+            chatMessage.getRoomId(),
+            chatMessage.getSenderMemberId(),
+            chatMessage.getContentType().name(),
+            chatMessage.getContent(),
+            chatMessage.getFileMetadataIds().toArray(String[]::new),
+            chatMessage.getReplyToMessageId(),
+            chatMessage.getClientMessageId(),
+            chatMessage.getClientPayloadFingerprint(),
+            Instant.now()
+        );
     }
 
     @Override
@@ -76,6 +92,11 @@ public class ChatMessagePersistenceAdapter implements
 
     @Override
     public List<RoomUnreadCount> countUnreadByRooms(Long memberId, List<Long> roomIds) {
-        return chatMessageQueryRepository.countUnreadByRooms(memberId, roomIds);
+        if (roomIds == null || roomIds.isEmpty()) {
+            return List.of();
+        }
+        return chatMessageJpaRepository.countUnreadByRooms(memberId, roomIds).stream()
+            .map(row -> new RoomUnreadCount(row.getRoomId(), row.getUnreadCount()))
+            .toList();
     }
 }
