@@ -8,7 +8,9 @@ import com.umc.product.organization.application.port.in.command.dto.ReplaceChapt
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 public record ReplaceChapterAssignmentsV2Request(
     @NotBlank String revision,
@@ -21,7 +23,8 @@ public record ReplaceChapterAssignmentsV2Request(
             deletedChapterIds);
     }
 
-    public record ChapterRequest(@Positive Long chapterId, String temporaryKey, @NotBlank String name,
+    public record ChapterRequest(@Positive Long chapterId, String temporaryKey,
+                                 @NotBlank @Size(max = 255) @Pattern(regexp = "[^\\x00]*") String name,
                                  @NotNull List<@NotNull @Positive Long> schoolIds) {
         ChapterCommand toCommand() {
             return new ChapterCommand(chapterId, temporaryKey, name.strip(), schoolIds);
