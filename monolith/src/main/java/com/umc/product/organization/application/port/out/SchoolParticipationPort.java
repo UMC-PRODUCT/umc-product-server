@@ -14,11 +14,11 @@ public interface SchoolParticipationPort {
 
     Map<Long, SchoolSettings> listSettings(Long gisuId, Set<Long> schoolIds);
 
-    void updateSettings(Long gisuId, Long schoolId, SchoolSettings settings);
+    boolean updateSettings(Long gisuId, Long schoolId, SchoolSettings settings);
 
     boolean register(Long gisuId, Long schoolId);
 
-    boolean remove(Long gisuId, Long schoolId);
+    boolean remove(Long gisuId, Long schoolId, UUID revision);
 
     record SchoolSettings(String schoolName, String shortName, String remark, String logoImageId,
                           boolean logoOverridden, List<SchoolLinkItem> links, Instant updatedAt, UUID revision) {

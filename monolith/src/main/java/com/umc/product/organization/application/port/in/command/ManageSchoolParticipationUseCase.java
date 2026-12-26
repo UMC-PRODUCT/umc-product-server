@@ -1,5 +1,7 @@
 package com.umc.product.organization.application.port.in.command;
 
+import java.util.UUID;
+
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand;
 import com.umc.product.organization.application.port.in.command.dto.UpdateSchoolCommand;
 
@@ -9,7 +11,11 @@ public interface ManageSchoolParticipationUseCase {
 
     void lockForSettings(Long gisuId);
 
-    void update(Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo);
+    void update(Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo, UUID revision);
 
-    void remove(Long gisuId, Long schoolId);
+    default void remove(Long gisuId, Long schoolId) {
+        remove(gisuId, schoolId, null);
+    }
+
+    void remove(Long gisuId, Long schoolId, UUID revision);
 }

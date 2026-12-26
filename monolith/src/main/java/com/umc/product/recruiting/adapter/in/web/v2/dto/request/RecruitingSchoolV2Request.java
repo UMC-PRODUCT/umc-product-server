@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.adapter.in.web.v2.dto.request;
 
 import java.util.List;
+import java.util.UUID;
 
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand;
 import com.umc.product.organization.application.port.in.command.dto.CreateSchoolCommand.SchoolLinkCommand;
@@ -40,7 +41,7 @@ public final class RecruitingSchoolV2Request {
 
     public record Update(@Pattern(regexp = "(?s).*\\S.*") @Size(max = 255) String schoolName,
                          @Size(max = 255) String shortName, String remark, String logoFileId,
-                         boolean removeLogo, List<@NotNull @Valid Link> links) {
+                         boolean removeLogo, List<@NotNull @Valid Link> links, UUID revision) {
 
         @AssertTrue public boolean isLogoChangeValid() {
             return !removeLogo || logoFileId == null;

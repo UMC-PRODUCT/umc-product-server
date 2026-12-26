@@ -1,6 +1,7 @@
 package com.umc.product.organization.application.port.service.command;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,24 +59,31 @@ public class SchoolParticipationCommandService implements ManageSchoolParticipat
     }
 
     @Override
-    public void update(Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo) {
+    public void update(Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo, UUID revision) {
         gisus.getByIdForUpdate(gisuId);
         requireParticipation(gisuId, schoolId);
         List<SchoolLinkItem> links = command.links() == null ? null : command.links().stream()
             .map(link -> new SchoolLinkItem(link.title(), link.type(), link.url())).toList();
-        participants.updateSettings(gisuId, schoolId, new SchoolSettings(command.schoolName(),
+        boolean updated = participants.updateSettings(gisuId, schoolId, new SchoolSettings(command.schoolName(),
             command.shortName(), command.remark(), command.logoImageId(), removeLogo || command.logoImageId() != null,
-            links, null, null));
+            links, null, revision));
+        requireCurrentRevision(updated);
     }
 
     @Override
-    public void remove(Long gisuId, Long schoolId) {
+    public void remove(Long gisuId, Long schoolId, UUID revision) {
         gisus.getByIdForUpdate(gisuId);
         requireParticipation(gisuId, schoolId);
         if (chapters.findByGisuAndSchool(gisuId, schoolId).isPresent()) {
             throw new OrganizationDomainException(OrganizationErrorCode.SCHOOL_PARTICIPATION_CONFLICT);
         }
-        participants.remove(gisuId, schoolId);
+        requireCurrentRevision(participants.remove(gisuId, schoolId, revision));
+    }
+
+    private void requireCurrentRevision(boolean changed) {
+        if (!changed) {
+            throw new OrganizationDomainException(OrganizationErrorCode.SCHOOL_SETTINGS_CONFLICT);
+        }
     }
 
     private void requireParticipation(Long gisuId, Long schoolId) {

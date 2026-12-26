@@ -50,8 +50,8 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
     }
 
     @Override
-    public void updateSettings(Long gisuId, Long schoolId, SchoolSettings settings) {
-        jdbc.sql("""
+    public boolean updateSettings(Long gisuId, Long schoolId, SchoolSettings settings) {
+        return jdbc.sql("""
             UPDATE gisu_school_participation
             SET school_name = COALESCE(:schoolName, school_name),
                 short_name = COALESCE(:shortName, short_name),
@@ -61,10 +61,12 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
                 links = COALESCE(CAST(:links AS JSONB), links),
                 settings_updated_at = CURRENT_TIMESTAMP, revision = gen_random_uuid()
             WHERE gisu_id = :gisuId AND school_id = :schoolId
+              AND revision = COALESCE(CAST(:revision AS UUID), revision)
             """).param("gisuId", gisuId).param("schoolId", schoolId)
             .param("schoolName", settings.schoolName()).param("shortName", settings.shortName())
             .param("remark", settings.remark()).param("logoImageId", settings.logoImageId())
-            .param("logoOverridden", settings.logoOverridden()).param("links", writeLinks(settings.links())).update();
+            .param("logoOverridden", settings.logoOverridden()).param("links", writeLinks(settings.links()))
+            .param("revision", settings.revision()).update() == 1;
     }
 
     private String writeLinks(List<SchoolLinkItem> links) {
@@ -92,8 +94,10 @@ public class SchoolParticipationPersistenceAdapter implements SchoolParticipatio
     }
 
     @Override
-    public boolean remove(Long gisuId, Long schoolId) {
-        return jdbc.sql("DELETE FROM gisu_school_participation WHERE gisu_id = :gisuId AND school_id = :schoolId")
-            .param("gisuId", gisuId).param("schoolId", schoolId).update() == 1;
+    public boolean remove(Long gisuId, Long schoolId, UUID revision) {
+        return jdbc.sql("""
+            DELETE FROM gisu_school_participation WHERE gisu_id = :gisuId AND school_id = :schoolId
+              AND revision = COALESCE(CAST(:revision AS UUID), revision)
+            """).param("gisuId", gisuId).param("schoolId", schoolId).param("revision", revision).update() == 1;
     }
 }
