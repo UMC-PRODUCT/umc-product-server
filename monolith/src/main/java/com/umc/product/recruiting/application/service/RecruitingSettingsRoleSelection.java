@@ -13,6 +13,8 @@ import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.common.domain.enums.ChallengerRoleType;
 import com.umc.product.member.application.port.in.query.CheckMemberExistenceUseCase;
+import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
+import com.umc.product.organization.application.port.in.query.GetChapterUseCase;
 import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.out.RecruitingSettingsInitializerPort;
@@ -28,6 +30,20 @@ public class RecruitingSettingsRoleSelection {
     private final CheckMemberExistenceUseCase members;
     private final GetChallengerUseCase challengers;
     private final Optional<RecruitingSettingsInitializerPort> initializers;
+    private final ManageGisuUseCase gisus;
+    private final GetChapterUseCase chapters;
+
+    public SelectedRole requireForWrite(Long memberId, Long gisuId, Long challengerRoleId) {
+        // 직책 조회가 기수까지 영속화하므로 초기 설정 대상 여부만 먼저 확인한다.
+        boolean initializer = challengerRoleId != null && initializers
+            .filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent();
+        if (initializer) {
+            gisus.lockForSettingsUpdate(gisuId, false);
+        }
+        var selected = requireInGisu(memberId, gisuId, challengerRoleId);
+        require(initializer || selected.gisuId() == null || gisuId.equals(selected.gisuId()));
+        return selected;
+    }
 
     public SelectedRole requireInGisu(Long memberId, Long gisuId, Long challengerRoleId) {
         var selected = select(memberId, gisuId, challengerRoleId);
@@ -48,6 +64,11 @@ public class RecruitingSettingsRoleSelection {
         var role = getSelectedRole(challengerRoleId);
         require(challengers.listBasicByIds(Set.of(role.challengerId())).stream()
             .anyMatch(challenger -> memberId.equals(challenger.memberId())));
+        if (role.roleType() == ChallengerRoleType.CHAPTER_PRESIDENT) {
+            require(role.organizationId() != null && role.gisuId() != null);
+            require(chapters.listByGisuId(role.gisuId()).stream()
+                .anyMatch(chapter -> role.organizationId().equals(chapter.id())));
+        }
         boolean withinGisu = gisuId != null && (gisuId.equals(role.gisuId())
             || (role.roleType().isAtLeastCentralCore()
                 && initializers.filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent()));

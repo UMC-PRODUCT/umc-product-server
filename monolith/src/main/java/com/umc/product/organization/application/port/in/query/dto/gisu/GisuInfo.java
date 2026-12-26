@@ -22,6 +22,10 @@ public record GisuInfo(
         return !now.isBefore(recruitingStartAt == null ? endAt : recruitingStartAt);
     }
 
+    public boolean canDeleteActivityParts(Instant now) {
+        return recruitingStartAt != null && now.isBefore(recruitingStartAt);
+    }
+
     public boolean settingsClosed(Instant now) {
         return !now.isBefore(recruitingEndAt == null ? endAt : recruitingEndAt);
     }
