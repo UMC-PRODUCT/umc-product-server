@@ -60,6 +60,7 @@ public class SchoolParticipationQueryService implements GetSchoolParticipationUs
             .filter(Objects::nonNull).distinct().toList();
         Map<String, String> logos = logoIds.isEmpty() ? Map.of() : files.getFileLinks(logoIds);
         return getSchool.listDetailsByIds(schoolIds).stream()
+            .filter(school -> settings.containsKey(school.schoolId()))
             .map(school -> toDetail(school, chapters.get(school.schoolId()), settings.get(school.schoolId()), logos))
             .toList();
     }
@@ -68,11 +69,6 @@ public class SchoolParticipationQueryService implements GetSchoolParticipationUs
                                        Map<String, String> logos) {
         Long chapterId = chapter == null ? null : chapter.id();
         String chapterName = chapter == null ? null : chapter.name();
-        if (settings == null) {
-            return new SchoolDetailInfo(chapterId, chapterName, school.schoolName(), school.shortName(),
-                school.schoolId(), school.remark(), school.logoImageUrl(), school.links(), school.isActive(),
-                school.createdAt(), school.updatedAt());
-        }
         String logo = school.logoImageUrl();
         if (settings.logoOverridden()) {
             logo = settings.logoImageId() == null ? null : logos.get(settings.logoImageId());
@@ -82,6 +78,7 @@ public class SchoolParticipationQueryService implements GetSchoolParticipationUs
             settings.shortName() == null ? school.shortName() : settings.shortName(), school.schoolId(),
             settings.remark() == null ? school.remark() : settings.remark(), logo,
             settings.links() == null ? school.links() : settings.links(),
-            school.isActive(), school.createdAt(), settings.updatedAt());
+            school.isActive(), school.createdAt(),
+            settings.updatedAt() == null ? school.updatedAt() : settings.updatedAt(), settings.revision());
     }
 }
