@@ -71,6 +71,11 @@ public class SchoolParticipationCommandService implements ManageSchoolParticipat
     }
 
     @Override
+    public void remove(Long gisuId, Long schoolId) {
+        remove(gisuId, schoolId, null);
+    }
+
+    @Override
     public void remove(Long gisuId, Long schoolId, UUID revision) {
         gisus.getByIdForUpdate(gisuId);
         requireParticipation(gisuId, schoolId);

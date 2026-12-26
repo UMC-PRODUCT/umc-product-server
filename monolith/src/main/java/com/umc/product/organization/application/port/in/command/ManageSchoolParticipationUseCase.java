@@ -13,9 +13,7 @@ public interface ManageSchoolParticipationUseCase {
 
     void update(Long gisuId, Long schoolId, UpdateSchoolCommand command, boolean removeLogo, UUID revision);
 
-    default void remove(Long gisuId, Long schoolId) {
-        remove(gisuId, schoolId, null);
-    }
+    void remove(Long gisuId, Long schoolId);
 
     void remove(Long gisuId, Long schoolId, UUID revision);
 }
