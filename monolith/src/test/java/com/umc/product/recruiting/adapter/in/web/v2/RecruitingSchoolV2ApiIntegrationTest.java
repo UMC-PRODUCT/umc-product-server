@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -107,6 +109,70 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"shortName,50", "remark,255", "title,255", "url,255"})
+    void 신규_학교_등록_길이_경계를_검사한다(String field, int limit) throws Exception {
+        String endpoint = path + "/schools";
+        var body = mapper.createObjectNode().put("schoolName", "경계 학교").put("logoFileId", saveUploadedLogo(adminId));
+        var link = body.putArray("links").addObject().put("type", "INSTAGRAM")
+            .put("title", "홈").put("url", "https://a.kr");
+        var target = field.equals("title") || field.equals("url") ? link : body;
+
+        target.put(field, "🌱".repeat(limit + 1));
+        mockMvc.perform(post(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        target.put(field, "🌱".repeat(limit));
+        mockMvc.perform(post(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 특수_공백만_있는_학교명은_등록과_수정에서_거부한다() throws Exception {
+        Long id = schoolFixture.학교("기존 학교").getId();
+        participation.register(gisuId, id);
+        String logo = saveUploadedLogo(adminId);
+        for (String name : List.of("\u00a0", "\u2007", "\u202f", "\u3000 \u00a0")) {
+            var body = mapper.createObjectNode().put("schoolName", name);
+            mockMvc.perform(patch(path + "/schools/" + id).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+            body.put("logoFileId", logo);
+            mockMvc.perform(post(path + "/schools").headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+        }
+    }
+
+    @Test
+    void 학교_수정은_공백과_NUL을_거절하고_기수별_설정의_긴_값은_허용한다() throws Exception {
+        Long id = schoolFixture.학교("기존 학교").getId();
+        participation.register(gisuId, id);
+        String endpoint = path + "/schools/" + id;
+        var body = mapper.createObjectNode();
+        for (String name : List.of("\u3000", "이름" + (char) 0)) {
+            body.put("schoolName", name);
+            mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+        }
+
+        body.remove("schoolName");
+        body.put("shortName", "a".repeat(51)).put("remark", "a".repeat(256));
+        var link = body.putArray("links").addObject().put("type", "INSTAGRAM").put("title", "a".repeat(256));
+        link.put("url", "주소" + (char) 0);
+        mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        link.put("url", "a".repeat(256));
+        mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().is2xxSuccessful());
     }
 
     @Test

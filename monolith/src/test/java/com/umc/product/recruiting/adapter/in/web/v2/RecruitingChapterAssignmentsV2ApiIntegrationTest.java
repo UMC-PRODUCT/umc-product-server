@@ -11,6 +11,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -80,6 +82,26 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"길이 초과", "NUL"})
+    void 잘못된_지부명은_배정_버전을_변경하지_않는다(String reason) throws Exception {
+        String endpoint = path + "/chapter-assignments";
+        var body = mapper.createObjectNode().put("revision", resultRevision(endpoint));
+        body.putArray("deletedChapterIds");
+        var chapter = body.putArray("chapters").addObject().put("temporaryKey", "new");
+        chapter.putArray("schoolIds");
+
+        chapter.put("name", reason.equals("NUL") ? "지부" + (char) 0 : "🌱".repeat(256));
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        chapter.put("name", "🌱".repeat(255));
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isOk());
+    }
+
     @Test
     @DisplayName("임시 지부에 학교를 배정하고 오래된 편집 버전은 거부한다")
     void savesTemporaryChapterAndRejectsStaleRevision() throws Exception {
@@ -143,6 +165,29 @@ class RecruitingChapterAssignmentsV2ApiIntegrationTest extends IntegrationTestSu
         mockMvc.perform(put(endpoint).headers(headers()).param("challengerRoleId", centralRoleId)
                 .contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isOk()).andExpect(jsonPath("$.result.chapters[0].chapterName").value("이름 변경"));
+    }
+
+    @Test
+    void 삭제된_지부장_직책은_거부하고_같은_회원의_유효한_중앙_직책은_허용한다() throws Exception {
+        var chapter = chapters.지부(gisu, "삭제할 지부");
+        Long memberId = members.일반("former-president").getId();
+        Long challengerId = challengers.챌린저(memberId, ChallengerPart.WEB_PRODUCT_ENGINEER, gisuId).getId();
+        String president = roles.지부장(challengerId, chapter.getId(), gisuId).getId().toString();
+        String central = roles.중앙운영사무국_일반_운영진(challengerId, gisuId).getId().toString();
+        String endpoint = path + "/chapter-assignments";
+        String body = """
+            {"revision":"%s","chapters":[],"deletedChapterIds":[%d]}
+            """.formatted(resultRevision(endpoint), chapter.getId());
+        mockMvc.perform(put(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk());
+
+        given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(memberId);
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", president))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("AUTHORIZATION-0002"));
+        mockMvc.perform(get(path + "/schools").headers(headers()).param("challengerRoleId", president))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get(endpoint).headers(headers()).param("challengerRoleId", central))
+            .andExpect(status().isOk());
     }
 
     private String resultRevision(String endpoint) throws Exception {
