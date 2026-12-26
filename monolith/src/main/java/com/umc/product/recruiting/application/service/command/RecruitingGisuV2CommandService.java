@@ -69,13 +69,17 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
             || command.recruitingStartAt() != null || command.recruitingEndAt() != null;
         manageGisu.lockForSettingsUpdate(gisuId, revisingGisuInfo);
         requireManager(memberId, gisuId, challengerRoleId);
-        if (getGisu.getById(gisuId).settingsClosed(clock.instant())) {
+        GisuInfo before = getGisu.getById(gisuId);
+        if (before.settingsClosed(clock.instant())) {
             throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+        }
+        if (!deletePartIds.isEmpty() && !before.canDeleteActivityParts(clock.instant())) {
+            throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_DELETE_CLOSED);
         }
         if (revisingGisuInfo) {
             manageGisu.update(gisuId, command);
         }
-        GisuInfo updated = getGisu.getById(gisuId);
+        GisuInfo updated = revisingGisuInfo ? getGisu.getById(gisuId) : before;
         if (!partChanges.isEmpty() || !deletePartIds.isEmpty()) {
             editParts(updated, partChanges, deletePartIds);
         }
@@ -89,7 +93,7 @@ public class RecruitingGisuV2CommandService implements ManageRecruitingGisuV2Use
             .collect(Collectors.toMap(RecruitingActivityPartInfo::partId, RecruitingActivityPartInfo::name));
         var deleted = new HashSet<>(deletePartIds);
         if (!deleted.isEmpty()) {
-            if (gisu.recruitingStartAt() == null || !clock.instant().isBefore(gisu.recruitingStartAt())) {
+            if (!gisu.canDeleteActivityParts(clock.instant())) {
                 throw new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_DELETE_CLOSED);
             }
             if (!current.keySet().containsAll(deleted)) {
