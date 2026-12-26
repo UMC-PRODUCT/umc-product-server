@@ -13,6 +13,7 @@ import com.umc.product.authorization.domain.exception.AuthorizationErrorCode;
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.common.domain.enums.ChallengerRoleType;
 import com.umc.product.member.application.port.in.query.CheckMemberExistenceUseCase;
+import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.exception.OrganizationDomainException;
 import com.umc.product.organization.exception.OrganizationErrorCode;
 import com.umc.product.recruiting.application.port.out.RecruitingSettingsInitializerPort;
@@ -28,6 +29,17 @@ public class RecruitingSettingsRoleSelection {
     private final CheckMemberExistenceUseCase members;
     private final GetChallengerUseCase challengers;
     private final Optional<RecruitingSettingsInitializerPort> initializers;
+    private final ManageGisuUseCase gisus;
+
+    public SelectedRole requireForWrite(Long memberId, Long gisuId, Long challengerRoleId) {
+        var selected = requireInGisu(memberId, gisuId, challengerRoleId);
+        // 다른 기수의 총괄단은 최초 활성화 전까지만 초기 설정을 변경할 수 있다.
+        if (selected.gisuId() != null && !gisuId.equals(selected.gisuId())) {
+            gisus.lockForSettingsUpdate(gisuId, false);
+            require(initializers.filter(port -> port.ownsInactiveGisu(memberId, gisuId)).isPresent());
+        }
+        return selected;
+    }
 
     public SelectedRole requireInGisu(Long memberId, Long gisuId, Long challengerRoleId) {
         var selected = select(memberId, gisuId, challengerRoleId);

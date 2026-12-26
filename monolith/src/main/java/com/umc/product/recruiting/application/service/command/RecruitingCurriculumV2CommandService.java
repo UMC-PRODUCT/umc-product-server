@@ -25,7 +25,7 @@ public class RecruitingCurriculumV2CommandService implements ReplaceRecruitingCu
     @Override
     public PartInfo replace(Long memberId, Long gisuId,
                             Long challengerRoleId, ChallengerPart part, ReplaceCurriculumSettingsCommand command) {
-        var role = roleSelection.requireInGisu(memberId, gisuId, challengerRoleId);
+        var role = roleSelection.requireForWrite(memberId, gisuId, challengerRoleId);
         RecruitingSettingsRoleSelection.require(role.centralMember());
         gisus.getById(gisuId);
         return curriculums.replace(gisuId, part, command);

@@ -24,6 +24,7 @@ import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.common.domain.enums.ChallengerRoleType;
 import com.umc.product.common.domain.enums.ChallengerStatus;
 import com.umc.product.member.application.port.in.query.CheckMemberExistenceUseCase;
+import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 
 @ExtendWith(MockitoExtension.class)
 class RecruitingSettingsRoleSelectionTest {
@@ -40,12 +41,15 @@ class RecruitingSettingsRoleSelectionTest {
     @Mock
     private CheckChallengerAuthorityUseCase authority;
 
+    @Mock
+    private ManageGisuUseCase gisus;
+
     @Test
     @DisplayName("기수 목록과 생성에 사용할 직책은 선택한 ID와 그 소유자만 조회한다")
     void 선택한_직책과_그_소유자만_조회한다() {
         // given
         var roleSelection = new RecruitingSettingsRoleSelection(authority, roles, members, challengers,
-            Optional.empty());
+            Optional.empty(), gisus);
         Long memberId = 1L;
         Long challengerId = 2L;
         Long roleId = 3L;
