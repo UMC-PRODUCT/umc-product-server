@@ -332,6 +332,25 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
         assertThat(getRevision(endpoint)).isEqualTo(current);
     }
 
+    @Test
+    void 빈_버전과_잘못된_버전으로는_학교를_수정하거나_참여를_해제할_수_없다() throws Exception {
+        // given
+        Long id = schoolFixture.학교("버전 검증 학교").getId();
+        participation.register(gisuId, id);
+        String endpoint = path + "/schools/" + id;
+        String revision = getRevision(endpoint);
+
+        // when & then
+        for (String invalid : List.of("", "   ", "invalid")) {
+            mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(Map.of("revision", invalid, "shortName", "수정"))))
+                .andExpect(status().isBadRequest());
+            mockMvc.perform(delete(endpoint).headers(headers()).param("revision", invalid))
+                .andExpect(status().isBadRequest());
+            assertThat(getRevision(endpoint)).isEqualTo(revision);
+        }
+    }
+
     private String getRevision(String endpoint) throws Exception {
         var result = mockMvc.perform(get(endpoint).headers(headers())).andExpect(status().isOk())
             .andExpect(jsonPath("$.result.revision").isNotEmpty()).andReturn();

@@ -1,7 +1,6 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -36,6 +35,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
@@ -84,7 +84,7 @@ public class RecruitingSchoolV2Controller {
         @RequestBody @Valid RecruitingSchoolV2Request.Update request
     ) {
         return manageSchools.update(member.getMemberId(), gisuId, challengerRoleId, schoolId, request.toCommand(),
-            request.removeLogo(), request.revision());
+            request.removeLogo(), RecruitingSchoolV2Request.parseRevision(request.revision()));
     }
 
     @DeleteMapping("/schools/{schoolId}")
@@ -99,9 +99,10 @@ public class RecruitingSchoolV2Controller {
         @PathVariable @Positive Long gisuId,
         @RequestParam(required = false) @Positive Long challengerRoleId,
         @PathVariable @Positive Long schoolId,
-        @RequestParam(required = false) UUID revision
+        @RequestParam(required = false) @Pattern(regexp = RecruitingSchoolV2Request.REVISION_PATTERN) String revision
     ) {
-        manageSchools.remove(member.getMemberId(), gisuId, challengerRoleId, schoolId, revision);
+        manageSchools.remove(member.getMemberId(), gisuId, challengerRoleId, schoolId,
+            RecruitingSchoolV2Request.parseRevision(revision));
     }
 
     @GetMapping("/schools")

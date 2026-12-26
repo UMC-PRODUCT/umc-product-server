@@ -8,6 +8,7 @@ import com.umc.product.organization.application.port.in.command.dto.CreateSchool
 import com.umc.product.organization.application.port.in.command.dto.UpdateSchoolCommand;
 import com.umc.product.organization.domain.enums.SchoolLinkType;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -17,6 +18,12 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public final class RecruitingSchoolV2Request {
+
+    public static final String REVISION_PATTERN = "(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+
+    public static UUID parseRevision(String revision) {
+        return revision == null ? null : UUID.fromString(revision);
+    }
 
     private RecruitingSchoolV2Request() {
     }
@@ -41,7 +48,8 @@ public final class RecruitingSchoolV2Request {
 
     public record Update(@Pattern(regexp = "(?s).*\\S.*") @Size(max = 255) String schoolName,
                          @Size(max = 255) String shortName, String remark, String logoFileId,
-                         boolean removeLogo, List<@NotNull @Valid Link> links, UUID revision) {
+                         boolean removeLogo, List<@NotNull @Valid Link> links,
+                         @Schema(format = "uuid") @Pattern(regexp = REVISION_PATTERN) String revision) {
 
         @AssertTrue public boolean isLogoChangeValid() {
             return !removeLogo || logoFileId == null;
