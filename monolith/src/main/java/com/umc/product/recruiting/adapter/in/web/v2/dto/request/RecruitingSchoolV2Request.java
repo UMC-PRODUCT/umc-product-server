@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.adapter.in.web.v2.dto.request;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.hibernate.validator.constraints.CodePointLength;
 
@@ -9,6 +10,7 @@ import com.umc.product.organization.application.port.in.command.dto.CreateSchool
 import com.umc.product.organization.application.port.in.command.dto.UpdateSchoolCommand;
 import com.umc.product.organization.domain.enums.SchoolLinkType;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -17,6 +19,12 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
 public final class RecruitingSchoolV2Request {
+
+    public static final String REVISION_PATTERN = "(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+
+    public static UUID parseRevision(String revision) {
+        return revision == null ? null : UUID.fromString(revision);
+    }
 
     private static final String WITHOUT_NUL = "[^\\x00]*";
 
@@ -76,7 +84,8 @@ public final class RecruitingSchoolV2Request {
         @Pattern(regexp = WITHOUT_NUL) String remark,
         @Pattern(regexp = WITHOUT_NUL) String logoFileId,
         boolean removeLogo,
-        List<@NotNull @Valid Link> links
+        List<@NotNull @Valid Link> links,
+        @Schema(format = "uuid") @Pattern(regexp = REVISION_PATTERN) String revision
     ) {
 
         @AssertTrue public boolean isSchoolNameValid() {

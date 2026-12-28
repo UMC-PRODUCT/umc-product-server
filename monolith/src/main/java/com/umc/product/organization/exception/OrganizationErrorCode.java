@@ -87,6 +87,7 @@ public enum OrganizationErrorCode implements BaseCode {
     STUDY_GROUP_SCHEDULE_ALREADY_EXISTS(HttpStatus.CONFLICT, "ORGANIZATION-0039",
         "해당 스터디 그룹과 주차에 연결된 일정이 이미 있어요."),
 
+    SCHOOL_SETTINGS_CONFLICT(HttpStatus.CONFLICT, "ORGANIZATION-0112", "학교 정보가 변경됐어요. 다시 조회한 뒤 저장해주세요."),
     GISU_QUERY_CONDITION_INVALID(HttpStatus.BAD_REQUEST, "ORGANIZATION-0065", "기수 조회 조건이 올바르지 않습니다.");
 
     private final HttpStatus httpStatus;

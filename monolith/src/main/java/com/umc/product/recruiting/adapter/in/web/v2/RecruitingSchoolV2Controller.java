@@ -35,6 +35,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +74,7 @@ public class RecruitingSchoolV2Controller {
         operationId = "RECRUITING-ADMIN-214",
         summary = "기수별 학교 정보 수정",
         description = "중앙 운영진과 대상 학교를 관리하는 지부·학교 운영진이 기수별 학교 정보와 로고를 수정합니다."
+            + " 본문에 조회한 revision을 보내면 버전 충돌 시 409를 반환합니다."
     )
     public SchoolDetailInfo update(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
@@ -82,7 +84,7 @@ public class RecruitingSchoolV2Controller {
         @RequestBody @Valid RecruitingSchoolV2Request.Update request
     ) {
         return manageSchools.update(member.getMemberId(), gisuId, challengerRoleId, schoolId, request.toCommand(),
-            request.removeLogo());
+            request.removeLogo(), RecruitingSchoolV2Request.parseRevision(request.revision()));
     }
 
     @DeleteMapping("/schools/{schoolId}")
@@ -90,15 +92,17 @@ public class RecruitingSchoolV2Controller {
     @Operation(
         operationId = "RECRUITING-ADMIN-215",
         summary = "학교 기수 참여 해제",
-        description = "해당 기수의 학교 참여를 해제합니다."
+        description = "해당 기수의 학교 참여를 해제합니다. 쿼리에 조회한 revision을 보내면 버전 충돌 시 409를 반환합니다."
     )
     public void remove(
         @Parameter(hidden = true) @CurrentMember MemberPrincipal member,
         @PathVariable @Positive Long gisuId,
         @RequestParam(required = false) @Positive Long challengerRoleId,
-        @PathVariable @Positive Long schoolId
+        @PathVariable @Positive Long schoolId,
+        @RequestParam(required = false) @Pattern(regexp = RecruitingSchoolV2Request.REVISION_PATTERN) String revision
     ) {
-        manageSchools.remove(member.getMemberId(), gisuId, challengerRoleId, schoolId);
+        manageSchools.remove(member.getMemberId(), gisuId, challengerRoleId, schoolId,
+            RecruitingSchoolV2Request.parseRevision(revision));
     }
 
     @GetMapping("/schools")
