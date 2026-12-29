@@ -20,6 +20,7 @@ import com.umc.product.chat.application.port.in.command.dto.ChatMessageMutationR
 import com.umc.product.chat.application.port.in.command.dto.CreateChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.EditChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.TombstoneChatMessageCommand;
+import com.umc.product.chat.application.port.in.query.dto.ChatMessageInfo;
 import com.umc.product.chat.application.port.out.LoadChatMemberPort;
 import com.umc.product.chat.application.port.out.LoadChatMessageMentionPort;
 import com.umc.product.chat.application.port.out.LoadChatMessagePort;
@@ -67,41 +68,41 @@ public class ChatMessageLifecycleCommandService implements
         CreateChatMessageCommand command,
         ChatMessageAttachmentValidation attachmentValidation
     ) {
-        return create(command, attachmentValidation, domainEventPublisher::publish);
+        loadChatRoomPort.getByIdForUpdate(command.roomId());
+        return create(command, attachmentValidation, saved -> { }, domainEventPublisher::publish);
     }
 
     @Override
     public ChatMessageMutationResult createWithRealtimeAfterCommit(
         CreateChatMessageCommand command,
-        ChatMessageAttachmentValidation attachmentValidation
+        ChatMessageAttachmentValidation attachmentValidation,
+        Consumer<ChatMessageInfo> afterSave
     ) {
-        return create(command, attachmentValidation, publishChatRealtimePort::publishAfterCommit);
+        return create(command, attachmentValidation, afterSave, publishChatRealtimePort::publishAfterCommit);
     }
 
     private ChatMessageMutationResult create(
         CreateChatMessageCommand command,
         ChatMessageAttachmentValidation attachmentValidation,
+        Consumer<ChatMessageInfo> afterSave,
         Consumer<ChatMessageCreatedEvent> publishEvent
     ) {
         Objects.requireNonNull(attachmentValidation, "attachmentValidation");
         String payloadFingerprint = ChatMessagePayloadFingerprint.from(command);
-        loadChatRoomPort.getByIdForUpdate(command.roomId());
         chatRoomAccessPolicy.verifyMember(command.roomId(), command.senderMemberId());
         validateReply(command.roomId(), command.replyToMessageId());
         validateMentions(command.roomId(), command.mentionedMemberIds());
 
-        Optional<ChatMessage> existing = loadChatMessagePort
-            .findByRoomIdAndSenderMemberIdAndClientMessageId(
-                command.roomId(),
-                command.senderMemberId(),
-                command.clientMessageId()
-            );
-        if (existing.isPresent()) {
-            return replay(existing.get(), command, payloadFingerprint);
+        if (!command.fileMetadataIds().isEmpty()) {
+            // 이미 보낸 첨부 메시지의 재시도는 지금 첨부 상태와 상관없이 기존 메시지를 돌려준다.
+            Optional<ChatMessage> existing = findExisting(command);
+            if (existing.isPresent()) {
+                return replay(existing.get(), command, payloadFingerprint);
+            }
         }
 
         attachmentValidation.validate(command);
-        ChatMessage saved = saveChatMessagePort.save(ChatMessage.create(
+        Optional<ChatMessage> inserted = saveChatMessagePort.saveIfAbsent(ChatMessage.create(
             command.roomId(),
             command.senderMemberId(),
             command.contentType(),
@@ -111,7 +112,16 @@ public class ChatMessageLifecycleCommandService implements
             command.clientMessageId(),
             payloadFingerprint
         ));
+        if (inserted.isEmpty()) {
+            return replay(findExisting(command).orElseThrow(
+                () -> new ChatDomainException(ChatErrorCode.CHAT_MESSAGE_NOT_FOUND)
+            ), command, payloadFingerprint);
+        }
+
+        ChatMessage saved = inserted.get();
         saveChatMessageMentionPort.saveAll(saved.getId(), command.mentionedMemberIds());
+        ChatMessageInfo savedInfo = chatMessageInfoAssembler.assemble(saved, command.senderMemberId());
+        afterSave.accept(savedInfo);
         saveChatMemberPort.bumpLastReadMessageId(
             command.roomId(),
             command.senderMemberId(),
@@ -119,10 +129,7 @@ public class ChatMessageLifecycleCommandService implements
         );
         publishEvent.accept(ChatMessageCreatedEvent.from(saved, command.mentionedMemberIds()));
 
-        return new ChatMessageMutationResult(
-            chatMessageInfoAssembler.assemble(saved, command.senderMemberId()),
-            false
-        );
+        return new ChatMessageMutationResult(savedInfo, false);
     }
 
     @Override
@@ -171,6 +178,14 @@ public class ChatMessageLifecycleCommandService implements
         return new ChatMessageMutationResult(
             chatMessageInfoAssembler.assemble(saved, command.requesterMemberId()),
             false
+        );
+    }
+
+    private Optional<ChatMessage> findExisting(CreateChatMessageCommand command) {
+        return loadChatMessagePort.findByRoomIdAndSenderMemberIdAndClientMessageId(
+            command.roomId(),
+            command.senderMemberId(),
+            command.clientMessageId()
         );
     }
 

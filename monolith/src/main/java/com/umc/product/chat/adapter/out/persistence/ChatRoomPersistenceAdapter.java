@@ -97,6 +97,11 @@ public class ChatRoomPersistenceAdapter implements
     }
 
     @Override
+    public List<ChatMember> listByMemberIdAndRoomIdIn(Long memberId, List<Long> roomIds) {
+        return chatMemberJpaRepository.findAllByMemberIdAndRoomIdIn(memberId, roomIds);
+    }
+
+    @Override
     public void bumpLastReadMessageId(Long roomId, Long memberId, long candidateMessageId) {
         chatMemberJpaRepository.bumpLastReadMessageId(roomId, memberId, candidateMessageId);
     }

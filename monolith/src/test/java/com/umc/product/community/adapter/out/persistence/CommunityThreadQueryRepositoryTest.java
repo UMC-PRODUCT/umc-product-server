@@ -110,7 +110,7 @@ class CommunityThreadQueryRepositoryTest {
 
         // when
         CommunityThreadListRows rows = sut.browseThreads(
-            new CommunityThreadListCondition(50L, null, false, null, 0, 20)
+            new CommunityThreadListCondition(50L, null, null, null, 0, 20)
         );
 
         // then

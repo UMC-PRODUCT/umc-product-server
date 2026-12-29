@@ -96,8 +96,6 @@ class CommunityThreadSendLeaveConcurrencyIntegrationTest
         assertThat(countEvent("community.thread.member.left")).isEqualTo(leaveEventsBefore);
         // 기존 메시지 전파 1건에 퇴장 이벤트와 시스템 메시지 전파 작업이 각각 추가된다.
         then(realtimeExecutor).should(times(3)).execute(any(Runnable.class));
-        assertThat(threadMember(thread.threadId(), OWNER_ID).getUnreadCount()).isZero();
-        assertThat(threadMember(thread.threadId(), MEMBER_ID).getUnreadCount()).isEqualTo(1L);
         assertThat(threadMember(thread.threadId(), MEMBER_ID).getState())
             .isEqualTo(CommunityThreadMemberState.LEFT);
         assertThat(loadChatMemberPort.existsByRoomIdAndMemberId(thread.roomId(), MEMBER_ID))

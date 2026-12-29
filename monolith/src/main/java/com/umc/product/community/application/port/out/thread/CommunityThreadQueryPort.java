@@ -7,6 +7,7 @@ import com.umc.product.community.application.port.out.thread.dto.CommunityThread
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadMemberRow;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadQueryRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 
 public interface CommunityThreadQueryPort {
 
@@ -17,6 +18,11 @@ public interface CommunityThreadQueryPort {
     CommunityThreadListRows searchThreads(CommunityThreadListCondition condition);
 
     CommunityThreadListRows browseThreads(CommunityThreadListCondition condition);
+
+    /**
+     * 회원이 ACTIVE로 참여 중이고 메시지가 한 건 이상 있는 스레드의 마지막 메시지 위치를 조회한다.
+     */
+    List<JoinedThreadLastMessageRow> listJoinedThreadLastMessages(Long memberId);
 
     Optional<CommunityThreadQueryRow> findThread(Long threadId, Long requesterMemberId);
 

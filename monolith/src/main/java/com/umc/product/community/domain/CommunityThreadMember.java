@@ -72,9 +72,6 @@ public class CommunityThreadMember extends BaseEntity {
     @Column(name = "is_muted", nullable = false)
     private boolean muted;
 
-    @Column(name = "unread_count", nullable = false)
-    private long unreadCount;
-
     private CommunityThreadMember(
         Long threadId,
         Long memberId,
@@ -130,7 +127,6 @@ public class CommunityThreadMember extends BaseEntity {
         this.role = CommunityThreadMemberRole.MEMBER;
         this.joinedAt = validJoinedAt;
         this.leftAt = null;
-        resetUnreadCount();
     }
 
     public boolean pin() {
@@ -163,21 +159,6 @@ public class CommunityThreadMember extends BaseEntity {
         }
         muted = false;
         return true;
-    }
-
-    public void incrementUnreadCount() {
-        unreadCount = Math.addExact(unreadCount, 1L);
-    }
-
-    public void updateUnreadCount(long unreadCount) {
-        if (unreadCount < 0) {
-            throw new IllegalArgumentException("unreadCount must not be negative");
-        }
-        this.unreadCount = unreadCount;
-    }
-
-    public void resetUnreadCount() {
-        unreadCount = 0L;
     }
 
     public boolean isActive() {

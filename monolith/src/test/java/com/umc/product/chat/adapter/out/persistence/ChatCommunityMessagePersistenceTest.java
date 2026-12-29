@@ -35,7 +35,9 @@ import com.umc.product.support.TestContainersConfig;
     TestContainersConfig.class,
     ChatMessageReactionQueryRepository.class,
     ChatMessageMentionPersistenceAdapter.class,
-    ChatMessageReactionPersistenceAdapter.class
+    ChatMessageReactionPersistenceAdapter.class,
+    ChatMessageQueryRepository.class,
+    ChatMessagePersistenceAdapter.class
 })
 @DisplayName("Community Chat message persistence")
 class ChatCommunityMessagePersistenceTest {
@@ -50,6 +52,8 @@ class ChatCommunityMessagePersistenceTest {
     ChatMessageReactionJpaRepository reactionRepository;
     @Autowired
     ChatMessageReactionQueryRepository reactionQueryRepository;
+    @Autowired
+    ChatMessagePersistenceAdapter messageAdapter;
     @Autowired
     ChatMessageMentionPersistenceAdapter mentionAdapter;
     @Autowired
@@ -71,6 +75,47 @@ class ChatCommunityMessagePersistenceTest {
         assertThatThrownBy(() -> {
             chatMessageRepository.saveAndFlush(message(10L, clientMessageId, "재사용"));
         }).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("새 clientMessageId는 본문, 첨부, 답장 대상을 그대로 저장하고 저장한 행을 반환한다")
+    void saveIfAbsent_새_메시지를_저장한다() {
+        // given
+        Long replyToId = em.persist(message(20L, UUID.randomUUID(), "원본")).getId();
+        UUID clientMessageId = UUID.randomUUID();
+        ChatMessage image = ChatMessage.create(roomId, 10L, MessageContentType.IMAGE, null,
+            List.of("file-b", "file-a"), replyToId, clientMessageId, "0".repeat(64));
+
+        // when
+        ChatMessage saved = messageAdapter.saveIfAbsent(image).orElseThrow();
+        flushAndClear();
+
+        // then
+        ChatMessage reloaded = chatMessageRepository.findById(saved.getId()).orElseThrow();
+        assertThat(reloaded.getContentType()).isEqualTo(MessageContentType.IMAGE);
+        assertThat(reloaded.getContent()).isNull();
+        assertThat(reloaded.getFileMetadataIds()).containsExactly("file-b", "file-a");
+        assertThat(reloaded.getReplyToMessageId()).isEqualTo(replyToId);
+        assertThat(reloaded.getClientMessageId()).isEqualTo(clientMessageId);
+        assertThat(saved.getCreatedAt()).isEqualTo(reloaded.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("이미 저장된 clientMessageId는 예외 없이 빈 값을 반환하고 기존 메시지를 바꾸지 않는다")
+    void saveIfAbsent_중복이면_저장하지_않는다() {
+        // given
+        UUID clientMessageId = UUID.randomUUID();
+        Long existingId = messageAdapter.saveIfAbsent(message(10L, clientMessageId, "첫 메시지"))
+            .orElseThrow().getId();
+
+        // when
+        var duplicated = messageAdapter.saveIfAbsent(message(10L, clientMessageId, "재전송"));
+        flushAndClear();
+
+        // then
+        assertThat(duplicated).isEmpty();
+        assertThat(chatMessageRepository.count()).isEqualTo(1L);
+        assertThat(chatMessageRepository.findById(existingId).orElseThrow().getContent()).isEqualTo("첫 메시지");
     }
 
     @Test

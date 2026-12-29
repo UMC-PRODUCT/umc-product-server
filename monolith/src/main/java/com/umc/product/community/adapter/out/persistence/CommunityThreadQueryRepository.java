@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.jpa.JPAExpressions;
@@ -21,6 +22,7 @@ import com.umc.product.community.application.port.out.thread.dto.CommunityThread
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadMemberRow;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadQueryRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 import com.umc.product.community.domain.QCommunityThreadMember;
 import com.umc.product.community.domain.enums.CommunityThreadMemberState;
 
@@ -75,6 +77,22 @@ public class CommunityThreadQueryRepository {
 
         return Optional.ofNullable(row)
             .map(tuple -> toThreadRow(tuple, requesterMembership, memberCount));
+    }
+
+    public List<JoinedThreadLastMessageRow> listJoinedThreadLastMessages(Long memberId) {
+        QCommunityThreadMember membership = new QCommunityThreadMember("joinedMembership");
+        return queryFactory
+            .select(Projections.constructor(JoinedThreadLastMessageRow.class,
+                communityThread.id, communityThread.chatRoomId, communityThread.lastMessageId))
+            .from(membership)
+            .join(communityThread).on(communityThread.id.eq(membership.threadId))
+            .where(
+                membership.memberId.eq(memberId),
+                membership.state.eq(CommunityThreadMemberState.ACTIVE),
+                communityThread.deletedAt.isNull(),
+                communityThread.lastMessageId.isNotNull()
+            )
+            .fetch();
     }
 
     public List<CommunityThreadMemberRow> listActiveThreadMembers(Long threadId) {
@@ -140,7 +158,7 @@ public class CommunityThreadQueryRepository {
     ) {
         QCommunityThreadMember requesterMembership = new QCommunityThreadMember("listRequesterMembership");
         JPQLQuery<Long> memberCount = activeMemberCount("listActiveMembership");
-        BooleanBuilder where = listCondition(condition, requesterMembership)
+        BooleanBuilder where = baseCondition(condition)
             .and(requesterMembership.pinned.eq(pinned));
 
         JPAQuery<Tuple> query = queryFactory
@@ -205,7 +223,7 @@ public class CommunityThreadQueryRepository {
                     CommunityThreadMemberState.KICKED
                 )
             )
-            .where(listCondition(condition, requesterMembership))
+            .where(baseCondition(condition))
             .orderBy(
                 pinnedFirst(requesterMembership),
                 communityThread.lastActivityAt.desc(),
@@ -232,7 +250,7 @@ public class CommunityThreadQueryRepository {
                     CommunityThreadMemberState.KICKED
                 )
             )
-            .where(listCondition(condition, requesterMembership))
+            .where(baseCondition(condition))
             .fetchOne();
         return count == null ? 0L : count;
     }
@@ -269,7 +287,7 @@ public class CommunityThreadQueryRepository {
                 )
             )
             .where(
-                listCondition(condition, requesterMembership),
+                baseCondition(condition),
                 requesterMembership.pinned.isFalse()
             )
             .fetchOne();
@@ -282,6 +300,9 @@ public class CommunityThreadQueryRepository {
             .and(notAcknowledgedKicked(condition.requesterMemberId()));
         if (condition.category() != null) {
             where.and(communityThread.category.eq(condition.category()));
+        }
+        if (condition.threadIds() != null) {
+            where.and(communityThread.id.in(condition.threadIds()));
         }
         if (condition.keyword() != null) {
             where.and(keywordContains(condition.keyword()));
@@ -308,27 +329,12 @@ public class CommunityThreadQueryRepository {
             .notExists();
     }
 
-    private BooleanBuilder listCondition(
-        CommunityThreadListCondition condition,
-        QCommunityThreadMember requesterMembership
-    ) {
-        BooleanBuilder where = baseCondition(condition);
-        if (condition.unreadOnly()) {
-            where.and(requesterMembership.unreadCount.gt(0L));
-        }
-        return where;
-    }
-
     private BooleanBuilder browseUnpinnedCondition(
         CommunityThreadListCondition condition,
         QCommunityThreadMember requesterMembership
     ) {
-        BooleanBuilder where = baseCondition(condition)
+        return baseCondition(condition)
             .and(requesterMembership.pinned.isNull().or(requesterMembership.pinned.isFalse()));
-        if (condition.unreadOnly()) {
-            where.and(requesterMembership.unreadCount.gt(0L));
-        }
-        return where;
     }
 
     /**
@@ -368,7 +374,7 @@ public class CommunityThreadQueryRepository {
             communityThread.category,
             communityThread.icon,
             memberCount,
-            requesterMembership.unreadCount,
+            communityThread.chatRoomId,
             requesterMembership.pinned,
             requesterMembership.muted,
             requesterMembership.role,
@@ -390,7 +396,6 @@ public class CommunityThreadQueryRepository {
         JPQLQuery<Long> memberCount
     ) {
         Long activeMemberCount = row.get(memberCount);
-        Long unreadCount = row.get(requesterMembership.unreadCount);
         return new CommunityThreadQueryRow(
             row.get(communityThread.id),
             row.get(communityThread.title),
@@ -398,7 +403,7 @@ public class CommunityThreadQueryRepository {
             row.get(communityThread.category),
             row.get(communityThread.icon),
             activeMemberCount == null ? 0L : activeMemberCount,
-            unreadCount == null ? 0L : unreadCount,
+            row.get(communityThread.chatRoomId),
             Boolean.TRUE.equals(row.get(requesterMembership.pinned)),
             Boolean.TRUE.equals(row.get(requesterMembership.muted)),
             row.get(requesterMembership.role),

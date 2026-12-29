@@ -1,9 +1,9 @@
 package com.umc.product.community.application.service.message;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +21,6 @@ import com.umc.product.chat.application.port.in.command.dto.CreateChatMessageCom
 import com.umc.product.chat.application.port.in.command.dto.EditChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.TombstoneChatMessageCommand;
 import com.umc.product.chat.application.port.in.command.dto.UpdateChatReadCommand;
-import com.umc.product.chat.application.port.in.query.ListChatRoomSummariesUseCase;
 import com.umc.product.chat.application.port.in.query.dto.ChatMessageInfo;
 import com.umc.product.chat.application.port.in.query.dto.ChatReactionInfo;
 import com.umc.product.chat.domain.MessageContentType;
@@ -46,11 +45,11 @@ import com.umc.product.community.application.port.in.query.thread.message.dto.Co
 import com.umc.product.community.application.port.in.query.thread.message.dto.CommunityThreadReadMutationInfo;
 import com.umc.product.community.application.port.out.thread.LoadCommunityThreadMemberPort;
 import com.umc.product.community.application.port.out.thread.LoadCommunityThreadPort;
-import com.umc.product.community.application.port.out.thread.SaveCommunityThreadMemberPort;
 import com.umc.product.community.application.port.out.thread.SaveCommunityThreadPort;
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadMember;
 import com.umc.product.community.domain.enums.CommunityThreadMemberRole;
+import com.umc.product.community.domain.enums.CommunityThreadMemberState;
 import com.umc.product.community.domain.exception.CommunityDomainException;
 import com.umc.product.community.domain.exception.CommunityErrorCode;
 import com.umc.product.global.event.application.port.out.DomainEventPublisher;
@@ -71,23 +70,24 @@ public class CommunityThreadMessageCommandService implements
     private final LoadCommunityThreadPort loadThreadPort;
     private final LoadCommunityThreadMemberPort loadThreadMemberPort;
     private final SaveCommunityThreadPort saveThreadPort;
-    private final SaveCommunityThreadMemberPort saveThreadMemberPort;
     private final CreateChatMessageUseCase createChatMessageUseCase;
     private final EditChatMessageUseCase editChatMessageUseCase;
     private final TombstoneChatMessageUseCase tombstoneChatMessageUseCase;
     private final ManageChatMessageReactionUseCase reactionUseCase;
     private final UpdateChatReadUseCase updateChatReadUseCase;
-    private final ListChatRoomSummariesUseCase listChatRoomSummariesUseCase;
     private final CommunityThreadMessagePolicy messagePolicy;
     private final CommunityThreadMessageInfoAssembler infoAssembler;
     private final DomainEventPublisher domainEventPublisher;
 
     @Override
     public CommunityThreadMessageMutationInfo create(CreateCommunityThreadMessageCommand command) {
-        CommunityThread thread = loadLockedThread(command.threadId());
-        loadActiveMember(thread.getId(), command.senderMemberId());
+        Long threadId = command.threadId();
+        // 스레드는 엔티티로 읽지 않는다. save하면 동시에 바뀐 제목이나 삭제 상태를 옛 값으로 덮을 수 있다.
+        Long chatRoomId = loadThreadPort.findActiveChatRoomId(threadId)
+            .orElseThrow(() -> new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND));
+        verifyActiveMember(threadId, command.senderMemberId());
         CreateChatMessageCommand chatCommand = new CreateChatMessageCommand(
-            thread.getChatRoomId(),
+            chatRoomId,
             command.senderMemberId(),
             command.clientMessageId(),
             toChatType(command.type()),
@@ -99,45 +99,20 @@ public class CommunityThreadMessageCommandService implements
         messagePolicy.validateCreate(chatCommand);
         ChatMessageMutationResult result = createChatMessageUseCase.createWithRealtimeAfterCommit(
             chatCommand,
-            messagePolicy::validateAttachments
+            messagePolicy::validateAttachments,
+            created -> projectLastMessage(threadId, created)
         );
         CommunityThreadMessageInfo message = infoAssembler.assemble(
-            thread.getId(), result.message(), command.senderMemberId()
+            threadId, result.message(), command.senderMemberId()
         );
         if (result.deduplicated()) {
             return new CommunityThreadMessageMutationInfo(message, true);
         }
 
         ChatMessageInfo created = result.message();
-        thread.updateLastMessage(
-            created.messageId(),
-            created.content(),
-            created.senderMemberId(),
-            created.createdAt()
-        );
-        List<CommunityThreadMember> activeMembers = loadThreadMemberPort.listByThreadId(thread.getId()).stream()
-            .filter(CommunityThreadMember::isActive)
-            .toList();
-        activeMembers.forEach(member -> {
-            if (member.getMemberId().equals(command.senderMemberId())) {
-                member.resetUnreadCount();
-            } else {
-                member.incrementUnreadCount();
-            }
-        });
-        saveThreadPort.save(thread);
-        saveThreadMemberPort.saveAll(activeMembers);
-
-        List<Long> recipientMemberIds = activeMembers.stream()
-            .map(CommunityThreadMember::getMemberId)
-            .filter(memberId -> !memberId.equals(command.senderMemberId()))
-            .toList();
-        Set<Long> recipients = new HashSet<>(recipientMemberIds);
-        List<Long> mentionedMemberIds = command.mentionedMemberIds().stream()
-            .filter(recipients::contains)
-            .toList();
+        List<Long> mentionedMemberIds = activeMentions(threadId, command);
         DomainEvent createdFact = CommunityThreadMessageCreatedEvent.of(
-            thread.getId(),
+            threadId,
             created.messageId(),
             command.senderMemberId()
         );
@@ -146,7 +121,7 @@ public class CommunityThreadMessageCommandService implements
             : List.of(
                 createdFact,
                 CommunityThreadMentionedEvent.of(
-                    thread.getId(),
+                    threadId,
                     created.messageId(),
                     command.senderMemberId(),
                     mentionedMemberIds
@@ -220,31 +195,36 @@ public class CommunityThreadMessageCommandService implements
 
     @Override
     public CommunityThreadReadMutationInfo update(UpdateCommunityThreadReadCommand command) {
-        CommunityThread thread = loadLockedThread(command.threadId());
-        CommunityThreadMember member = loadActiveMember(thread.getId(), command.memberId());
+        CommunityThread thread = loadThread(command.threadId());
+        loadActiveMember(thread.getId(), command.memberId());
         ChatReadMutationResult result = updateChatReadUseCase.update(new UpdateChatReadCommand(
             thread.getChatRoomId(),
             command.memberId(),
             command.lastReadMessageId()
         ));
-        long unreadCount = listChatRoomSummariesUseCase.listRoomSummaries(
-                command.memberId(),
-                List.of(thread.getChatRoomId())
-            ).stream()
-            .filter(summary -> thread.getChatRoomId().equals(summary.roomId()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("Chat room summary is missing"))
-            .unreadCount();
-        if (member.getUnreadCount() != unreadCount) {
-            member.updateUnreadCount(unreadCount);
-            saveThreadMemberPort.save(member);
-        }
         return new CommunityThreadReadMutationInfo(
             thread.getId(),
             result.memberId(),
             result.lastReadMessageId(),
             result.deduplicated()
         );
+    }
+
+    /**
+     * 멘션 대상 중 지금 참여 중인 회원만 남긴다. 멘션이 없으면 회원 목록을 조회하지 않는다.
+     */
+    private List<Long> activeMentions(Long threadId, CreateCommunityThreadMessageCommand command) {
+        if (command.mentionedMemberIds().isEmpty()) {
+            return List.of();
+        }
+        Set<Long> recipients = loadThreadMemberPort.listByThreadId(threadId).stream()
+            .filter(CommunityThreadMember::isActive)
+            .map(CommunityThreadMember::getMemberId)
+            .filter(memberId -> !memberId.equals(command.senderMemberId()))
+            .collect(Collectors.toSet());
+        return command.mentionedMemberIds().stream()
+            .filter(recipients::contains)
+            .toList();
     }
 
     private CommunityThread loadThread(Long threadId) {
@@ -260,6 +240,32 @@ public class CommunityThreadMessageCommandService implements
             throw new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND);
         }
         return thread;
+    }
+
+    /**
+     * 마지막 메시지를 갱신하고, 그 사이 스레드 삭제나 발신자 퇴장이 커밋됐으면 발송을 취소한다.
+     * 갱신에 성공하면 커밋할 때까지 스레드 행이 잠겨 퇴장, 강퇴, 삭제가 이 발송 뒤로 밀린다.
+     */
+    private void projectLastMessage(Long threadId, ChatMessageInfo created) {
+        boolean updated = saveThreadPort.updateLastMessageIfNewer(
+            threadId,
+            created.messageId(),
+            created.content(),
+            created.senderMemberId(),
+            created.createdAt()
+        );
+        if (!updated && loadThreadPort.findActiveChatRoomId(threadId).isEmpty()) {
+            throw new CommunityDomainException(CommunityErrorCode.THREAD_NOT_FOUND);
+        }
+        verifyActiveMember(threadId, created.senderMemberId());
+    }
+
+    private void verifyActiveMember(Long threadId, Long memberId) {
+        CommunityThreadMemberState state = loadThreadMemberPort.findState(threadId, memberId)
+            .orElseThrow(() -> new CommunityDomainException(CommunityErrorCode.THREAD_MEMBER_NOT_FOUND));
+        if (state != CommunityThreadMemberState.ACTIVE) {
+            throw new CommunityDomainException(CommunityErrorCode.THREAD_ACCESS_DENIED);
+        }
     }
 
     private CommunityThreadMember loadActiveMember(Long threadId, Long memberId) {

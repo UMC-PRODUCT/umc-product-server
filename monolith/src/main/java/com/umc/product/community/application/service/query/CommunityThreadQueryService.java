@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
 import com.umc.product.challenger.application.port.in.query.dto.ChallengerBasicInfo;
+import com.umc.product.chat.application.port.in.query.GetChatReadStateUseCase;
 import com.umc.product.community.application.port.in.query.thread.BrowseCommunityThreadsUseCase;
 import com.umc.product.community.application.port.in.query.thread.GetCommunityThreadMembersByIdsUseCase;
 import com.umc.product.community.application.port.in.query.thread.GetCommunityThreadMutationDetailUseCase;
@@ -48,6 +49,7 @@ import com.umc.product.community.application.port.out.thread.dto.CommunityThread
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadMemberRow;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadQueryRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadLinks;
 import com.umc.product.community.domain.CommunityThreadProperties;
@@ -87,6 +89,7 @@ public class CommunityThreadQueryService implements
     private final CommunityThreadQueryPort threadQueryPort;
     private final LoadCommunityThreadPort loadThreadPort;
     private final LoadCommunityThreadMemberPort loadThreadMemberPort;
+    private final GetChatReadStateUseCase getChatReadStateUseCase;
     private final GetMemberUseCase getMemberUseCase;
     private final GetChallengerUseCase getChallengerUseCase;
     private final GetGisuUseCase getGisuUseCase;
@@ -96,20 +99,30 @@ public class CommunityThreadQueryService implements
 
     @Override
     public ThreadListInfo listThreads(ListThreadsQuery query) {
+        Set<Long> unreadThreadIds = null;
+        if (query.filter() == ThreadListFilter.UNREAD) {
+            unreadThreadIds = findUnreadThreadIds(query.requesterMemberId());
+            if (unreadThreadIds.isEmpty()) {
+                return new ThreadListInfo(List.of(), List.of(), null, 0L);
+            }
+        }
         CommunityThreadListRows rows = threadQueryPort.searchThreads(new CommunityThreadListCondition(
             query.requesterMemberId(),
             categoryOf(query.filter()),
-            query.filter() == ThreadListFilter.UNREAD,
+            unreadThreadIds,
             query.q(),
             query.offset(),
             query.limit()
         ));
         Map<Long, MemberInfo> senders = loadVisibleSenders(rows.pinned(), rows.unpinned());
+        Map<Long, Long> unreadCounts = countUnread(
+            query.requesterMemberId(), rows.pinned(), rows.unpinned()
+        );
         List<ThreadSummaryInfo> pinned = rows.pinned().stream()
-            .map(row -> toSummary(row, senders))
+            .map(row -> toSummary(row, senders, unreadCounts))
             .toList();
         List<ThreadSummaryInfo> threads = rows.unpinned().stream()
-            .map(row -> toSummary(row, senders))
+            .map(row -> toSummary(row, senders, unreadCounts))
             .toList();
         int consumed = Math.addExact(query.offset(), threads.size());
         Integer nextOffset = consumed < rows.unpinnedTotal() ? consumed : null;
@@ -118,20 +131,30 @@ public class CommunityThreadQueryService implements
 
     @Override
     public ThreadListInfo browseThreads(BrowseThreadsQuery query) {
+        Set<Long> unreadThreadIds = null;
+        if (query.filter() == ThreadListFilter.UNREAD) {
+            unreadThreadIds = findUnreadThreadIds(query.requesterMemberId());
+            if (unreadThreadIds.isEmpty()) {
+                return new ThreadListInfo(List.of(), List.of(), null, 0L);
+            }
+        }
         CommunityThreadListRows rows = threadQueryPort.browseThreads(new CommunityThreadListCondition(
             query.requesterMemberId(),
             categoryOf(query.filter()),
-            query.filter() == ThreadListFilter.UNREAD,
+            unreadThreadIds,
             query.q(),
             query.offset(),
             query.limit()
         ));
         Map<Long, MemberInfo> senders = loadVisibleSenders(rows.pinned(), rows.unpinned());
+        Map<Long, Long> unreadCounts = countUnread(
+            query.requesterMemberId(), rows.pinned(), rows.unpinned()
+        );
         List<ThreadSummaryInfo> pinned = rows.pinned().stream()
-            .map(row -> toSummary(row, senders))
+            .map(row -> toSummary(row, senders, unreadCounts))
             .toList();
         List<ThreadSummaryInfo> threads = rows.unpinned().stream()
-            .map(row -> toSummary(row, senders))
+            .map(row -> toSummary(row, senders, unreadCounts))
             .toList();
         int consumed = Math.addExact(query.offset(), threads.size());
         Integer nextOffset = consumed < rows.unpinnedTotal() ? consumed : null;
@@ -142,8 +165,9 @@ public class CommunityThreadQueryService implements
     public ThreadDetailInfo getJoinedThread(GetThreadDetailQuery query) {
         CommunityThreadQueryRow row = getReadableThread(query.threadId(), query.requesterMemberId());
         Map<Long, MemberInfo> senders = loadVisibleSenders(List.of(row), List.of());
+        Map<Long, Long> unreadCounts = countUnread(query.requesterMemberId(), List.of(row), List.of());
         return ThreadDetailInfo.from(
-            toSummary(row, senders),
+            toSummary(row, senders, unreadCounts),
             deepLinkProperties.webUrl(CommunityThreadLinks.webPath(row.threadId())),
             row.deletedAt()
         );
@@ -153,8 +177,9 @@ public class CommunityThreadQueryService implements
     public ThreadDetailInfo getPublicThread(GetThreadDetailQuery query) {
         CommunityThreadQueryRow row = getReadableThread(query.threadId(), query.requesterMemberId());
         Map<Long, MemberInfo> senders = loadVisibleSenders(List.of(row), List.of());
+        Map<Long, Long> unreadCounts = countUnread(query.requesterMemberId(), List.of(row), List.of());
         return ThreadDetailInfo.from(
-            toSummary(row, senders),
+            toSummary(row, senders, unreadCounts),
             deepLinkProperties.webUrl(CommunityThreadLinks.webPath(row.threadId())),
             row.deletedAt()
         );
@@ -167,8 +192,9 @@ public class CommunityThreadQueryService implements
             query.requesterMemberId()
         );
         Map<Long, MemberInfo> senders = loadVisibleSenders(List.of(row), List.of());
+        Map<Long, Long> unreadCounts = countUnread(query.requesterMemberId(), List.of(row), List.of());
         return ThreadDetailInfo.from(
-            toSummary(row, senders),
+            toSummary(row, senders, unreadCounts),
             deepLinkProperties.webUrl(CommunityThreadLinks.webPath(row.threadId())),
             row.deletedAt()
         );
@@ -305,6 +331,35 @@ public class CommunityThreadQueryService implements
         return senderIds.isEmpty() ? Map.of() : getMemberUseCase.findAllByIds(senderIds);
     }
 
+    private Map<Long, Long> countUnread(
+        Long requesterMemberId,
+        List<CommunityThreadQueryRow> pinned,
+        List<CommunityThreadQueryRow> unpinned
+    ) {
+        List<Long> chatRoomIds = Stream.concat(pinned.stream(), unpinned.stream())
+            .map(CommunityThreadQueryRow::chatRoomId)
+            .toList();
+        return chatRoomIds.isEmpty()
+            ? Map.of()
+            : getChatReadStateUseCase.countUnreadByRoomIds(requesterMemberId, chatRoomIds);
+    }
+
+    /**
+     * 마지막 메시지가 내가 읽은 위치보다 뒤에 있는 스레드를 고른다. 개수를 세지 않고 id만 비교한다.
+     */
+    private Set<Long> findUnreadThreadIds(Long memberId) {
+        List<JoinedThreadLastMessageRow> joined = threadQueryPort.listJoinedThreadLastMessages(memberId);
+        Map<Long, Long> lastReadMessageIds = getChatReadStateUseCase.findLastReadMessageIdsByRoomIds(
+            memberId,
+            joined.stream().map(JoinedThreadLastMessageRow::chatRoomId).toList()
+        );
+        return joined.stream()
+            .filter(row -> lastReadMessageIds.containsKey(row.chatRoomId())
+                && row.lastMessageId() > lastReadMessageIds.get(row.chatRoomId()))
+            .map(JoinedThreadLastMessageRow::threadId)
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
     private List<ThreadMemberInfo> assembleMemberInfos(List<CommunityThreadMemberRow> rows) {
         if (rows.isEmpty()) {
             return List.of();
@@ -377,7 +432,11 @@ public class CommunityThreadQueryService implements
             .collect(Collectors.toUnmodifiableMap(GisuInfo::gisuId, GisuInfo::generation));
     }
 
-    private ThreadSummaryInfo toSummary(CommunityThreadQueryRow row, Map<Long, MemberInfo> senders) {
+    private ThreadSummaryInfo toSummary(
+        CommunityThreadQueryRow row,
+        Map<Long, MemberInfo> senders,
+        Map<Long, Long> unreadCounts
+    ) {
         ThreadLastMessageInfo lastMessage = null;
         if (row.lastMessageSenderMemberId() != null) {
             MemberInfo sender = senders.get(row.lastMessageSenderMemberId());
@@ -391,7 +450,7 @@ public class CommunityThreadQueryService implements
         boolean joined = row.requesterState() == CommunityThreadMemberState.ACTIVE;
         return new ThreadSummaryInfo(
             row.threadId(), row.title(), row.description(), row.category(), row.icon(),
-            row.memberCount(), row.unreadCount(), threadProperties.maxMembers(),
+            row.memberCount(), unreadCounts.getOrDefault(row.chatRoomId(), 0L), threadProperties.maxMembers(),
             row.pinned(), row.muted(), joined, row.requesterRole(), row.requesterState(), lastMessage,
             row.creatorMemberId(), row.createdAt(), row.updatedAt()
         );

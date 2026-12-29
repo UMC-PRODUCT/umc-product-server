@@ -42,7 +42,8 @@ public interface LoadChatMessagePort {
     List<ChatMessage> listLatestPerRoom(List<Long> roomIds);
 
     /**
-     * 멤버 기준으로 여러 방의 안 읽은 메시지 수를 한 번에 조회한다. 안 읽은 메시지가 0개인 방은 결과에 포함되지 않을 수 있다.
+     * 멤버 기준으로 여러 방의 안 읽은 메시지 수를 한 번에 조회한다. 퇴장 기록은 세지 않고, 방마다 최대 100개까지만 센다. 안 읽은 메시지가 0개인
+     * 방은 결과에 포함하지 않는다.
      */
     List<RoomUnreadCount> countUnreadByRooms(Long memberId, List<Long> roomIds);
 }

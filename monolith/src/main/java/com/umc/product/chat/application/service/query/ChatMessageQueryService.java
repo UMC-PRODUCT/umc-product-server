@@ -16,6 +16,7 @@ import com.umc.product.chat.application.port.in.query.GetChatMessageForViewersUs
 import com.umc.product.chat.application.port.in.query.GetChatMessageRoomUseCase;
 import com.umc.product.chat.application.port.in.query.GetChatMessageUseCase;
 import com.umc.product.chat.application.port.in.query.GetChatMessagesUseCase;
+import com.umc.product.chat.application.port.in.query.GetChatReadStateUseCase;
 import com.umc.product.chat.application.port.in.query.ListChatRoomSummariesUseCase;
 import com.umc.product.chat.application.port.in.query.dto.ChatMessageCursorResult;
 import com.umc.product.chat.application.port.in.query.dto.ChatMessageInfo;
@@ -45,6 +46,7 @@ public class ChatMessageQueryService implements
     GetChatMessageForViewersUseCase,
     GetChatMessageRoomUseCase,
     ListChatRoomSummariesUseCase,
+    GetChatReadStateUseCase,
     CheckChatMessageReadUseCase {
 
     private final LoadChatMessagePort loadChatMessagePort;
@@ -135,8 +137,7 @@ public class ChatMessageQueryService implements
         Map<Long, ChatMessage> lastByRoom = loadChatMessagePort.listLatestPerRoom(scopedRoomIds).stream()
             .collect(Collectors.toMap(ChatMessage::getRoomId, Function.identity()));
 
-        Map<Long, Long> unreadByRoom = loadChatMessagePort.countUnreadByRooms(memberId, scopedRoomIds).stream()
-            .collect(Collectors.toMap(RoomUnreadCount::roomId, RoomUnreadCount::unreadCount));
+        Map<Long, Long> unreadByRoom = countUnreadByRoomIds(memberId, scopedRoomIds);
 
         return scopedRoomIds.stream()
             .map(roomId -> {
@@ -148,6 +149,27 @@ public class ChatMessageQueryService implements
             .sorted(Comparator.comparingLong(
                 (ChatRoomSummaryInfo s) -> s.lastMessage() != null ? s.lastMessage().messageId() : 0L).reversed())
             .toList();
+    }
+
+    @Override
+    public Map<Long, Long> countUnreadByRoomIds(Long memberId, List<Long> roomIds) {
+        if (roomIds == null || roomIds.isEmpty()) {
+            return Map.of();
+        }
+        return loadChatMessagePort.countUnreadByRooms(memberId, roomIds).stream()
+            .collect(Collectors.toMap(RoomUnreadCount::roomId, RoomUnreadCount::unreadCount));
+    }
+
+    @Override
+    public Map<Long, Long> findLastReadMessageIdsByRoomIds(Long memberId, List<Long> roomIds) {
+        if (roomIds == null || roomIds.isEmpty()) {
+            return Map.of();
+        }
+        return loadChatMemberPort.listByMemberIdAndRoomIdIn(memberId, roomIds).stream()
+            .collect(Collectors.toMap(
+                ChatMember::getRoomId,
+                member -> member.getLastReadMessageId() == null ? 0L : member.getLastReadMessageId()
+            ));
     }
 
     private boolean isReadByTarget(ChatMessage message, ChatMember targetMember) {

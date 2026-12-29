@@ -85,7 +85,6 @@ class CommunityThreadInviteManagerTest {
 
         // then
         assertThat(invited).extracting(CommunityThreadMember::getMemberId).containsExactly(20L, 30L);
-        assertThat(invited).extracting(CommunityThreadMember::getUnreadCount).containsOnly(0L);
         ArgumentCaptor<JoinChatRoomCommand> commandCaptor = ArgumentCaptor.forClass(JoinChatRoomCommand.class);
         then(joinChatRoomUseCase).should(Mockito.times(2)).joinChatRoom(commandCaptor.capture());
         assertThat(commandCaptor.getAllValues()).containsExactly(
@@ -115,7 +114,6 @@ class CommunityThreadInviteManagerTest {
             CommunityThreadMemberRole.ADMIN,
             CommunityThreadMemberState.LEFT
         );
-        leftMember.updateUnreadCount(7L);
         given(loadMemberPort.countActiveByThreadId(THREAD_ID)).willReturn(1L);
         given(loadMemberPort.listByThreadIdAndMemberIds(
             THREAD_ID,
@@ -137,7 +135,6 @@ class CommunityThreadInviteManagerTest {
         assertThat(invited).containsExactly(leftMember);
         assertThat(leftMember.getState()).isEqualTo(CommunityThreadMemberState.ACTIVE);
         assertThat(leftMember.getRole()).isEqualTo(CommunityThreadMemberRole.MEMBER);
-        assertThat(leftMember.getUnreadCount()).isZero();
         InOrder order = Mockito.inOrder(joinChatRoomUseCase, saveMemberPort);
         order.verify(joinChatRoomUseCase).joinChatRoom(new JoinChatRoomCommand(100L, 20L, 900L));
         order.verify(saveMemberPort).saveAll(any());

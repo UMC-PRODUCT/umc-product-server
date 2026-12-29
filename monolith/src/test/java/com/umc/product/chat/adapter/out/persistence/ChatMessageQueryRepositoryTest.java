@@ -26,7 +26,8 @@ import com.umc.product.support.TestContainersConfig;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaConfig.class, QueryDslConfig.class, TestContainersConfig.class, ChatMessageQueryRepository.class})
+@Import({JpaConfig.class, QueryDslConfig.class, TestContainersConfig.class, ChatMessageQueryRepository.class,
+    ChatMessagePersistenceAdapter.class})
 @DisplayName("ChatMessageQueryRepository")
 class ChatMessageQueryRepositoryTest {
 
@@ -38,6 +39,9 @@ class ChatMessageQueryRepositoryTest {
 
     @Autowired
     ChatMessageQueryRepository sut;
+
+    @Autowired
+    ChatMessagePersistenceAdapter persistenceAdapter;
 
     @Autowired
     ChatMessageJpaRepository chatMessageJpaRepository;
@@ -135,16 +139,18 @@ class ChatMessageQueryRepositoryTest {
     }
 
     @Test
-    @DisplayName("countUnreadByRooms: lastRead 초과분은 본인 메시지와 시스템 메시지를 포함해 센다")
+    @DisplayName("countUnreadByRooms: lastRead 초과분은 본인 메시지와 시스템 메시지를 포함하고 퇴장 기록은 빼고 센다")
     void countUnreadByRooms() {
         Long readUpTo = persistText(roomId, OTHER, "읽은 메시지");
         persistText(roomId, ME, "내가 보낸 메시지");
         persistText(roomId, OTHER, "안 읽은 상대 메시지");
         persistSystem(roomId, "시스템 메시지");
+        em.persist(ChatMessage.createMemberExit(roomId, OTHER, MessageContentType.MEMBER_LEFT));
+        em.persist(ChatMessage.createMemberExit(roomId, OTHER, MessageContentType.MEMBER_KICKED));
         persistMember(roomId, ME, readUpTo);
         flushAndClear();
 
-        List<RoomUnreadCount> result = sut.countUnreadByRooms(ME, List.of(roomId));
+        List<RoomUnreadCount> result = persistenceAdapter.countUnreadByRooms(ME, List.of(roomId));
 
         assertThat(result).containsExactly(new RoomUnreadCount(roomId, 3L));
     }
@@ -157,9 +163,29 @@ class ChatMessageQueryRepositoryTest {
         persistMember(roomId, ME, null);
         flushAndClear();
 
-        List<RoomUnreadCount> result = sut.countUnreadByRooms(ME, List.of(roomId));
+        List<RoomUnreadCount> result = persistenceAdapter.countUnreadByRooms(ME, List.of(roomId));
 
         assertThat(result).containsExactly(new RoomUnreadCount(roomId, 2L));
+    }
+
+    @Test
+    @DisplayName("countUnreadByRooms: 방마다 최대 100개까지만 센다")
+    void countUnreadByRooms_방마다_100개까지만_센다() {
+        Long otherRoomId = em.persist(ChatRoom.create()).getId();
+        for (int i = 0; i < 101; i++) {
+            persistText(roomId, OTHER, "메시지 " + i);
+        }
+        persistText(otherRoomId, OTHER, "다른 방 메시지");
+        persistMember(roomId, ME, null);
+        persistMember(otherRoomId, ME, null);
+        flushAndClear();
+
+        List<RoomUnreadCount> result = persistenceAdapter.countUnreadByRooms(ME, List.of(roomId, otherRoomId));
+
+        assertThat(result).containsExactlyInAnyOrder(
+            new RoomUnreadCount(roomId, 100L),
+            new RoomUnreadCount(otherRoomId, 1L)
+        );
     }
 
     private Long persistText(Long roomId, Long senderMemberId, String content) {

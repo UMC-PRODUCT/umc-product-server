@@ -21,6 +21,7 @@ import org.springframework.test.context.TestPropertySource;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListCondition;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadMemberRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 import com.umc.product.community.domain.CommunityThread;
 import com.umc.product.community.domain.CommunityThreadMember;
 import com.umc.product.community.domain.enums.CommunityThreadCategory;
@@ -71,17 +72,17 @@ class CommunityThreadReadQueryRepositoryTest {
         CommunityThread unpinnedFirst = persistThread(1_003L, "일반 1", CommunityThreadCategory.STUDY);
         CommunityThread unpinnedSecond = persistThread(1_004L, "일반 2", CommunityThreadCategory.STUDY);
         CommunityThread unpinnedThird = persistThread(1_005L, "일반 3", CommunityThreadCategory.STUDY);
-        persistRequesterMembership(pinnedFirst, true, 0L);
-        persistRequesterMembership(pinnedSecond, true, 0L);
-        persistRequesterMembership(unpinnedFirst, false, 0L);
-        persistRequesterMembership(unpinnedSecond, false, 0L);
-        persistRequesterMembership(unpinnedThird, false, 0L);
+        persistRequesterMembership(pinnedFirst, true);
+        persistRequesterMembership(pinnedSecond, true);
+        persistRequesterMembership(unpinnedFirst, false);
+        persistRequesterMembership(unpinnedSecond, false);
+        persistRequesterMembership(unpinnedThird, false);
         persistMembership(pinnedSecond, 200L);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.searchThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, false, null, 1, 1
+            REQUESTER_ID, null, null, null, 1, 1
         ));
 
         // then
@@ -97,7 +98,7 @@ class CommunityThreadReadQueryRepositoryTest {
     }
 
     @Test
-    @DisplayName("카테고리/키워드/안 읽음 필터와 ACTIVE 멤버십 및 비삭제 조건을 모두 적용한다")
+    @DisplayName("카테고리/키워드/스레드 ID 필터와 ACTIVE 멤버십 및 비삭제 조건을 모두 적용한다")
     void searchThreads_필터와_접근_조건을_함께_적용한다() {
         // given
         CommunityThread visible = persistThread(1_011L, "Spring 질문", CommunityThreadCategory.QNA);
@@ -107,12 +108,12 @@ class CommunityThreadReadQueryRepositoryTest {
         CommunityThread outsider = persistThread(1_015L, "Spring 외부", CommunityThreadCategory.QNA);
         CommunityThread left = persistThread(1_016L, "Spring 탈퇴", CommunityThreadCategory.QNA);
         deleted.delete(NOW.plusSeconds(1));
-        persistRequesterMembership(visible, false, 2L);
-        persistRequesterMembership(read, false, 0L);
-        persistRequesterMembership(otherCategory, false, 2L);
-        persistRequesterMembership(deleted, false, 2L);
+        persistRequesterMembership(visible, false);
+        persistRequesterMembership(read, false);
+        persistRequesterMembership(otherCategory, false);
+        persistRequesterMembership(deleted, false);
         persistMembership(outsider, 999L);
-        CommunityThreadMember leftMembership = persistRequesterMembership(left, false, 2L);
+        CommunityThreadMember leftMembership = persistRequesterMembership(left, false);
         leftMembership.leave(NOW.plusSeconds(1));
         flushAndClear();
 
@@ -120,7 +121,7 @@ class CommunityThreadReadQueryRepositoryTest {
         CommunityThreadListRows result = sut.searchThreads(new CommunityThreadListCondition(
             REQUESTER_ID,
             CommunityThreadCategory.QNA,
-            true,
+            Set.of(visible.getId(), otherCategory.getId(), deleted.getId(), outsider.getId(), left.getId()),
             "spring",
             0,
             20
@@ -160,17 +161,17 @@ class CommunityThreadReadQueryRepositoryTest {
         CommunityThread myUnpinned = persistThread(2_002L, "내 일반", CommunityThreadCategory.STUDY);
         CommunityThread foreign = persistThread(2_003L, "남의 스레드", CommunityThreadCategory.STUDY);
         CommunityThread deleted = persistThread(2_004L, "삭제됨", CommunityThreadCategory.STUDY);
-        persistRequesterMembership(myPinned, true, 0L);
-        persistRequesterMembership(myUnpinned, false, 0L);
+        persistRequesterMembership(myPinned, true);
+        persistRequesterMembership(myUnpinned, false);
         persistMembership(foreign, 999L);
-        persistRequesterMembership(deleted, false, 0L);
+        persistRequesterMembership(deleted, false);
         deleted.delete(NOW.plusSeconds(1));
         threadRepository.save(deleted);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, false, null, 0, 20
+            REQUESTER_ID, null, null, null, 0, 20
         ));
 
         // then
@@ -194,7 +195,7 @@ class CommunityThreadReadQueryRepositoryTest {
         CommunityThread kickedPending = persistThread(2_402L, "강퇴 미확인 스레드", CommunityThreadCategory.FREE);
         CommunityThread left = persistThread(2_403L, "탈퇴한 스레드", CommunityThreadCategory.FREE);
         CommunityThread kickedAcknowledged = persistThread(2_404L, "강퇴 확인된 스레드", CommunityThreadCategory.FREE);
-        persistRequesterMembership(open, false, 0L);
+        persistRequesterMembership(open, false);
         persistKickedMembership(kickedPending);
         persistLeftMembership(left);
         persistAcknowledgedKickedMembership(kickedAcknowledged);
@@ -202,7 +203,7 @@ class CommunityThreadReadQueryRepositoryTest {
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, CommunityThreadCategory.FREE, false, null, 0, 20
+            REQUESTER_ID, CommunityThreadCategory.FREE, null, null, 0, 20
         ));
 
         // then
@@ -217,13 +218,13 @@ class CommunityThreadReadQueryRepositoryTest {
         // given
         CommunityThread open = persistThread(2_501L, "스터디 모집", CommunityThreadCategory.PROJECT);
         CommunityThread kickedAcknowledged = persistThread(2_502L, "스터디 마감", CommunityThreadCategory.PROJECT);
-        persistRequesterMembership(open, false, 0L);
+        persistRequesterMembership(open, false);
         persistAcknowledgedKickedMembership(kickedAcknowledged);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, false, "스터디", 0, 20
+            REQUESTER_ID, null, null, "스터디", 0, 20
         ));
 
         // then
@@ -233,24 +234,25 @@ class CommunityThreadReadQueryRepositoryTest {
     }
 
     @Test
-    @DisplayName("browse 안읽음 필터는 가입해 안 읽은 스레드만 고정/전체에 남기고 비멤버 스레드는 제외한다")
-    void browseThreads_안읽음_필터를_적용한다() {
+    @DisplayName("browse 스레드 ID 필터는 가입한 해당 스레드만 고정/전체에 남기고 비멤버 스레드는 제외한다")
+    void browseThreads_스레드_ID_필터를_적용한다() {
         // given
         CommunityThread joinedUnread = persistThread(2_101L, "안읽음 일반", CommunityThreadCategory.QNA);
         CommunityThread joinedRead = persistThread(2_102L, "읽음 일반", CommunityThreadCategory.QNA);
         CommunityThread foreign = persistThread(2_103L, "남의 스레드", CommunityThreadCategory.QNA);
         CommunityThread pinnedUnread = persistThread(2_104L, "안읽음 핀", CommunityThreadCategory.QNA);
         CommunityThread pinnedRead = persistThread(2_105L, "읽음 핀", CommunityThreadCategory.QNA);
-        persistRequesterMembership(joinedUnread, false, 2L);
-        persistRequesterMembership(joinedRead, false, 0L);
+        persistRequesterMembership(joinedUnread, false);
+        persistRequesterMembership(joinedRead, false);
         persistMembership(foreign, 999L);
-        persistRequesterMembership(pinnedUnread, true, 3L);
-        persistRequesterMembership(pinnedRead, true, 0L);
+        persistRequesterMembership(pinnedUnread, true);
+        persistRequesterMembership(pinnedRead, true);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, true, null, 0, 20
+            REQUESTER_ID, null,
+            Set.of(joinedUnread.getId(), pinnedUnread.getId(), foreign.getId()), null, 0, 20
         ));
 
         // then
@@ -259,6 +261,31 @@ class CommunityThreadReadQueryRepositoryTest {
         assertThat(result.unpinned()).extracting(row -> row.threadId())
             .containsExactly(joinedUnread.getId());
         assertThat(result.unpinnedTotal()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("참여 중이고 메시지가 있는 스레드의 마지막 메시지 위치만 반환한다")
+    void listJoinedThreadLastMessages_참여_중이고_메시지가_있는_스레드만_반환한다() {
+        // given
+        CommunityThread joined = persistThread(2_301L, "참여 중", CommunityThreadCategory.QNA);
+        CommunityThread empty = persistThread(2_302L, "메시지 없음", CommunityThreadCategory.QNA);
+        CommunityThread left = persistThread(2_303L, "탈퇴", CommunityThreadCategory.QNA);
+        CommunityThread deleted = persistThread(2_304L, "삭제", CommunityThreadCategory.QNA);
+        joined.updateLastMessage(11L, "메시지", REQUESTER_ID, NOW);
+        left.updateLastMessage(12L, "메시지", REQUESTER_ID, NOW);
+        deleted.updateLastMessage(13L, "메시지", REQUESTER_ID, NOW);
+        deleted.delete(NOW.plusSeconds(1));
+        persistRequesterMembership(joined, false);
+        persistRequesterMembership(empty, false);
+        persistLeftMembership(left);
+        persistRequesterMembership(deleted, false);
+        flushAndClear();
+
+        // when
+        List<JoinedThreadLastMessageRow> result = sut.listJoinedThreadLastMessages(REQUESTER_ID);
+
+        // then
+        assertThat(result).containsExactly(new JoinedThreadLastMessageRow(joined.getId(), 2_301L, 11L));
     }
 
     @Test
@@ -271,15 +298,15 @@ class CommunityThreadReadQueryRepositoryTest {
             2_203L, "주말 운동", "축구 하실 분 모집합니다", CommunityThreadCategory.FREE
         );
         CommunityThread noMatch = persistThread(2_204L, "야구 모임", CommunityThreadCategory.FREE);
-        persistRequesterMembership(pinnedMatch, true, 0L);
-        persistRequesterMembership(joinedMatch, false, 0L);
-        persistRequesterMembership(descriptionMatch, false, 0L);
-        persistRequesterMembership(noMatch, false, 0L);
+        persistRequesterMembership(pinnedMatch, true);
+        persistRequesterMembership(joinedMatch, false);
+        persistRequesterMembership(descriptionMatch, false);
+        persistRequesterMembership(noMatch, false);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, false, "축구", 0, 20
+            REQUESTER_ID, null, null, "축구", 0, 20
         ));
 
         // then
@@ -296,13 +323,13 @@ class CommunityThreadReadQueryRepositoryTest {
         // given
         CommunityThread pinnedMatch = persistThread(2_211L, "축구 모임", CommunityThreadCategory.FREE);
         CommunityThread noMatch = persistThread(2_212L, "야구 모임", CommunityThreadCategory.FREE);
-        persistRequesterMembership(pinnedMatch, true, 0L);
-        persistRequesterMembership(noMatch, false, 0L);
+        persistRequesterMembership(pinnedMatch, true);
+        persistRequesterMembership(noMatch, false);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, false, "축구", 0, 20
+            REQUESTER_ID, null, null, "축구", 0, 20
         ));
 
         // then
@@ -319,14 +346,14 @@ class CommunityThreadReadQueryRepositoryTest {
         CommunityThread pinnedMatch = persistThread(2_221L, "축구 모임", CommunityThreadCategory.FREE);
         CommunityThread olderMatch = persistThread(2_222L, "축구 번개", CommunityThreadCategory.FREE);
         CommunityThread newerMatch = persistThread(2_223L, "축구 리그", CommunityThreadCategory.FREE);
-        persistRequesterMembership(pinnedMatch, true, 0L);
-        persistRequesterMembership(olderMatch, false, 0L);
-        persistRequesterMembership(newerMatch, false, 0L);
+        persistRequesterMembership(pinnedMatch, true);
+        persistRequesterMembership(olderMatch, false);
+        persistRequesterMembership(newerMatch, false);
         flushAndClear();
 
         // when
         CommunityThreadListRows result = sut.browseThreads(new CommunityThreadListCondition(
-            REQUESTER_ID, null, false, "축구", 1, 1
+            REQUESTER_ID, null, null, "축구", 1, 1
         ));
 
         // then
@@ -362,14 +389,12 @@ class CommunityThreadReadQueryRepositoryTest {
 
     private CommunityThreadMember persistRequesterMembership(
         CommunityThread thread,
-        boolean pinned,
-        long unreadCount
+        boolean pinned
     ) {
         CommunityThreadMember member = CommunityThreadMember.createOwner(thread.getId(), REQUESTER_ID, NOW);
         if (pinned) {
             member.pin();
         }
-        member.updateUnreadCount(unreadCount);
         return memberRepository.save(member);
     }
 

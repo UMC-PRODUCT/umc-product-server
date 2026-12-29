@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.umc.product.challenger.application.port.in.query.GetChallengerUseCase;
+import com.umc.product.chat.application.port.in.query.GetChatReadStateUseCase;
 import com.umc.product.community.application.port.in.query.thread.dto.BrowseThreadsQuery;
 import com.umc.product.community.application.port.in.query.thread.dto.GetThreadDetailQuery;
 import com.umc.product.community.application.port.in.query.thread.dto.ListThreadsQuery;
@@ -32,6 +33,7 @@ import com.umc.product.community.application.port.out.thread.LoadCommunityThread
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListCondition;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadListRows;
 import com.umc.product.community.application.port.out.thread.dto.CommunityThreadQueryRow;
+import com.umc.product.community.application.port.out.thread.dto.JoinedThreadLastMessageRow;
 import com.umc.product.community.domain.CommunityThreadProperties;
 import com.umc.product.community.domain.enums.CommunityThreadCategory;
 import com.umc.product.community.domain.enums.CommunityThreadMemberRole;
@@ -60,6 +62,9 @@ class CommunityThreadListDetailQueryServiceTest {
     LoadCommunityThreadPort loadThreadPort;
 
     @Mock
+    GetChatReadStateUseCase getChatReadStateUseCase;
+
+    @Mock
     GetMemberUseCase getMemberUseCase;
 
     @Mock
@@ -79,6 +84,7 @@ class CommunityThreadListDetailQueryServiceTest {
             threadQueryPort,
             loadThreadPort,
             loadThreadMemberPort,
+            getChatReadStateUseCase,
             getMemberUseCase,
             getChallengerUseCase,
             getGisuUseCase,
@@ -124,7 +130,31 @@ class CommunityThreadListDetailQueryServiceTest {
         verify(threadQueryPort).searchThreads(captor.capture());
         assertThat(captor.getValue().keyword()).isEqualTo("스레드");
         assertThat(captor.getValue().category()).isNull();
-        assertThat(captor.getValue().unreadOnly()).isFalse();
+        assertThat(captor.getValue().threadIds()).isNull();
+    }
+
+    @Test
+    @DisplayName("안 읽음 필터는 마지막 메시지가 읽은 위치보다 뒤인 스레드만 조회한다")
+    void browseThreads_안읽음_필터는_읽은_위치로_스레드를_고른다() {
+        // given
+        given(threadQueryPort.listJoinedThreadLastMessages(10L)).willReturn(List.of(
+            new JoinedThreadLastMessageRow(1L, 101L, 900L),
+            new JoinedThreadLastMessageRow(2L, 102L, 900L),
+            new JoinedThreadLastMessageRow(3L, 103L, 900L)
+        ));
+        given(getChatReadStateUseCase.findLastReadMessageIdsByRoomIds(10L, List.of(101L, 102L, 103L)))
+            .willReturn(Map.of(101L, 899L, 102L, 900L, 103L, 0L));
+        given(threadQueryPort.browseThreads(org.mockito.ArgumentMatchers.any()))
+            .willReturn(new CommunityThreadListRows(List.of(), List.of(), 0L));
+
+        // when
+        sut.browseThreads(new BrowseThreadsQuery(10L, ThreadListFilter.UNREAD, null, 0, 20));
+
+        // then
+        ArgumentCaptor<CommunityThreadListCondition> captor =
+            ArgumentCaptor.forClass(CommunityThreadListCondition.class);
+        verify(threadQueryPort).browseThreads(captor.capture());
+        assertThat(captor.getValue().threadIds()).containsExactlyInAnyOrder(1L, 3L);
     }
 
     @Test
@@ -174,7 +204,7 @@ class CommunityThreadListDetailQueryServiceTest {
             CommunityThreadCategory.QNA,
             "❓",
             4L,
-            3L,
+            101L,
             true,
             true,
             CommunityThreadMemberRole.ADMIN,
@@ -191,6 +221,8 @@ class CommunityThreadListDetailQueryServiceTest {
         given(threadQueryPort.findThread(1L, 10L)).willReturn(Optional.of(deleted));
         given(getMemberUseCase.findAllByIds(Set.of(501L)))
             .willReturn(Map.of(501L, member(501L, "발신자")));
+        given(getChatReadStateUseCase.countUnreadByRoomIds(10L, List.of(101L)))
+            .willReturn(Map.of(101L, 3L));
 
         // when
         var result = sut.getMutationDetail(new GetThreadDetailQuery(1L, 10L));
@@ -238,7 +270,7 @@ class CommunityThreadListDetailQueryServiceTest {
     }
 
     @Test
-    @DisplayName("browse는 고정/전체를 분리하고 비멤버 행은 isJoined=false로 매핑하며 안읽음 필터를 전달한다")
+    @DisplayName("browse는 고정/전체를 분리하고 비멤버 행은 isJoined=false로 매핑한다")
     void browseThreads_공개_목록을_매핑하고_isJoined를_계산한다() {
         // given
         CommunityThreadQueryRow pinned = activeRow(1L, true, null);
@@ -250,7 +282,7 @@ class CommunityThreadListDetailQueryServiceTest {
         // when
         ThreadListInfo result = sut.browseThreads(new BrowseThreadsQuery(
             10L,
-            ThreadListFilter.UNREAD,
+            ThreadListFilter.ALL,
             null,
             0,
             20
@@ -263,11 +295,6 @@ class CommunityThreadListDetailQueryServiceTest {
         assertThat(result.threads().get(0).isJoined()).isTrue();
         assertThat(result.threads().get(1).isJoined()).isFalse();
         assertThat(result.threads().get(1).myRole()).isNull();
-
-        ArgumentCaptor<CommunityThreadListCondition> captor =
-            ArgumentCaptor.forClass(CommunityThreadListCondition.class);
-        verify(threadQueryPort).browseThreads(captor.capture());
-        assertThat(captor.getValue().unreadOnly()).isTrue();
     }
 
     @Test
