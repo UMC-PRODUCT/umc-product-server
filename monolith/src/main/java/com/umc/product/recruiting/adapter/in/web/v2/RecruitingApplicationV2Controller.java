@@ -98,6 +98,16 @@ public class RecruitingApplicationV2Controller {
             - 응답이 오지 않았으면 자동으로 다시 보내지 말고, 몇 초 뒤 내 지원서 목록을 조회합니다. 바로 조회하면 아직 처리 중이라 안 보일 수 있습니다.
             - 지원자가 다시 눌러 보내도 지원서는 하나입니다. 처리 중이면 `RECRUITING-0334`, 이미 저장됐으면 `RECRUITING-0301`을 받습니다.
 
+            포트폴리오 답은 `answers`에 둘 중 하나로 넣습니다.
+
+            ```json
+            { "questionId": 46, "fileIds": ["2f52e402-c7eb-4138-ad3d-ab85a7e8f84f"] }
+            ```
+
+            ```json
+            { "questionId": 46, "textValue": "https://example.com/portfolio" }
+            ```
+
             | 상황 | 상태 | 오류 코드 |
             |---|---|---|
             | 제출함 | 201 | - |
