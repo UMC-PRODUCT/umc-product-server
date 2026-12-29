@@ -21,7 +21,8 @@ import com.umc.product.storage.domain.exception.StorageException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * form에 답변을 넘기기 전에 리크루팅만 아는 답변 규칙을 본다: 고른 파트의 문항인지, 면접 칸 안의 시각인지, 내가 올린 포트폴리오 파일인지.
+ * form에 답변을 넘기기 전에 리크루팅만 아는 답변 규칙을 본다: 고른 파트의 문항인지, 면접 칸 안의 시각인지,
+ * 포트폴리오를 링크나 파일 하나로만 냈는지, 내가 올린 포트폴리오 파일인지.
  * 형식·선택지·필수 문항은 form이, 파일 크기·확장자는 storage가 본다.
  */
 @Component
@@ -38,6 +39,7 @@ public class RecruitingApplicationAnswerGuard {
     ) {
         checkScope(answers, scope);
         checkInterviewTimes(answers, round);
+        checkPortfolioAnswerShape(answers);
         checkPortfolioFiles(answers, memberId);
     }
 
@@ -58,6 +60,19 @@ public class RecruitingApplicationAnswerGuard {
             .toList();
         if (!RecruitingInterviewSlots.of(round).containsAll(times)) {
             throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_INTERVIEW_TIME_OUT_OF_SLOT);
+        }
+    }
+
+    /**
+     * 리크루팅 화면에서 파일을 받는 문항은 포트폴리오뿐이고, 링크 입력과 PDF 파일 하나 중 하나만 받는다.
+     */
+    private static void checkPortfolioAnswerShape(List<AnswerCommand> answers) {
+        boolean invalid = answers.stream()
+            .filter(answer -> answer.fileIds() != null && !answer.fileIds().isEmpty())
+            .anyMatch(answer -> answer.fileIds().size() > 1
+                || (answer.textValue() != null && !answer.textValue().isBlank()));
+        if (invalid) {
+            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_PORTFOLIO_ANSWER_INVALID);
         }
     }
 

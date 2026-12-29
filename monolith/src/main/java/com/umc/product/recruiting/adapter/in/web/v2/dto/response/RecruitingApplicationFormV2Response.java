@@ -68,6 +68,7 @@ public record RecruitingApplicationFormV2Response(
         String title,
         @Schema(nullable = true)
         String description,
+        @Schema(description = "문항 유형. `PORTFOLIO`는 링크나 PDF 파일 하나(200MB 이하)로 답합니다")
         QuestionType type,
         boolean required,
         Long orderNo,

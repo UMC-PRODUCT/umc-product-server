@@ -43,11 +43,15 @@ public record SubmitRecruitingApplicationV2Request(
     @Schema(name = "SubmitRecruitingApplicationV2AnswerRequest", description = "문항 하나의 답변")
     public record AnswerRequest(
         @NotNull @Positive Long questionId,
-        @Schema(description = "단답·장문 답", nullable = true)
+        @Schema(description = "단답·장문 답. 포트폴리오 문항은 링크를 넣고, 이때 `fileIds`는 보내지 않습니다", nullable = true)
         String textValue,
         @Schema(description = "고른 선택지 ID", nullable = true)
         List<@NotNull Long> selectedOptionIds,
-        @Schema(description = "첨부한 포트폴리오 파일 ID", nullable = true)
+        @Schema(
+            description = "포트폴리오 문항에 첨부한 PDF 파일 ID 하나. 포트폴리오 업로드 준비·완료 API로 올린 본인 파일만 됩니다. "
+                + "링크(`textValue`)와 함께 보내거나 두 개 이상 보내면 `RECRUITING-0335`입니다",
+            nullable = true
+        )
         List<@NotNull String> fileIds,
         @Schema(description = "고른 면접 가능 시간 칸의 시작 시각", nullable = true)
         List<@NotNull Instant> times
