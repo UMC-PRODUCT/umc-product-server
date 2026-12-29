@@ -257,6 +257,8 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 |---|---|---|
 | `RECRUITING-APPLICATION-201` | `GET /api/v2/recruiting/applications/eligibility?noticeId=` | `applicationState`, `canApply`, `applicationId`(제출했을 때만), `reasons[]`(지원할 수 없는 사유 전부), `serverTime` |
 | `RECRUITING-NOTICE-204` | `GET /api/v2/recruiting/notices/{noticeId}/application-form` | 양식 섹션(COMMON·TRACK+파트, 모든 파트)·문항·선택지와 면접 가능 시간 칸(`interviewSlots`), `serverTime` |
+| `RECRUITING-APPLICATION-206` | `POST /api/v2/recruiting/applications/portfolio-uploads` | 요청 `noticeId`, `fileName`, `contentType: application/pdf`, `fileSize`. `fileId`, `uploadUrl`, `uploadMethod`, `headers`, `expiresAt` |
+| `RECRUITING-APPLICATION-207` | `PUT /api/v2/recruiting/applications/portfolio-uploads/{fileId}/confirmation` | `fileId` |
 | `RECRUITING-APPLICATION-202` | `POST /api/v2/recruiting/applications` | 요청에 `clientRequestedAt`(선택). `201`, `applicationId`, `applicationState: SUBMITTED`, `appliedTrack` |
 
 지원할 수 없는 사유는 `RecruitingApplicationEligibilityPolicy`가 아래 순서로 모두 모은다. 조회는 사유를 그대로 돌려주고, 제출은 첫 사유의 오류로 거절한다.
@@ -284,14 +286,16 @@ V2 REST 코드와 API 통합 테스트는 `web/v2`에 둔다. 리크루팅 V2 �
 - 판정 뒤 운영진이 회차를 마감해 form이 닫히면 form 응답 생성·답변 저장·제출에서 나오는 `409 FORM-0028`을 `409 RECRUITING-0332`로 바꾼다(`RecruitingApplicationFormResponseWriter`). 다른 form 오류는 그대로이고, 회차 행은 잠그지 않으며 트랜잭션 전체가 롤백된다.
 - form 응답은 초안 만들기 → 답 넣고 제출(`RecruitingApplicationFormResponseWriter`)로 끝낸 뒤, 지원서를 제출 상태로 한 번 INSERT한다(`saveNew`). 지원서를 초안으로 먼저 넣고 UPDATE하지 않는다.
 - 공고 판정은 지원 양식·회차·시즌을 fetch join 한 쿼리로 읽는다(`LoadRecruitingApplicationFormPort.findActiveByRoundId`·`listActiveBySeasonId`). 회원 조회와 form 안의 반복 읽기는 각 모듈 몫이라 그대로 두었다. 요청별 쿼리 수와 넘길 개선안은 `docs/loadtest/runs/2026-12-14-recruiting-submit/perf.md`에 있다.
-- 답변 목록(`selectedOptionIds`·`fileIds`·`times`)에 빈 값이 있으면 요청 검증에서 `400 COMMON-400`이다. 답변은 form에 넘기기 전에 `RecruitingApplicationAnswerGuard`가 본다: 고른 파트 밖 문항 `400 RECRUITING-0324`, 면접 칸 밖 시각 `400 RECRUITING-0333`, 포트폴리오가 아닌 파일 `403 STORAGE-0016`. 형식·필수 문항은 form이 본다(필수 누락 `400 FORM-0010`). 실패하면 지원서·form 응답·답변을 하나도 남기지 않는다.
+- 답변 목록(`selectedOptionIds`·`fileIds`·`times`)에 빈 값이 있으면 요청 검증에서 `400 COMMON-400`이다. 답변은 form에 넘기기 전에 `RecruitingApplicationAnswerGuard`가 본다: 고른 파트 밖 문항 `400 RECRUITING-0324`, 면접 칸 밖 시각 `400 RECRUITING-0333`, 한 답에 파일 여러 개나 링크와 파일을 함께 보냄 `400 RECRUITING-0335`, 내가 올린 포트폴리오가 아닌 파일 `403 STORAGE-0016`, 업로드 완료로 등록하지 않은 파일 `400 STORAGE-0002`, 없는 파일 `404 STORAGE-0001`. 형식·필수 문항은 form이 본다(필수 누락 `400 FORM-0010`). 실패하면 지원서·form 응답·답변을 하나도 남기지 않는다.
+- 포트폴리오는 링크(`textValue`)나 PDF 파일 하나(`fileIds`) 중 하나로 낸다(피그마 지원하기 화면: "링크를 입력하거나 파일을 첨부하세요. 파일은 200MB 이하의 PDF 파일만"). 리크루팅 화면에서 파일을 받는 문항은 포트폴리오뿐이라 검사는 문항 유형을 보지 않고 `fileIds`가 있는 답에 건다.
+- 포트폴리오 파일은 준비(`206`) → 업로드 URL로 PUT → 완료(`207`) → 제출의 `fileIds` 순서다(`RecruitingPortfolioUploadV2CommandService`). 준비는 지원 가능 여부와 같은 판정을 유예 없이 해서 지원할 수 없으면 첫 사유 오류로 거절하고, storage에 `PORTFOLIO` 카테고리(PDF, 200MB)로 URL을 요청한다. 완료는 본인이 준비한 `PORTFOLIO` 파일만 받는다(`ManageFileUseCase.confirmUploadForOwner`). 학교 로고 업로드(`ADMIN-216`·`217`)와 같은 모양이다. 공용 `POST /api/v1/storage/prepare-upload`는 카테고리를 막지 않아 여전히 `PORTFOLIO` 파일을 만들 수 있다. 막는 일은 storage 담당에게 넘길 개선이다.
 - 체크박스 문항에 같은 선택지 ID를 두 번 보내면 form에 넘기기 전에 한 번으로 줄인다(`RecruitingApplicationQuestionScopeInfo.withoutRepeatedCheckboxOptions`). 라디오처럼 하나만 고르는 문항의 중복은 그대로 넘겨 `400 FORM-0023`이다.
 - 면접 가능 시간 칸(`RecruitingInterviewSlots`)은 회차 면접 기간의 날짜마다 한국 시간 09:00~20:00을 30분으로 나눈 칸 중 면접 기간 안에 완전히 들어가는 칸의 시작 시각이다(첫날은 시작 시각부터, 마지막 날은 칸 끝이 종료 시각을 넘지 않는 칸까지). 면접이 없는 회차는 칸이 없다. 양식 조회의 `interviewSlots`와 제출 검사(`0333`)가 같은 계산을 쓴다.
 - 지원자에게 보이는 결과는 `RecruitingApplicantResult.of(status, round, now)`가 발표 시각을 반영해 `PENDING`·`DOCUMENT_PASSED`·`ACCEPTED`·`REJECTED`로 계산한다. 서류를 통과한 지원서(면접 단계, 최종 판정)는 서류 발표부터 `DOCUMENT_PASSED`이고, 최종 판정은 최종 발표 전까지 서류합격으로만 보인다. 제출 상태(`SUBMITTED`)는 서류 발표 뒤에도 `PENDING`이다. 발표 시각 정각부터 발표 후다. 작성 중·철회 지원서는 지원자 화면에 나오지 않으므로 계산하지 않는다(`400 RECRUITING-0300`). 부르는 쪽이 미리 거른다.
 - 면접 쪽은 `GetRecruitingApplicationInterviewAvailabilityUseCase.getByApplicationId`로 제출한 지원서의 면접 가능 시간(SCHEDULE 답, 같은 시각은 한 번, 오름차순)을 읽는다. 웹 API는 없고 권한 검사는 부르는 쪽이 한다.
 - 운영 확인: 발표 시각이 비어 있는 회차의 지원서는 결과가 계속 `PENDING`으로 보인다. 회차 발행 때 발표 시각이 필수인지 확인한다.
 
-`RecruitingApplicationV2Controller`가 `GetRecruitingApplicationEligibilityUseCase`와 `SubmitRecruitingApplicationV2UseCase`를, `RecruitingNoticeV2Controller`가 `GetRecruitingApplicationFormV2UseCase`를 호출한다. `RecruitingApplicationEligibilityEvaluator`가 회원 → 지원자, 공고 ID → 공고, 같은 기수 지원서 → 정책 순서로 판단 재료를 모으고, `RecruitingApplicationV2CommandService`는 제출 순서만 잡는다.
+`RecruitingApplicationV2Controller`가 `GetRecruitingApplicationEligibilityUseCase`, `SubmitRecruitingApplicationV2UseCase`, `ManageRecruitingPortfolioUploadV2UseCase`를, `RecruitingNoticeV2Controller`가 `GetRecruitingApplicationFormV2UseCase`를 호출한다. `RecruitingApplicationEligibilityEvaluator`가 회원 → 지원자, 공고 ID → 공고, 같은 기수 지원서 → 정책 순서로 판단 재료를 모으고, `RecruitingApplicationV2CommandService`는 제출 순서만 잡는다.
 
 ### V2 내 지원서
 

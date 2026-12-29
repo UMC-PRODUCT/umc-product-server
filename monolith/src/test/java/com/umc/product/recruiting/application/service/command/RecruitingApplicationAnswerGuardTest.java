@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.application.service.command;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
@@ -84,6 +85,42 @@ class RecruitingApplicationAnswerGuardTest {
             .isInstanceOf(StorageException.class)
             .extracting("baseCode")
             .isEqualTo(StorageErrorCode.FILE_USE_FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("포트폴리오 답에 파일을 두 개 보내면 400 RECRUITING-0335로 거절한다")
+    void rejectsTwoPortfolioFiles() {
+        List<AnswerCommand> answers = List.of(answer(QUESTION_ID, null, List.of("file-1", "file-2")));
+
+        assertThatThrownBy(() -> guard.check(answers, SCOPE, round, MEMBER_ID))
+            .isInstanceOf(RecruitingDomainException.class)
+            .extracting("baseCode")
+            .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_PORTFOLIO_ANSWER_INVALID);
+    }
+
+    @Test
+    @DisplayName("포트폴리오 답에 링크와 파일을 함께 보내면 400 RECRUITING-0335로 거절한다")
+    void rejectsPortfolioLinkWithFile() {
+        List<AnswerCommand> answers = List.of(AnswerCommand.builder()
+            .questionId(QUESTION_ID)
+            .textValue("https://example.com/portfolio")
+            .fileIds(List.of("file-1"))
+            .build());
+
+        assertThatThrownBy(() -> guard.check(answers, SCOPE, round, MEMBER_ID))
+            .isInstanceOf(RecruitingDomainException.class)
+            .extracting("baseCode")
+            .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_PORTFOLIO_ANSWER_INVALID);
+    }
+
+    @Test
+    @DisplayName("내가 올린 포트폴리오 파일 하나만 보내면 통과한다")
+    void acceptsOneOwnPortfolioFile() {
+        List<AnswerCommand> answers = List.of(answer(QUESTION_ID, null, List.of("file-1")));
+        given(getFileUseCase.batchGetUsableByIds(List.of("file-1"), MEMBER_ID))
+            .willReturn(List.of(file("file-1", FileCategory.PORTFOLIO)));
+
+        assertThatCode(() -> guard.check(answers, SCOPE, round, MEMBER_ID)).doesNotThrowAnyException();
     }
 
     private static AnswerCommand answer(Long questionId, List<Instant> times, List<String> fileIds) {

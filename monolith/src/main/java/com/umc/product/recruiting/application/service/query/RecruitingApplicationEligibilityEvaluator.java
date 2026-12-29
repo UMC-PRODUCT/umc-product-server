@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 지원 가능 여부 판단 재료를 모은다: 회원 → 지원자, 공고 ID → 탭에 보이는 공고, 같은 기수 지원서 → 정책.
- * 지원 가능 여부 조회와 지원서 제출이 같은 순서로 부른다. 제출은 getTarget과 evaluate 사이에 지원자 락을 잡는다.
+ * 지원 가능 여부 조회, 포트폴리오 업로드 준비, 지원서 제출이 같은 순서로 부른다. 제출은 getTarget과 evaluate 사이에 지원자 락을 잡는다.
  */
 @Component
 @RequiredArgsConstructor
