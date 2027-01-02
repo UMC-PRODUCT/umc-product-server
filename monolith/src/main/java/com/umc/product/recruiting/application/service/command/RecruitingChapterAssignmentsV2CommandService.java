@@ -22,7 +22,7 @@ public class RecruitingChapterAssignmentsV2CommandService implements ReplaceRecr
     @Override
     public ChapterAssignmentsInfo replace(Long memberId, Long gisuId,
                                           Long challengerRoleId, ReplaceChapterAssignmentsCommand command) {
-        var role = roleSelection.requireInGisu(memberId, gisuId, challengerRoleId);
+        var role = roleSelection.requireForWrite(memberId, gisuId, challengerRoleId);
         RecruitingSettingsRoleSelection.require(role.centralMember());
         return assignments.replace(gisuId, command);
     }

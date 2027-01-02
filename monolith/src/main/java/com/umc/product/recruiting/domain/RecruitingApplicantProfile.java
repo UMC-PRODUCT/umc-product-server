@@ -72,7 +72,7 @@ public class RecruitingApplicantProfile {
         }
     }
 
-    public static void validateChoices(
+    private static void validateChoices(
         RecruitingRound round,
         ChallengerTrack firstChoice,
         ChallengerTrack secondChoice

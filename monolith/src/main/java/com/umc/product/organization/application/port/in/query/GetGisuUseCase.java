@@ -12,6 +12,8 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 
 public interface GetGisuUseCase {
 
+    Optional<Instant> findNextCreationTime();
+
     List<GisuInfo> getList();
 
     Page<GisuInfo> getList(Pageable pageable);

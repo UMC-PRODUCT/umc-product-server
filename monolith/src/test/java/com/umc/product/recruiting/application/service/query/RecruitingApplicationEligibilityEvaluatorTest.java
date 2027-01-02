@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -28,7 +29,6 @@ import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationEligibility;
 import com.umc.product.recruiting.domain.RecruitingApplicationFixtures;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
@@ -48,8 +48,6 @@ class RecruitingApplicationEligibilityEvaluatorTest {
     @Mock
     GetGisuUseCase getGisuUseCase;
     @Mock
-    LoadRecruitingRoundPort loadRoundPort;
-    @Mock
     LoadRecruitingApplicationFormPort loadApplicationFormPort;
     @Mock
     LoadRecruitingApplicationPort loadApplicationPort;
@@ -60,7 +58,7 @@ class RecruitingApplicationEligibilityEvaluatorTest {
     void setUp() {
         evaluator = new RecruitingApplicationEligibilityEvaluator(
             getMemberUseCase,
-            new RecruitingNoticeV2Finder(getGisuUseCase, loadRoundPort, loadApplicationFormPort),
+            new RecruitingNoticeV2Finder(getGisuUseCase, loadApplicationFormPort),
             loadApplicationPort
         );
     }
@@ -78,7 +76,8 @@ class RecruitingApplicationEligibilityEvaluatorTest {
         RecruitingApplicationEligibility eligibility = evaluator.evaluate(
             evaluator.getTarget(NOTICE_ID, DURING_APPLICATION),
             evaluator.getApplicant(APPLICANT_MEMBER_ID),
-            DURING_APPLICATION
+            DURING_APPLICATION,
+            Duration.ZERO
         );
 
         // then
@@ -108,10 +107,8 @@ class RecruitingApplicationEligibilityEvaluatorTest {
             Instant.parse("2026-12-31T00:00:00Z"),
             true
         )));
-        given(loadRoundPort.findById(NOTICE_ID)).willReturn(Optional.of(round));
-        given(loadApplicationFormPort.findByRoundId(NOTICE_ID)).willReturn(Optional.of(notice));
-        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(round));
-        given(loadApplicationFormPort.listByRoundIds(List.of(NOTICE_ID))).willReturn(List.of(notice));
+        given(loadApplicationFormPort.findActiveByRoundId(NOTICE_ID)).willReturn(Optional.of(notice));
+        given(loadApplicationFormPort.listActiveBySeasonId(100L)).willReturn(List.of(notice));
     }
 
     private static MemberInfo member(Long schoolId) {

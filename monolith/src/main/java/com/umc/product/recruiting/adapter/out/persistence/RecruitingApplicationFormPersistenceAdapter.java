@@ -65,11 +65,18 @@ public class RecruitingApplicationFormPersistenceAdapter
     }
 
     @Override
-    public List<RecruitingApplicationForm> listByRoundIds(List<Long> roundIds) {
-        if (roundIds.isEmpty()) {
-            return List.of();
-        }
-        return recruitingApplicationFormJpaRepository.findAllByRoundIds(roundIds);
+    public Optional<RecruitingApplicationForm> findActiveByRoundId(Long roundId) {
+        return recruitingApplicationFormJpaRepository.findActiveByRoundId(roundId);
+    }
+
+    @Override
+    public List<RecruitingApplicationForm> listActiveBySeasonId(Long seasonId) {
+        return recruitingApplicationFormJpaRepository.findAllActiveBySeasonId(seasonId);
+    }
+
+    @Override
+    public List<RecruitingApplicationForm> listActiveByGisuId(Long gisuId) {
+        return recruitingApplicationFormJpaRepository.findAllActiveByGisuId(gisuId);
     }
 
     @Override

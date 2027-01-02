@@ -115,6 +115,7 @@ public class WebSocketMessageBrokerConfig implements WebSocketMessageBrokerConfi
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
+        int concurrency = environment.getRequiredProperty("app.websocket.inbound.concurrency", Integer.class);
         registration.interceptors(
             stompPrincipalInterceptor,
             webSocketRateLimitInterceptor,
@@ -123,16 +124,17 @@ public class WebSocketMessageBrokerConfig implements WebSocketMessageBrokerConfi
             relayDestinationChannelInterceptors.toBroker()
         );
         registration.taskExecutor()
-            .corePoolSize(32)
-            .maxPoolSize(32)
+            .corePoolSize(concurrency)
+            .maxPoolSize(concurrency)
             .queueCapacity(2048);
     }
 
     @Bean
     public ThreadPoolTaskExecutor webSocketOutboundExecutor() {
+        int concurrency = environment.getRequiredProperty("app.websocket.outbound.concurrency", Integer.class);
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(16);
-        executor.setMaxPoolSize(16);
+        executor.setCorePoolSize(concurrency);
+        executor.setMaxPoolSize(concurrency);
         executor.setQueueCapacity(4096);
         executor.setThreadNamePrefix("ws-outbound-");
         executor.setTaskDecorator(runnable -> {

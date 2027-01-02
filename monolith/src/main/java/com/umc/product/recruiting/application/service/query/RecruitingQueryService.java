@@ -23,12 +23,10 @@ import com.umc.product.form.application.port.in.query.dto.FormWithStructureInfo;
 import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQueryUseCase;
-import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingFormQueryUseCase;
 import com.umc.product.recruiting.application.port.in.query.ValidateRecruitingApplicationScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.ValidateRecruitingFormScopeUseCase;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingAdminFormStructureInfo;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingApplicationInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingPartStatusSummaryInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingRoundStatusSummaryInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSchoolStatusSummaryInfo;
@@ -40,12 +38,10 @@ import com.umc.product.recruiting.application.port.out.LoadRecruitingFormSection
 import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.application.port.out.dto.RecruitingApplicationSummaryRow;
-import com.umc.product.recruiting.domain.RecruitingApplicantProfile;
 import com.umc.product.recruiting.domain.RecruitingApplication;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingFormSectionPolicy;
 import com.umc.product.recruiting.domain.RecruitingRound;
-import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
 import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
@@ -83,78 +79,7 @@ public class RecruitingQueryService implements
     private final GetSchoolUseCase getSchoolUseCase;
     private final GetGisuAuthorityScopeUseCase getGisuAuthorityScopeUseCase;
     private final GetFormUseCase getFormUseCase;
-    private final GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
 
-    @Override
-    public RecruitingApplicationInfo getById(Long applicationId, Long requesterMemberId) {
-        RecruitingApplication application = loadApplicationPort.getById(applicationId);
-        application.validateApplicant(requesterMemberId);
-        return RecruitingApplicationInfo.from(application);
-    }
-
-    @Override
-    public FormWithStructureInfo getPublicFormStructure(
-        Long applicationFormId,
-        ChallengerTrack firstChoice,
-        ChallengerTrack secondChoice
-    ) {
-        RecruitingApplicationForm applicationForm = loadApplicationFormPort.getById(applicationFormId);
-        if (applicationForm.getStatus() != RecruitingApplicationFormStatus.PUBLISHED) {
-            throw new RecruitingDomainException(RecruitingErrorCode.RECRUITING_APPLICATION_FORM_NOT_PUBLISHED);
-        }
-        RecruitingApplicantProfile.validateChoices(applicationForm.getRound(), firstChoice, secondChoice);
-        var scope = getQuestionScopeUseCase.getQuestionScope(applicationFormId, firstChoice, secondChoice);
-        FormWithStructureInfo structure = getFormUseCase.getFormWithStructureByQuestionIds(
-            applicationForm.getFormId(),
-            scope.allowedQuestionIds()
-        );
-        List<FormWithStructureInfo.SectionWithQuestions> visibleSections = structure.sections().stream()
-            .filter(section -> !section.questions().isEmpty())
-            .toList();
-        Set<Long> visibleSectionIds = visibleSections.stream()
-            .map(FormWithStructureInfo.SectionWithQuestions::sectionId)
-            .collect(java.util.stream.Collectors.toSet());
-        return FormWithStructureInfo.builder()
-            .formId(structure.formId())
-            .createdMemberId(structure.createdMemberId())
-            .title(structure.title())
-            .description(structure.description())
-            .status(structure.status())
-            .isAnonymous(structure.isAnonymous())
-            .allowDuplicateResponses(structure.allowDuplicateResponses())
-            .createdAt(structure.createdAt())
-            .updatedAt(structure.updatedAt())
-            .sections(visibleSections.stream()
-                .map(section -> filterConditionalDestinations(section, visibleSectionIds))
-                .toList())
-            .build();
-    }
-
-    private FormWithStructureInfo.SectionWithQuestions filterConditionalDestinations(
-        FormWithStructureInfo.SectionWithQuestions section,
-        Set<Long> visibleSectionIds
-    ) {
-        return FormWithStructureInfo.SectionWithQuestions.builder()
-            .sectionId(section.sectionId())
-            .title(section.title())
-            .description(section.description())
-            .orderNo(section.orderNo())
-            .questions(section.questions().stream()
-                .map(question -> FormWithStructureInfo.QuestionWithOptions.builder()
-                    .questionId(question.questionId())
-                    .title(question.title())
-                    .description(question.description())
-                    .type(question.type())
-                    .isRequired(question.isRequired())
-                    .orderNo(question.orderNo())
-                    .options(question.options().stream()
-                        .filter(option -> option.nextSectionId() == null
-                            || visibleSectionIds.contains(option.nextSectionId()))
-                        .toList())
-                    .build())
-                .toList())
-            .build();
-    }
 
     @Override
     public RecruitingAdminFormStructureInfo getAdminFormStructure(Long seasonId, Long roundId) {
@@ -433,5 +358,4 @@ public class RecruitingQueryService implements
         }
         return loadApplicationFormPort.existsByFormIdAndSeasonId(formId, seasonId);
     }
-
 }

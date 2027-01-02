@@ -27,7 +27,7 @@ public class RecruitingMyApplicationV2QueryService
     implements ListMyRecruitingApplicationsV2UseCase, GetMyRecruitingApplicationV2UseCase {
 
     private final RecruitingMyApplicationReader applicationReader;
-    private final RecruitingApplicationSchoolReader schoolReader;
+    private final RecruitingSchoolReader schoolReader;
     private final Clock clock;
 
     @Override

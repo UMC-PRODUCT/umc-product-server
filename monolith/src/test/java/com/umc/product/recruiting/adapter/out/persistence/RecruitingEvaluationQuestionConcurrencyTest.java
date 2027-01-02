@@ -266,8 +266,7 @@ class RecruitingEvaluationQuestionConcurrencyTest {
                     RecruitingApplicantEmail.from("applicant" + seed + "@example.com"),
                     ChallengerTrack.WEB_PRODUCT_ENGINEER,
                     null
-                ),
-                String.format("%06d", seed)
+                )
             );
             application.submit(seed);
             application.assignInterview(MANAGER_MEMBER_ID, "면접 배정");

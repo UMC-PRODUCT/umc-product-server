@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
+        "app.api-rate-limit.enabled=true",
         "app.api-rate-limit.anonymous-default.requests-per-second=3",
         "app.api-rate-limit.anonymous-default.requests-per-minute=3"
     }

@@ -3,3 +3,6 @@ data/seed.json
 
 # prepare-chat-data.sh가 생성하는 실행별 Chat 데이터 ID
 data/chat/
+
+# prepare-recruiting-submit-data.sh가 만드는 리크루팅 제출 부하 테스트 시드(공고·회원 ID)
+data/recruiting-submit/

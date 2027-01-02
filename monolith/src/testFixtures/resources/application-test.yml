@@ -78,6 +78,10 @@ logging:
 
 app:
   base-url: http://localhost:8080
+  # 회원 ID는 테스트마다 1부터 다시 시작하고 IP도 같아, 앞선 테스트의 요청까지 한 제한 버킷에 쌓인다.
+  # 요청 제한을 검증하는 테스트는 직접 켠다.
+  api-rate-limit:
+    enabled: false
   project:
     quota-edit:
       open-until: ""

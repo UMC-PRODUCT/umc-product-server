@@ -113,22 +113,6 @@ class RecruitingCoreDomainTest {
             .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_TRANSITION);
     }
 
-    @Test
-    @DisplayName("불합격과 철회만 다음 차수 재지원을 허용한다")
-    void 불합격과_철회만_다음_차수_재지원을_허용한다() {
-        RecruitingApplication cancelled = draftApplication();
-        cancelled.cancel(1L, "철회");
-
-        RecruitingApplication failed = submittedApplication();
-        failed.failDocument(2L, "서류 불합격");
-
-        RecruitingApplication inProgress = submittedApplication();
-
-        assertThat(cancelled.allowsReapplication()).isTrue();
-        assertThat(failed.allowsReapplication()).isTrue();
-        assertThat(inProgress.blocksReapplication()).isTrue();
-    }
-
     private RecruitingSeason season() {
         return RecruitingSeason.create(9L, 1L);
     }
@@ -149,8 +133,7 @@ class RecruitingCoreDomainTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         );
     }
 

@@ -23,6 +23,15 @@ public class RecruitingSettingsSchoolAccess {
 
     public Scope inGisu(Long memberId, Long gisuId, Long challengerRoleId) {
         var role = roleSelection.requireInGisu(memberId, gisuId, challengerRoleId);
+        return scope(memberId, role);
+    }
+
+    public void requireCentralMemberForWrite(Long memberId, Long gisuId, Long challengerRoleId) {
+        RecruitingSettingsRoleSelection.require(
+            roleSelection.requireForWrite(memberId, gisuId, challengerRoleId).centralMember());
+    }
+
+    private Scope scope(Long memberId, SelectedRole role) {
         Long ownSchoolId = role.chapterPresident()
             ? members.findAllSchoolIdsByIds(Set.of(memberId)).get(memberId)
             : null;
@@ -30,7 +39,7 @@ public class RecruitingSettingsSchoolAccess {
     }
 
     public void requireEdit(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId) {
-        var scope = inGisu(memberId, gisuId, challengerRoleId);
+        var scope = scope(memberId, roleSelection.requireForWrite(memberId, gisuId, challengerRoleId));
         if (!scope.role().chapterPresident()) {
             RecruitingSettingsRoleSelection.require(scope.canEditSchool(schoolId, null));
             return;

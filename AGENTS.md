@@ -156,7 +156,7 @@ Write PR bodies and review comments with [`docs/guides/PR_글쓰기_기준.md`](
 
 ```bash
 ./gradlew :app:bootRun
-./gradlew check                      # CI and completion criteria use this single entry point
+./gradlew check                      # single completion criterion; CI runs it split into `check -x test` and test shards
 ./gradlew :monolith:test :blog:test
 ./gradlew :app:bootJar               # app/build/libs/app.jar
 ./gradlew checkstyleMain -PlintAll   # full scan instead of changed files only

@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Set;
@@ -75,7 +76,11 @@ public class RecruitingApplicationForm extends BaseEntity {
      * 지금 이 양식으로 지원서를 받는다: 회차 접수 기간 안이고 양식이 접수 중이다.
      */
     public boolean isAcceptingAt(Instant now) {
-        return round.isLocalApplicationPeriodOpenAt(now, status);
+        return isAcceptingAt(now, Duration.ZERO);
+    }
+
+    public boolean isAcceptingAt(Instant now, Duration closingGrace) {
+        return round.isLocalApplicationPeriodOpenAt(now, status, closingGrace);
     }
 
     public void validateStructureMutable() {

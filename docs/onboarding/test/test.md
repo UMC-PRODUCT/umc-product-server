@@ -176,9 +176,9 @@
 
 | 라인 | 테스트 케이스 | 입력/조건 | 기대 결과 |
 |---:|---|---|---|
-| [71](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java#L71) | 단계를 한 칸씩 넘기면 DB 시각을 지금으로 당기고 새 시각으로 알람을 다시 맞추며, 순서가 어긋나면 409로 거부한다 | 1·2·3차와 랜덤 차수를 사흘 뒤부터 등록, POST /test/seed/matching/rounds/{roundId}/advance | 성공: 넘긴 단계 시각이 지금이 되고 알람 4개를 다시 등록, 같은 단계 재호출은 ALREADY_REACHED. 실패: 단계 건너뛰기·앞 차수 미발표·랜덤 배정 전 조정은 409, 없는 차수는 404, 단계 없는 요청 본문은 400 |
-| [122](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java#L122) | 선발 마감으로 넘기면 실제 스케줄러가 1분 뒤 자동 선발하고, 발표로 넘기면 결과를 공개해 다음 차수를 시작할 수 있다 | 실제 스케줄러로 자동 선발과 발표를 기다림(최대 90초, 테스트 하나에 약 1분) | 성공: 자동 선발 뒤 발표로 넘기면 결과가 공개되고 2차 지원이 열림 |
-| [148](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java#L148) | 프로젝트 초기화는 지운 차수의 알람도 취소한다 | 차수 등록 뒤 DELETE /test/seed/projects | 성공: 차수 4개를 지우고 각 차수 알람이 취소됨 |
+| [73](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java#L73) | 단계를 한 칸씩 넘기면 DB 시각을 지금으로 당기고 새 시각으로 알람을 다시 맞추며, 순서가 어긋나면 409로 거부한다 | 1·2·3차와 랜덤 차수를 사흘 뒤부터 등록, POST /test/seed/matching/rounds/{roundId}/advance | 성공: 넘긴 단계 시각이 지금이 되고 알람 4개를 다시 등록, 같은 단계 재호출은 ALREADY_REACHED. 실패: 단계 건너뛰기·앞 차수 미발표·랜덤 배정 전 조정은 409, 없는 차수는 404, 단계 없는 요청 본문은 400 |
+| [126](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java#L126) | 선발 마감으로 넘기면 실제 스케줄러가 대기 시간 뒤 자동 선발하고, 발표로 넘기면 결과를 공개해 다음 차수를 시작할 수 있다 | 자동 선발 대기 시간을 1초로 줄이고 실제 스케줄러로 자동 선발과 발표를 기다림 | 성공: 자동 선발 뒤 발표로 넘기면 결과가 공개되고 2차 지원이 열림 |
+| [153](../../../monolith/src/test/java/com/umc/product/test/adapter/in/web/MatchingRoundAdvanceIntegrationTest.java#L153) | 프로젝트 초기화는 지운 차수의 알람도 취소한다 | 차수 등록 뒤 DELETE /test/seed/projects | 성공: 차수 4개를 지우고 각 차수 알람이 취소됨 |
 
 ## Domain
 

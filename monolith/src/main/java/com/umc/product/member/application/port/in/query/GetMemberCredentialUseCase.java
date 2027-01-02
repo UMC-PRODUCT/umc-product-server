@@ -3,6 +3,7 @@ package com.umc.product.member.application.port.in.query;
 import java.util.Optional;
 
 import com.umc.product.member.application.port.in.query.dto.MemberCredentialInfo;
+import com.umc.product.member.application.port.in.query.dto.PasswordResetAccountInfo;
 
 /**
  * Member 도메인의 이메일 기반 자격증명 조회 UseCase. ADR-017 흐름.
@@ -11,6 +12,8 @@ import com.umc.product.member.application.port.in.query.dto.MemberCredentialInfo
  * Auth 도메인은 Member 의 Port out / Repository 를 직접 사용하지 않는다.
  */
 public interface GetMemberCredentialUseCase {
+
+    Optional<PasswordResetAccountInfo> findPasswordResetAccountByNameAndEmail(String name, String email);
 
     /**
      * email 로 자격증명을 조회한다. 존재하지 않거나 비밀번호가 등록되지 않은 회원은 {@link Optional#empty()}.

@@ -1,0 +1,117 @@
+# commit이 달라도 내용이 같으면 tree SHA가 같으므로, 통과 표식을 tree 이름의 artifact로 남긴다.
+name: Full Validation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  lookup:
+    name: Look up a passed validation of this tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      verified: ${{ steps.tree.outputs.verified }}
+      artifact: ${{ steps.tree.outputs.artifact }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Look up the tree
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/verified-tree.mjs
+
+  build:
+    name: Static checks and image build
+    needs: lookup
+    if: needs.lookup.outputs.verified != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 21 and the Gradle cache
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Run static checks and build boot JAR
+        run: ./gradlew check -x test :app:bootJar
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build container without publishing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/app/dockerfile
+          push: false
+          platforms: linux/amd64
+          tags: local/umc-product-server:${{ github.sha }}
+
+  test:
+    name: Test ${{ matrix.shard }}
+    needs: lookup
+    if: needs.lookup.outputs.verified != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 개수를 바꾸면 gradle/testing.gradle.kts의 묶음 구성도 같이 바꾼다. 서로 다르면 Gradle이 실패한다.
+        shard: [1, 2, 3, 4, 5, 6]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 21 and the Gradle cache
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Run tests
+        run: ./gradlew test --continue "-PtestShard=${{ matrix.shard }}/${{ strategy.job-total }}"
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: "*/build/test-results/test/*.xml"
+          retention-days: 7
+          overwrite: true
+
+  record:
+    name: Record the passed validation
+    needs: [lookup, build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Write the marker
+        env:
+          ARTIFACT: ${{ needs.lookup.outputs.artifact }}
+        run: echo "$ARTIFACT" > marker.txt
+
+      # 릴리스 PR과 main 배포도 찾을 수 있게 배포 주기보다 길게 보관한다.
+      - name: Upload the marker
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ needs.lookup.outputs.artifact }}
+          path: marker.txt
+          retention-days: 30
+          overwrite: true

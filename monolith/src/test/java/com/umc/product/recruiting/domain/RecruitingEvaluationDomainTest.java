@@ -98,8 +98,7 @@ class RecruitingEvaluationDomainTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         );
     }
 

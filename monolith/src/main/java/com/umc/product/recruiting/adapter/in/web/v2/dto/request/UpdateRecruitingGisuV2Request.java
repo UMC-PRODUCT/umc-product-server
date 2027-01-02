@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
-import com.umc.product.recruiting.application.port.in.command.dto.RenameRecruitingActivityPartCommand;
+import com.umc.product.recruiting.application.port.in.command.dto.EditRecruitingActivityPartCommand;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -14,20 +14,27 @@ public record UpdateRecruitingGisuV2Request(
     @Positive Long generation,
     Instant startAt,
     Instant endAt,
-    List<@NotNull @Valid PartRequest> parts
+    Instant recruitingStartAt,
+    Instant recruitingEndAt,
+    List<@NotNull @Valid PartRequest> parts,
+    List<@NotNull @Positive Long> deletePartIds
 ) {
-    public record PartRequest(@NotNull @Positive Long partId, @NotNull String name) {
+    public UpdateRecruitingGisuV2Request {
+        deletePartIds = deletePartIds == null ? List.of() : deletePartIds;
+    }
 
-        RenameRecruitingActivityPartCommand toCommand() {
-            return new RenameRecruitingActivityPartCommand(partId, name);
+    public record PartRequest(@Positive Long partId, @NotNull String name) {
+
+        EditRecruitingActivityPartCommand toCommand() {
+            return new EditRecruitingActivityPartCommand(partId, name);
         }
     }
 
-    public List<RenameRecruitingActivityPartCommand> partRenames() {
+    public List<EditRecruitingActivityPartCommand> partChanges() {
         return parts == null ? List.of() : parts.stream().map(PartRequest::toCommand).toList();
     }
 
     public ReviseGisuCommand toCommand() {
-        return new ReviseGisuCommand(generation, startAt, endAt);
+        return new ReviseGisuCommand(generation, startAt, endAt, recruitingStartAt, recruitingEndAt);
     }
 }

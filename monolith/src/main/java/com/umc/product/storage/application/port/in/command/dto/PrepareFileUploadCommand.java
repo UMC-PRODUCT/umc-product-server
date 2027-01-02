@@ -19,6 +19,11 @@ public record PrepareFileUploadCommand(
         return new PrepareFileUploadCommand(fileName, contentType, fileSize, FileCategory.SCHOOL_LOGO, memberId);
     }
 
+    public static PrepareFileUploadCommand portfolio(String fileName, String contentType, Long fileSize,
+                                                      Long memberId) {
+        return new PrepareFileUploadCommand(fileName, contentType, fileSize, FileCategory.PORTFOLIO, memberId);
+    }
+
     public PrepareFileUploadCommand {
         Objects.requireNonNull(fileName, "fileName must not be null");
         Objects.requireNonNull(contentType, "contentType must not be null");

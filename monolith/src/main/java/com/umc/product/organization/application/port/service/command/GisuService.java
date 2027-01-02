@@ -1,6 +1,7 @@
 package com.umc.product.organization.application.port.service.command;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.organization.application.port.in.command.ManageGisuUseCase;
 import com.umc.product.organization.application.port.in.command.dto.CreateGisuCommand;
 import com.umc.product.organization.application.port.in.command.dto.ReviseGisuCommand;
+import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadChapterPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
@@ -27,16 +29,32 @@ public class GisuService implements ManageGisuUseCase {
     private final SaveGisuPort saveGisuPort;
     private final LoadChapterPort loadChapterPort;
     private final Clock clock;
+    private final GetGisuUseCase getGisu;
 
     @Override
     public Long create(CreateGisuCommand command) {
         loadGisuPort.lockGenerationChanges();
+        return saveNewGisu(command);
+    }
+
+    @Override
+    public Long createForSettings(CreateGisuCommand command) {
+        loadGisuPort.lockGenerationChanges();
+        Instant now = clock.instant();
+        if (getGisu.findNextCreationTime().filter(now::isBefore).isPresent()) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_CREATION_TOO_EARLY);
+        }
+        return saveNewGisu(command);
+    }
+
+    private Long saveNewGisu(CreateGisuCommand command) {
         validateGenerationNotDuplicated(command);
 
         Gisu gisu = Gisu.create(
             command.generation(), command.startAt(), command.endAt(), false
         );
 
+        gisu.configureRecruiting(command.recruitingStartAt(), command.recruitingEndAt(), clock.instant());
         return saveGisuPort.save(gisu).getId();
     }
 
@@ -45,7 +63,10 @@ public class GisuService implements ManageGisuUseCase {
     public void update(Long gisuId, ReviseGisuCommand command) {
         loadGisuPort.lockGenerationChanges();
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
-        if (gisu.isActive()) {
+        if (gisu.getRecruitingEndAt() != null && !clock.instant().isBefore(gisu.getRecruitingEndAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.GISU_SETTINGS_CLOSED);
+        }
+        if (gisu.isActive() && gisu.getRecruitingEndAt() == null) {
             throw new OrganizationDomainException(OrganizationErrorCode.ACTIVE_GISU_UPDATE_FORBIDDEN);
         }
         Long generation = Optional.ofNullable(command.generation()).orElse(gisu.getGeneration());
@@ -54,6 +75,7 @@ public class GisuService implements ManageGisuUseCase {
         }
         gisu.revise(generation, Optional.ofNullable(command.startAt()).orElse(gisu.getStartAt()),
             Optional.ofNullable(command.endAt()).orElse(gisu.getEndAt()));
+        gisu.configureRecruiting(command.recruitingStartAt(), command.recruitingEndAt(), clock.instant());
     }
 
     @Override
@@ -75,6 +97,9 @@ public class GisuService implements ManageGisuUseCase {
     @Override
     public void deleteGisuForSettings(Long gisuId) {
         Gisu gisu = loadGisuPort.getByIdForUpdate(gisuId);
+        if (gisu.getRecruitingStartAt() != null && !clock.instant().isBefore(gisu.getRecruitingStartAt())) {
+            throw new OrganizationDomainException(OrganizationErrorCode.RECRUITING_STARTED_DELETE_FORBIDDEN);
+        }
         if (!clock.instant().isBefore(gisu.getEndAt())) {
             throw new OrganizationDomainException(OrganizationErrorCode.ENDED_GISU_DELETE_FORBIDDEN);
         }
@@ -102,7 +127,7 @@ public class GisuService implements ManageGisuUseCase {
         oldActiveGisuOptional.ifPresent(Gisu::inactive);
 
         // 새로운 기수를 활성화
-        Gisu newGisu = loadGisuPort.getById(gisuId);
+        Gisu newGisu = loadGisuPort.getByIdForUpdate(gisuId);
         newGisu.active();
     }
 

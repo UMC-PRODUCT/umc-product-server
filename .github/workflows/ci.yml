@@ -12,12 +12,13 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  validate:
-    name: Product Team Server CI
+  preflight:
+    name: CI scripts and Flyway order
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
 
     steps:
       - name: Checkout pull request
@@ -26,27 +27,33 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: corretto
-          cache: gradle
-
-      - name: Validate Preview release updater
+      - name: Validate CI scripts
         run: node --test .github/scripts/*.test.mjs
 
-      - name: Validate and build boot JAR
-        run: ./gradlew clean check :app:bootJar
+      - name: Check Flyway migration order
+        # 이벤트 시점의 base.sha 대신 실행 시점의 base 끝과 비교해, 재실행만으로 최신 base 기준 결과를 얻는다.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node .github/scripts/check-flyway-migration-order.mjs "origin/$BASE_REF"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+  full:
+    name: Full validation
+    uses: ./.github/workflows/full-validation.yml
 
-      - name: Build container without publishing
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/app/dockerfile
-          push: false
-          platforms: linux/amd64
-          tags: local/umc-product-server:pr-${{ github.event.pull_request.number }}
+  # develop ruleset의 필수 check 이름이다. 바꾸면 ruleset도 같이 바꾼다.
+  validate:
+    name: Product Team Server CI
+    needs: [preflight, full]
+    # GitHub는 건너뛴 필수 check를 통과로 본다. 앞 job이 실패하거나 취소돼도 실행해서 실패로 남긴다.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Require every job to pass
+        env:
+          PREFLIGHT: ${{ needs.preflight.result }}
+          FULL: ${{ needs.full.result }}
+        run: |
+          echo "preflight=$PREFLIGHT full=$FULL"
+          [[ "$PREFLIGHT" == "success" && "$FULL" == "success" ]]

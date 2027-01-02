@@ -23,3 +23,37 @@
 인증은 `lib/auth.js`, 요청은 `lib/http.js`(scenario 태그 필수 — 안 붙이면 지표가 executor 이름으로 뭉개진다).
 새 시드 데이터가 필요하면 `loadtest/README.md` "확장" 절의 규모별 분기를 따른다.
 - Chat은 전용 옵션과 조건 기록 함수도 등록한다. [Chat 시나리오 추가](CHAT.md#새-시나리오-추가하기) 참조.
+
+## k6 실행 파일
+
+`script.js`는 Chat 시나리오가 쓰는 `k6/x/monotonic`(`extensions/monotonic`, k6 v2 대상)을 함께 import한다.
+그래서 확장 없는 k6로는 어떤 시나리오도 시작하지 못한다(`unknown dependency : k6/x/monotonic`).
+Go가 없으면 Docker로 빌드한다. 저장소 루트에서:
+
+```bash
+docker run --rm -v "$PWD/loadtest/k6/extensions/monotonic:/ext:ro" -v "$PWD/loadtest/k6/out:/out" golang:1.26-alpine sh -c \
+  'apk add -q git && go install go.k6.io/xk6/cmd/xk6@latest && cp -r /ext /tmp/ext && cd /tmp && \
+   GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 xk6 build v2.3.0 \
+   --with github.com/UMC-PRODUCT/umc-product-server/loadtest/k6/extensions/monotonic=/tmp/ext --output /out/k6'
+```
+
+## 리크루팅 제출 (spike/recruiting-submit)
+
+V2 지원서 제출(`POST /api/v2/recruiting/applications`)의 마감 직전 몰림을 재현하고, 뒤에 SQL로 누락·중복을 판정한다.
+한 번에 돌리는 래퍼가 시딩(SEED-008) → 토큰 미리 발급 → k6 → 요청 기록 정리 → 정합성 SQL까지 한다.
+
+```bash
+K6_BIN=loadtest/k6/out/k6 \
+SUT_URL=http://127.0.0.1:8080 MANAGEMENT_URL=http://127.0.0.1:9090 \
+DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/umc_product \
+RECRUITING_MEMBER_COUNT=600 RECRUITING_DEADLINE_SECONDS=120 \
+loadtest/scripts/run-recruiting-submit.sh
+```
+
+- 앱은 `app.seed.enabled=true`(`APP_SEED_ENABLED=true`)여야 한다. local 프로필 기본값은 꺼져 있다.
+- 마감은 시드가 끝난 뒤 `RECRUITING_DEADLINE_SECONDS`초. k6는 마감 40초 전에 시작해 10초 급등, 마감 30초 전부터 마감 30초 뒤까지 유지, 30초 회복한다.
+- 회원 순번 = iteration 번호라 회원마다 첫 요청은 한 번이다. 20%는 같은 제출을 2~3번(0~300ms 간격) 겹쳐 보내고,
+  10%는 첫 요청을 50ms 타임아웃으로 끊은 뒤 내 지원서 목록으로 저장 여부를 확인한다. 설정은 `config/recruiting-submit.js`.
+- 판정: 5xx 0건, 마감+30초 전에 출발한 요청의 4xx는 `RECRUITING_ALLOWED_4XX_CODES`(기본 `RECRUITING-0301`)만 허용. p95는 기록만 한다.
+- 결과는 `out/recruiting-submit/<시각>/`: `requests.jsonl`(요청마다 회원·출발 시각·상태·오류 코드), `report.md`, `metrics.log`(tomcat·hikari 1초 표본), `consistency.txt`(`scripts/recruiting-submit-consistency.sql`).
+- 기록 예: `docs/loadtest/runs/2026-12-14-recruiting-submit/`

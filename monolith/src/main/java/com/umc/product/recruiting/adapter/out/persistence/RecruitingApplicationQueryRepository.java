@@ -5,7 +5,6 @@ import static com.umc.product.recruiting.domain.QRecruitingApplicationForm.recru
 import static com.umc.product.recruiting.domain.QRecruitingRound.recruitingRound;
 import static com.umc.product.recruiting.domain.QRecruitingSeason.recruitingSeason;
 
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -33,10 +32,6 @@ import lombok.RequiredArgsConstructor;
 public class RecruitingApplicationQueryRepository {
 
     private static final int LOCK_TIMEOUT_MILLIS = 3_000;
-
-    private static final List<RecruitingApplicationStatus> BLOCKING_STATUSES = Arrays.stream(
-        RecruitingApplicationStatus.values()
-    ).filter(RecruitingApplicationStatus::blocksReapplication).toList();
 
     private final JPAQueryFactory queryFactory;
 
@@ -120,48 +115,6 @@ public class RecruitingApplicationQueryRepository {
             .from(recruitingApplication)
             .where(recruitingApplication.id.eq(applicationId))
             .fetchOne());
-    }
-
-    public boolean existsBlockingApplicationByGisuIdAndApplicant(
-        Long gisuId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return queryFactory
-            .selectOne()
-            .from(recruitingApplication)
-            .innerJoin(recruitingApplication.round, recruitingRound)
-            .innerJoin(recruitingRound.season, recruitingSeason)
-            .where(
-                recruitingSeason.gisuId.eq(gisuId),
-                applicantEq(applicantMemberId, applicantEmail),
-                recruitingApplication.status.in(BLOCKING_STATUSES),
-                applicationIdNotEq(excludedId)
-            )
-            .fetchFirst() != null;
-    }
-
-    public boolean existsBlockingApplicationByGisuIdAndDifferentSchoolIdAndApplicant(
-        Long gisuId,
-        Long schoolId,
-        Long applicantMemberId,
-        String applicantEmail,
-        Long excludedId
-    ) {
-        return queryFactory
-            .selectOne()
-            .from(recruitingApplication)
-            .innerJoin(recruitingApplication.round, recruitingRound)
-            .innerJoin(recruitingRound.season, recruitingSeason)
-            .where(
-                recruitingSeason.gisuId.eq(gisuId),
-                recruitingSeason.schoolId.ne(schoolId),
-                applicantEq(applicantMemberId, applicantEmail),
-                recruitingApplication.status.in(BLOCKING_STATUSES),
-                applicationIdNotEq(excludedId)
-            )
-            .fetchFirst() != null;
     }
 
     public boolean existsFinalPassedByGisuIdAndApplicant(

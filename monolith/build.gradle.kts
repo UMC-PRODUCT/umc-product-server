@@ -26,6 +26,7 @@ dependencies {
 
     // testFixtures 는 main 의 implementation 의존을 상속하지 않는다.
     testFixturesImplementation(project(":form-api"))
+    testFixturesImplementation("org.flywaydb:flyway-core")
 
     // monolith의 fixture가 shared를 사용하고,
     // fixture 소비자도 shared의 타입을 사용할 수 있게 한다.

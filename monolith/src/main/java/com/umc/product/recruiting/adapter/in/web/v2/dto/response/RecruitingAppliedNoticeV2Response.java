@@ -16,7 +16,9 @@ public record RecruitingAppliedNoticeV2Response(
     ChallengerTrack appliedTrack,
     @Schema(description = "제출 시각. 제출 시각이 없는 옛 지원서만 null", nullable = true)
     Instant submittedAt,
-    @Schema(description = "지원 결과. 판정은 그 결과의 발표 시각 전까지 PENDING")
+    @Schema(description = "지원 결과. PENDING(발표 전) · DOCUMENT_PASSED(서류합격) · ACCEPTED(합격) · REJECTED(불합격). "
+        + "서류를 통과하면 서류 발표 시각부터 DOCUMENT_PASSED이고, 최종 판정은 최종 발표 시각부터 보입니다. "
+        + "결과 값은 늘어날 수 있으니 모르는 값은 PENDING(발표 전)처럼 보여 주세요")
     RecruitingApplicantResult result,
     @Schema(description = "공고 칩. 운영진이 닫았거나 서류 접수 종료 시각이 지났으면 CLOSED")
     RecruitingNoticeStatus noticeStatus,

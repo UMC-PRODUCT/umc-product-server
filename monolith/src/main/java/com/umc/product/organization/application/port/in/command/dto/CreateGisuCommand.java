@@ -8,6 +8,14 @@ import lombok.Builder;
 public record CreateGisuCommand(
     Long generation,
     Instant startAt,
-    Instant endAt
+    Instant endAt,
+    Instant recruitingStartAt,
+    Instant recruitingEndAt
 ) {
+    public CreateGisuCommand(Long generation, Instant startAt, Instant endAt) {
+        this(generation, startAt, endAt, null, null);
+    }
+
+    public CreateGisuCommand {
+    }
 }

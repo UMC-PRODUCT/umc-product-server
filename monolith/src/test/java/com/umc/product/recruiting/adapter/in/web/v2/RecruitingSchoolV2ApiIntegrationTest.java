@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,13 +17,19 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.umc.product.common.domain.enums.ChallengerPart;
@@ -102,6 +109,70 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
         given(jwtTokenProvider.validateAccessToken(TOKEN)).willReturn(true);
         given(jwtTokenProvider.parseAccessToken(TOKEN)).willReturn(adminId);
         given(jwtTokenProvider.getRolesFromAccessToken(TOKEN)).willReturn(List.of());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"shortName,50", "remark,255", "title,255", "url,255"})
+    void 신규_학교_등록_길이_경계를_검사한다(String field, int limit) throws Exception {
+        String endpoint = path + "/schools";
+        var body = mapper.createObjectNode().put("schoolName", "경계 학교").put("logoFileId", saveUploadedLogo(adminId));
+        var link = body.putArray("links").addObject().put("type", "INSTAGRAM")
+            .put("title", "홈").put("url", "https://a.kr");
+        var target = field.equals("title") || field.equals("url") ? link : body;
+
+        target.put(field, "🌱".repeat(limit + 1));
+        mockMvc.perform(post(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        target.put(field, "🌱".repeat(limit));
+        mockMvc.perform(post(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 특수_공백만_있는_학교명은_등록과_수정에서_거부한다() throws Exception {
+        Long id = schoolFixture.학교("기존 학교").getId();
+        participation.register(gisuId, id);
+        String logo = saveUploadedLogo(adminId);
+        for (String name : List.of("\u00a0", "\u2007", "\u202f", "\u3000 \u00a0")) {
+            var body = mapper.createObjectNode().put("schoolName", name);
+            mockMvc.perform(patch(path + "/schools/" + id).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+            body.put("logoFileId", logo);
+            mockMvc.perform(post(path + "/schools").headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+        }
+    }
+
+    @Test
+    void 학교_수정은_공백과_NUL을_거절하고_기수별_설정의_긴_값은_허용한다() throws Exception {
+        Long id = schoolFixture.학교("기존 학교").getId();
+        participation.register(gisuId, id);
+        String endpoint = path + "/schools/" + id;
+        var body = mapper.createObjectNode();
+        for (String name : List.of("\u3000", "이름" + (char) 0)) {
+            body.put("schoolName", name);
+            mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+        }
+
+        body.remove("schoolName");
+        body.put("shortName", "a".repeat(51)).put("remark", "a".repeat(256));
+        var link = body.putArray("links").addObject().put("type", "INSTAGRAM").put("title", "a".repeat(256));
+        link.put("url", "주소" + (char) 0);
+        mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON-400"));
+
+        link.put("url", "a".repeat(256));
+        mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+            .andExpect(status().is2xxSuccessful());
     }
 
     @Test
@@ -265,6 +336,99 @@ class RecruitingSchoolV2ApiIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(delete(path + "/schools/" + unassignedSchoolId).headers(headers())
                 .param("challengerRoleId", centralRoleId))
             .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 같은_버전의_동시_수정은_하나만_저장하고_오래된_참여_해제를_거부한다() throws Exception {
+        // given
+        Long id = schoolFixture.학교("동시 수정 학교").getId();
+        participation.register(gisuId, id);
+        String endpoint = path + "/schools/" + id;
+        String revision = getRevision(endpoint);
+        mockMvc.perform(get(path + "/schools").headers(headers()))
+            .andExpect(jsonPath("$.result.schools[0].revision").value(revision));
+
+        // when
+        var start = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> changeName(start, endpoint, revision, "첫번째"));
+            var second = executor.submit(() -> changeName(start, endpoint, revision, "두번째"));
+
+            // then
+            var a = first.get(15, TimeUnit.SECONDS);
+            var b = second.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(a.getStatus(), b.getStatus())).containsExactlyInAnyOrder(200, 409);
+            var saved = a.getStatus() == 200 ? a : b;
+            var rejected = a.getStatus() == 409 ? a : b;
+            assertThat(mapper.readTree(rejected.getContentAsByteArray()).path("code").asText())
+                .isEqualTo("ORGANIZATION-0112");
+            String next = mapper.readTree(saved.getContentAsByteArray()).path("result").path("revision").asText();
+            assertThat(next).isNotBlank().isNotEqualTo(revision);
+            mockMvc.perform(delete(endpoint).headers(headers()).param("revision", revision))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0112"));
+            mockMvc.perform(get(endpoint).headers(headers()))
+                .andExpect(jsonPath("$.result.revision").value(next))
+                .andExpect(jsonPath("$.result.shortName").value(a.getStatus() == 200 ? "첫번째" : "두번째"));
+            mockMvc.perform(delete(endpoint).headers(headers()).param("revision", next))
+                .andExpect(status().isNoContent());
+        }
+    }
+
+    @Test
+    void 재등록한_학교에는_해제_전_버전으로_저장할_수_없다() throws Exception {
+        // given
+        Long id = schoolFixture.학교("재등록 학교").getId();
+        participation.register(gisuId, id);
+        String endpoint = path + "/schools/" + id;
+        String old = getRevision(endpoint);
+        mockMvc.perform(delete(endpoint).headers(headers())).andExpect(status().isNoContent());
+
+        // when
+        var response = mockMvc.perform(post(path + "/schools").headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("schoolId", id))))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+
+        // then
+        String current = getRevision(endpoint);
+        assertThat(current).isNotEqualTo(old)
+            .isEqualTo(mapper.readTree(response.getContentAsByteArray()).path("result").path("revision").asText());
+        mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("revision", old, "shortName", "잘못된 수정"))))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORGANIZATION-0112"));
+        assertThat(getRevision(endpoint)).isEqualTo(current);
+    }
+
+    @Test
+    void 빈_버전과_잘못된_버전으로는_학교를_수정하거나_참여를_해제할_수_없다() throws Exception {
+        // given
+        Long id = schoolFixture.학교("버전 검증 학교").getId();
+        participation.register(gisuId, id);
+        String endpoint = path + "/schools/" + id;
+        String revision = getRevision(endpoint);
+
+        // when & then
+        for (String invalid : List.of("", "   ", "invalid")) {
+            mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(Map.of("revision", invalid, "shortName", "수정"))))
+                .andExpect(status().isBadRequest());
+            mockMvc.perform(delete(endpoint).headers(headers()).param("revision", invalid))
+                .andExpect(status().isBadRequest());
+            assertThat(getRevision(endpoint)).isEqualTo(revision);
+        }
+    }
+
+    private String getRevision(String endpoint) throws Exception {
+        var result = mockMvc.perform(get(endpoint).headers(headers())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.revision").isNotEmpty()).andReturn();
+        return mapper.readTree(result.getResponse().getContentAsByteArray()).path("result").path("revision").asText();
+    }
+
+    private MockHttpServletResponse changeName(CyclicBarrier start, String endpoint, String revision, String name)
+        throws Exception {
+        start.await(10, TimeUnit.SECONDS);
+        return mockMvc.perform(patch(endpoint).headers(headers()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("revision", revision, "shortName", name))))
+            .andReturn().getResponse();
     }
 
     private String saveUploadedLogo(Long memberId) {

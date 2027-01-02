@@ -277,8 +277,7 @@ class RecruitingDecisionHistoryQueryRepositoryTest {
                 RecruitingApplicantEmail.from("applicant" + current + "@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            String.format("%06d", current)
+            )
         );
         application.submit(application.getApplicantMemberId());
         return em.persist(application);

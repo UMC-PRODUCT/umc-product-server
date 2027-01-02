@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -66,6 +67,7 @@ class MatchingRoundAdvanceIntegrationTest extends IntegrationTestSupport {
     @AfterEach
     void cancelTimers() {
         roundIds.forEach(scheduler::cancel);
+        useDeadlineBuffer(DEADLINE_BUFFER);
     }
 
     @Test
@@ -122,9 +124,10 @@ class MatchingRoundAdvanceIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("선발 마감으로 넘기면 실제 스케줄러가 1분 뒤 자동 선발하고, 발표로 넘기면 결과를 공개해 다음 차수를 시작할 수 있다")
+    @DisplayName("선발 마감으로 넘기면 실제 스케줄러가 대기 시간 뒤 자동 선발하고, 발표로 넘기면 결과를 공개해 다음 차수를 시작할 수 있다")
     void realSchedulerAutoDecidesAndPublishesAfterAdvance() throws Exception {
         // given
+        useDeadlineBuffer(Duration.ofSeconds(1));
         advanceOk(first, "APPLICATION_START");
         advanceOk(first, "APPLICATION_CLOSE");
 
@@ -132,7 +135,7 @@ class MatchingRoundAdvanceIntegrationTest extends IntegrationTestSupport {
         advanceOk(first, "DECISION_DEADLINE");
 
         // then
-        await().atMost(Duration.ofSeconds(90)).pollInterval(Duration.ofSeconds(1))
+        await().atMost(Duration.ofSeconds(30))
             .until(() -> round(first).isAutoDecisionExecuted());
 
         JsonNode publish = advanceOk(first, "RESULT_PUBLISH");
@@ -164,6 +167,10 @@ class MatchingRoundAdvanceIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(roundIds).noneMatch(scheduler::isScheduled);
         assertThat(roundIds).allMatch(id -> loadProjectMatchingRoundPort.findById(id).isEmpty());
+    }
+
+    private void useDeadlineBuffer(Duration buffer) {
+        ReflectionTestUtils.setField(scheduler, "deadlineBuffer", buffer);
     }
 
     private Long register(Chapter chapter, MatchingPhase phase, Instant startsAt) {

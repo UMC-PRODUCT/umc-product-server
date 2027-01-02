@@ -1,6 +1,7 @@
 package com.umc.product.recruiting.application.service.query;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,8 +12,8 @@ import org.springframework.stereotype.Component;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
+import com.umc.product.recruiting.domain.RecruitingNoticeStatus;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
 import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
@@ -32,25 +33,21 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class RecruitingNoticeV2Finder {
 
+    private static final Comparator<RecruitingRound> CLOSING_SOONEST = Comparator
+        .comparing(RecruitingRound::getDocumentEndAt, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(RecruitingRound::getId);
+    private static final Comparator<RecruitingRound> CLOSED_MOST_RECENTLY = Comparator
+        .comparing(RecruitingRound::getDocumentEndAt, Comparator.nullsLast(Comparator.<Instant>reverseOrder()))
+        .thenComparing(RecruitingRound::getId, Comparator.reverseOrder());
+
     private final GetGisuUseCase getGisuUseCase;
-    private final LoadRecruitingRoundPort loadRoundPort;
     private final LoadRecruitingApplicationFormPort loadApplicationFormPort;
 
     /**
      * 시즌에서 지금 접수 중인 공고 1건. 여러 건이면 먼저 만든 공고를 고른다.
      */
     public Optional<RecruitingRound> findOpenRound(RecruitingSeason season, Instant now) {
-        List<RecruitingRound> rounds = loadRoundPort.listBySeasonId(season.getId());
-        if (rounds.isEmpty()) {
-            return Optional.empty();
-        }
-
-        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = formStatusByRoundId(rounds);
-        List<RecruitingRound> openRounds = rounds.stream()
-            .filter(round -> round.isLocalApplicationPeriodOpenAt(now, formStatusByRoundId.get(round.getId())))
-            .sorted(RecruitingRound.EARLIEST_CREATED)
-            .toList();
-
+        List<RecruitingRound> openRounds = openRoundsOf(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
         if (openRounds.size() > 1) {
             log.warn(
                 "진행 중인 리크루팅 공고가 여러 건이라 먼저 만든 공고를 보여줍니다. seasonId={}, roundIds={}",
@@ -65,13 +62,50 @@ public class RecruitingNoticeV2Finder {
      * 시즌에서 마감된 공고(초안 제외)를 표시 순서대로.
      */
     public List<RecruitingRound> listClosedRounds(RecruitingSeason season, Instant now) {
-        List<RecruitingRound> rounds = loadRoundPort.listBySeasonId(season.getId());
-        if (rounds.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId = formStatusByRoundId(rounds);
-        return rounds.stream()
-            .filter(round -> isPublished(round, formStatusByRoundId.get(round.getId())))
+        return closedRoundsOf(loadApplicationFormPort.listActiveBySeasonId(season.getId()), now);
+    }
+
+    /**
+     * 기수 전체 학교의 공고 중 로그인하지 않은 사람에게 보여 줄 공고. 시즌(학교)마다 로그인 탭과 같은 규칙으로 고른다.
+     * 진행 중은 학교마다 1건을 마감 임박순으로, 마감은 최근 마감순으로 정렬한다. 같으면 회차 ID 순이다.
+     */
+    public List<RecruitingRound> listPublicRounds(Long gisuId, RecruitingNoticeStatus status, Instant now) {
+        Map<Long, List<RecruitingApplicationForm>> noticesBySeason = loadApplicationFormPort.listActiveByGisuId(gisuId)
+            .stream()
+            .collect(Collectors.groupingBy(form -> form.getRound().getSeason().getId()));
+        return switch (status) {
+            case OPEN -> noticesBySeason.values().stream()
+                .flatMap(seasonNotices -> openRoundsOf(seasonNotices, now).stream().limit(1))
+                .sorted(CLOSING_SOONEST)
+                .toList();
+            case CLOSED -> noticesBySeason.values().stream()
+                .flatMap(seasonNotices -> closedRoundsOf(seasonNotices, now).stream())
+                .sorted(CLOSED_MOST_RECENTLY)
+                .toList();
+        };
+    }
+
+    /**
+     * 한 시즌의 공고 중 지금 접수 중인 공고를 먼저 만든 순서로. 탭에는 첫 공고만 보인다.
+     * 이미 읽어 온 공고에도 같은 규칙을 쓰려고 조회와 나눴다. 공고는 모두 같은 시즌이어야 한다.
+     * 여러 건일 때 남기는 경고는 자기 학교만 보는 로그인 탭({@link #findOpenRound})에서만 남긴다.
+     * 비로그인 목록은 요청마다 모든 학교를 보므로 여기서 남기면 방문마다 쌓인다.
+     */
+    private List<RecruitingRound> openRoundsOf(List<RecruitingApplicationForm> seasonNotices, Instant now) {
+        return seasonNotices.stream()
+            .filter(form -> form.isAcceptingAt(now))
+            .map(RecruitingApplicationForm::getRound)
+            .sorted(RecruitingRound.EARLIEST_CREATED)
+            .toList();
+    }
+
+    /**
+     * 한 시즌의 공고 중 마감된 공고(초안 제외)를 표시 순서대로 고른다.
+     */
+    private List<RecruitingRound> closedRoundsOf(List<RecruitingApplicationForm> seasonNotices, Instant now) {
+        return seasonNotices.stream()
+            .filter(RecruitingNoticeV2Finder::isPublished)
+            .map(RecruitingApplicationForm::getRound)
             .filter(round -> round.isClosedAt(now))
             .sorted(RecruitingRound.DISPLAY_ORDER)
             .toList();
@@ -87,12 +121,11 @@ public class RecruitingNoticeV2Finder {
         Long gisuId = getGisuUseCase.findGisuByDate(now)
             .map(GisuInfo::gisuId)
             .orElseThrow(RecruitingNoticeV2Finder::noticeNotFound);
-        RecruitingRound round = loadRoundPort.findById(noticeId)
-            .filter(found -> found.getSeason().getGisuId().equals(gisuId))
+        RecruitingApplicationForm form = loadApplicationFormPort.findActiveByRoundId(noticeId)
+            .filter(found -> found.getRound().getSeason().getGisuId().equals(gisuId))
             .orElseThrow(RecruitingNoticeV2Finder::noticeNotFound);
-        RecruitingApplicationForm form = loadApplicationFormPort.findByRoundId(noticeId)
-            .orElseThrow(RecruitingNoticeV2Finder::noticeNotFound);
-        boolean visible = isPublished(round, form.getStatus())
+        RecruitingRound round = form.getRound();
+        boolean visible = isPublished(form)
             && (round.isClosedAt(now) || isShownAsOpenNotice(round, now));
         if (!visible) {
             throw noticeNotFound();
@@ -123,19 +156,11 @@ public class RecruitingNoticeV2Finder {
     }
 
     /**
-     * 초안이 아니다: 회차와 지원 양식이 모두 있고 둘 다 DRAFT가 아니다(v1 공개 목록과 같은 기준).
+     * 초안이 아니다: 회차와 지원 양식 둘 다 DRAFT가 아니다. 지원 양식이 없는 회차는 조회 쿼리에서 이미 빠진다.
      */
-    private static boolean isPublished(RecruitingRound round, RecruitingApplicationFormStatus formStatus) {
-        return round.getStatus() != RecruitingRoundStatus.DRAFT
-            && formStatus != null
-            && formStatus != RecruitingApplicationFormStatus.DRAFT;
-    }
-
-    private Map<Long, RecruitingApplicationFormStatus> formStatusByRoundId(List<RecruitingRound> rounds) {
-        return loadApplicationFormPort
-            .listByRoundIds(rounds.stream().map(RecruitingRound::getId).toList())
-            .stream()
-            .collect(Collectors.toMap(form -> form.getRound().getId(), RecruitingApplicationForm::getStatus));
+    private static boolean isPublished(RecruitingApplicationForm form) {
+        return form.getRound().getStatus() != RecruitingRoundStatus.DRAFT
+            && form.getStatus() != RecruitingApplicationFormStatus.DRAFT;
     }
 
     private static RecruitingDomainException noticeNotFound() {

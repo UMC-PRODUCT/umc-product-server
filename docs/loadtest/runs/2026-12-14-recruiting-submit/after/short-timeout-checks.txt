@@ -1,0 +1,25 @@
+7 sent -37.50s check_after_ms 54 check_saved false dup: -
+8 sent -37.18s check_after_ms 50 check_saved true dup: -
+20 sent -34.43s check_after_ms 51 check_saved false dup: -
+123 sent -22.11s check_after_ms 51 check_saved true dup: -
+141 sent -20.11s check_after_ms 53 check_saved false dup: -
+156 sent -18.45s check_after_ms 51 check_saved false dup: -
+159 sent -18.11s check_after_ms 52 check_saved false dup: -
+161 sent -17.89s check_after_ms 53 check_saved false dup: -
+205 sent -13.00s check_after_ms 51 check_saved true dup: -
+207 sent -12.78s check_after_ms 355 check_saved true dup: 409 RECRUITING-0301, 409 RECRUITING-0301
+254 sent -7.56s check_after_ms 52 check_saved false dup: -
+268 sent -6.00s check_after_ms 51 check_saved false dup: -
+321 sent -0.12s check_after_ms 52 check_saved false dup: -
+326 sent +0.44s check_after_ms 51 check_saved false dup: -
+357 sent +3.89s check_after_ms 51 check_saved false dup: -
+398 sent +8.44s check_after_ms 52 check_saved false dup: -
+415 sent +10.33s check_after_ms 228 check_saved true dup: 409 RECRUITING-0301
+448 sent +14.00s check_after_ms 51 check_saved false dup: -
+491 sent +18.77s check_after_ms 53 check_saved false dup: -
+508 sent +20.66s check_after_ms 96 check_saved true dup: 409 RECRUITING-0301
+529 sent +23.00s check_after_ms 53 check_saved false dup: -
+535 sent +23.66s check_after_ms 51 check_saved true dup: -
+538 sent +24.00s check_after_ms 52 check_saved false dup: -
+554 sent +25.77s check_after_ms 51 check_saved false dup: -
+579 sent +28.55s check_after_ms 52 check_saved true dup: -

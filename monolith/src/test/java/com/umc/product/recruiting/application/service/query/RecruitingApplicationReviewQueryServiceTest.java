@@ -181,8 +181,7 @@ class RecruitingApplicationReviewQueryServiceTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.PLAN,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         ReflectionTestUtils.setField(result, "id", 40L);
         result.submit(50L);

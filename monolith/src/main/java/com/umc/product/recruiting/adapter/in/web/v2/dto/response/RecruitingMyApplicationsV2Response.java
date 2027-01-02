@@ -23,12 +23,14 @@ public record RecruitingMyApplicationsV2Response(
         Long applicationId,
         @Schema(description = "제출 시각. 제출 시각이 없는 옛 지원서만 null이고 목록 맨 뒤", nullable = true)
         Instant submittedAt,
-        @Schema(description = "지원 결과. 판정은 그 결과의 발표 시각 전까지 PENDING")
+        @Schema(description = "지원 결과. PENDING(발표 전) · DOCUMENT_PASSED(서류합격) · ACCEPTED(합격) · REJECTED(불합격). "
+            + "서류를 통과하면 서류 발표 시각부터 DOCUMENT_PASSED이고, 최종 판정은 최종 발표 시각부터 보입니다. "
+            + "결과 값은 늘어날 수 있으니 모르는 값은 PENDING(발표 전)처럼 보여 주세요")
         RecruitingApplicantResult result,
         @Schema(description = "공고 칩. 운영진이 닫았거나 서류 접수 종료 시각이 지났으면 CLOSED")
         RecruitingNoticeStatus noticeStatus,
-        @Schema(description = "지원한 공고. 마감된 공고 목록 카드와 같은 모양이고 값은 지금 회차 값")
-        RecruitingClosedNoticesV2Response.Notice notice
+        @Schema(description = "지원한 공고. 공고 목록 카드(RecruitingNoticeCardV2Response)와 같은 모양이고 값은 지금 회차 값")
+        RecruitingNoticeCardV2Response notice
     ) {
         static Application from(RecruitingMyApplicationV2Info info) {
             return new Application(
@@ -36,7 +38,7 @@ public record RecruitingMyApplicationsV2Response(
                 info.submittedAt(),
                 info.result(),
                 info.noticeStatus(),
-                RecruitingClosedNoticesV2Response.Notice.from(info.notice())
+                RecruitingNoticeCardV2Response.from(info.notice())
             );
         }
     }

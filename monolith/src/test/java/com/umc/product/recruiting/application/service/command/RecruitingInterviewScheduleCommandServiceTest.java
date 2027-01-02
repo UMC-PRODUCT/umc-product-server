@@ -662,8 +662,7 @@ class RecruitingInterviewScheduleCommandServiceTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            "A1B2C3"
+            )
         );
         ReflectionTestUtils.setField(result, "id", 900L);
         result.submit(1L);

@@ -11,7 +11,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.umc.product.challenger.application.port.out.SaveChallengerPort;
@@ -28,7 +27,6 @@ import com.umc.product.support.fixture.GisuFixture;
 import com.umc.product.support.fixture.SchoolFixture;
 
 @DisplayName("학교별 닉네임 사용 가능 여부 공개 API")
-@TestPropertySource(properties = "app.api-rate-limit.enabled=false")
 class MemberNicknameQueryControllerIntegrationTest extends IntegrationTestSupport {
 
     private static final String PATH = "/api/v1/member/nicknames/availability";

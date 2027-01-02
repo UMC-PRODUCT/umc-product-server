@@ -143,15 +143,13 @@ class RecruitingQuotaReservationConcurrencyTest {
                 form,
                 101L,
                 201L,
-                "first@example.com",
-                "A1B2C3"
+                "first@example.com"
             ));
             RecruitingApplication second = applicationAdapter.save(finalPassedApplication(
                 form,
                 102L,
                 202L,
-                "second@example.com",
-                "D4E5F6"
+                "second@example.com"
             ));
             return new ReservationFixture(season.getId(), season.getGisuId(), first.getId(), second.getId());
         });
@@ -161,8 +159,7 @@ class RecruitingQuotaReservationConcurrencyTest {
         RecruitingApplicationForm form,
         Long formResponseId,
         Long memberId,
-        String email,
-        String applicationKey
+        String email
     ) {
         RecruitingApplication application = RecruitingApplication.createMemberDraft(
             form,
@@ -174,8 +171,7 @@ class RecruitingQuotaReservationConcurrencyTest {
                 RecruitingApplicantEmail.from(email),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 ChallengerTrack.DESIGN
-            ),
-            applicationKey
+            )
         );
         application.submit(memberId);
         application.skipInterview(EXECUTOR_MEMBER_ID, "면접 미진행");

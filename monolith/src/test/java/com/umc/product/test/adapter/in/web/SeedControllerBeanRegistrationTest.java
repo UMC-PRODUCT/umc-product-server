@@ -25,6 +25,7 @@ import com.umc.product.test.application.service.MemberSystemRoleSeedService;
 import com.umc.product.test.application.service.NoticeSeedService;
 import com.umc.product.test.application.service.ProjectSeedDataCleanupService;
 import com.umc.product.test.application.service.QaGisuIdLoader;
+import com.umc.product.test.application.service.RecruitingSubmitSeedService;
 import com.umc.product.test.application.service.SeedProperties;
 import com.umc.product.test.application.service.qa.QaSeedOrchestrator;
 import com.umc.product.test.application.service.rehearsal.MatchingRoundAdvanceService;
@@ -57,6 +58,8 @@ class SeedControllerBeanRegistrationTest {
         MemberSystemRoleSeedPersistenceAdapter.class,
         ChallengerSeedService.class,
         StartingLineSeedController.class,
+        RecruitingSubmitSeedController.class,
+        RecruitingSubmitSeedService.class,
         MatchingBotController.class,
         SeedProjectReadPersistenceAdapter.class,
         FinishedDesignMatchingPersistenceAdapter.class,

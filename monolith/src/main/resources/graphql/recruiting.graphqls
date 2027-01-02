@@ -1,15 +1,6 @@
 scalar Instant
 
 extend type Query {
-  publicRecruitingRounds(input: RecruitingPublicRoundSearchInput!): [RecruitingPublicRoundGroup!]!
-  recruitingApplicationFormStructure(
-    applicationFormId: ID!
-    input: RecruitingApplicationFormStructureInput!
-  ): RecruitingApplicationFormStructure!
-  recruitingApplicationByCredential(
-    input: RecruitingApplicationCredentialInput!
-  ): RecruitingPublicApplication!
-  recruitingApplication(applicationId: ID!): RecruitingApplication!
   recruitingAdminFormStructure(seasonId: ID!, roundId: ID!): RecruitingAdminFormStructure!
   recruitingRoundGroups(input: RecruitingRoundSearchInput!): [RecruitingSeasonSummary!]!
   recruitingRoundTitleAvailable(seasonId: ID!, title: String!, excludedRoundId: ID): Boolean!
@@ -94,25 +85,6 @@ type Mutation {
     input: RecruitingInterviewQuestionInput!
   ): Boolean!
   deactivateRecruitingApplicationInterviewQuestion(applicationId: ID!, questionId: ID!): Boolean!
-  createRecruitingApplicationDraft(input: CreateRecruitingApplicationDraftInput!): RecruitingApplicationCreated!
-  createAnonymousRecruitingApplicationDraft(
-    input: CreateAnonymousRecruitingApplicationDraftInput!
-  ): RecruitingApplicationCreated!
-  updateRecruitingApplicationDraft(
-    applicationId: ID!
-    input: UpdateRecruitingApplicationDraftInput!
-  ): RecruitingApplication!
-  updateAnonymousRecruitingApplication(
-    input: UpdateAnonymousRecruitingApplicationInput!
-  ): RecruitingApplication!
-  submitRecruitingApplication(applicationId: ID!, input: SubmitRecruitingApplicationInput): RecruitingApplication!
-  submitAnonymousRecruitingApplication(
-    input: SubmitAnonymousRecruitingApplicationInput!
-  ): RecruitingApplication!
-  cancelRecruitingApplication(applicationId: ID!, input: CancelRecruitingApplicationInput): RecruitingApplication!
-  cancelAnonymousRecruitingApplication(
-    input: RecruitingApplicationCredentialInput!
-  ): RecruitingApplication!
   decideRecruitingDocument(
     seasonId: ID!
     applicationId: ID!
@@ -162,18 +134,8 @@ type Mutation {
   ): Boolean!
 }
 
-input RecruitingApplicationFormStructureInput {
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-}
-
 input SubmitRecruitingInterviewAvailabilityInput {
   times: [Instant!]!
-}
-
-input RecruitingApplicationCredentialInput {
-  email: String!
-  applicationKey: String!
 }
 
 input RecruitingStatusSummaryInput {
@@ -185,18 +147,6 @@ input RecruitingStatusSummaryInput {
 
 input RecruitingEvaluationStatisticsInput {
   gisuId: ID!
-}
-
-input RecruitingPublicRoundSearchInput {
-  gisuId: ID!
-  chapterId: ID
-  schoolIds: [ID!]
-  roundIds: [ID!]
-  schoolName: String
-  seasonId: ID
-  track: ChallengerTrack
-  phase: RecruitingRoundPhase
-  sort: RecruitingRoundSort
 }
 
 input RecruitingRoundSearchInput {
@@ -335,62 +285,6 @@ input RecruitingInterviewQuestionInput {
   orderNo: Int!
 }
 
-input CreateRecruitingApplicationDraftInput {
-  applicationFormId: ID!
-  applicantName: String!
-  applicantEmail: String!
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-}
-
-input CreateAnonymousRecruitingApplicationDraftInput {
-  applicationFormId: ID!
-  applicantName: String!
-  applicantEmail: String!
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-  privacyTermId: ID!
-  privacyAgreed: Boolean!
-}
-
-input UpdateRecruitingApplicationDraftInput {
-  applicantName: String!
-  applicantEmail: String!
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-  answers: [RecruitingAnswerInput!]!
-}
-
-input UpdateAnonymousRecruitingApplicationInput {
-  credentialEmail: String!
-  applicationKey: String!
-  applicantName: String!
-  applicantEmail: String!
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-  answers: [RecruitingAnswerInput!]!
-}
-
-input SubmitAnonymousRecruitingApplicationInput {
-  email: String!
-  applicationKey: String!
-}
-
-input RecruitingAnswerInput {
-  questionId: ID!
-  textValue: String
-  selectedOptionIds: [ID!]!
-  fileIds: [String!]!
-}
-
-input SubmitRecruitingApplicationInput {
-  submittedIp: String
-}
-
-input CancelRecruitingApplicationInput {
-  reason: String
-}
-
 input RecruitingDocumentDecisionInput {
   decision: RecruitingDecisionStatus!
   reason: String
@@ -444,54 +338,6 @@ input RecruitingApplicationEvaluationInput {
   comment: String
 }
 
-type RecruitingApplicationForm {
-  applicationFormId: ID!
-  roundId: ID!
-  roundType: RecruitingRoundType!
-  roundNo: Int
-  formId: ID!
-  status: RecruitingApplicationFormStatus!
-}
-
-type RecruitingApplicationFormStructure {
-  formId: ID!
-  createdMemberId: ID!
-  title: String!
-  description: String
-  status: FormStatus!
-  anonymous: Boolean!
-  allowDuplicateResponses: Boolean!
-  createdAt: Instant!
-  updatedAt: Instant!
-  sections: [RecruitingFormSection!]!
-}
-
-type RecruitingFormSection {
-  sectionId: ID!
-  title: String!
-  description: String
-  orderNo: Long!
-  questions: [RecruitingFormQuestion!]!
-}
-
-type RecruitingFormQuestion {
-  questionId: ID!
-  title: String!
-  description: String
-  type: QuestionType!
-  required: Boolean!
-  orderNo: Long!
-  options: [RecruitingFormQuestionOption!]!
-}
-
-type RecruitingFormQuestionOption {
-  optionId: ID!
-  content: String!
-  orderNo: Long!
-  other: Boolean!
-  nextSectionId: ID
-}
-
 "운영진 편집기용 지원 Form 전체 구조. Form 미생성 차수는 exists=false이고 나머지는 비어 있다."
 type RecruitingAdminFormStructure {
   exists: Boolean!
@@ -531,46 +377,6 @@ type RecruitingAdminFormQuestionOption {
   other: Boolean!
   nextSectionId: ID
   nextSectionKey: String
-}
-
-type RecruitingApplicationCreated {
-  applicationId: ID!
-  applicationKey: String!
-  status: RecruitingApplicationStatus!
-}
-
-type RecruitingApplication {
-  applicationId: ID!
-  status: RecruitingApplicationStatus!
-  registrationStatus: RecruitingApplicationRegistrationStatus!
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-  acceptedTrack: ChallengerTrack
-}
-
-type RecruitingPublicApplication {
-  applicationId: ID!
-  gisuId: ID!
-  roundId: ID!
-  applicantName: String!
-  applicantEmail: String!
-  firstChoice: ChallengerTrack!
-  secondChoice: ChallengerTrack
-  submitted: Boolean!
-  cancelled: Boolean!
-  editable: Boolean!
-  documentResult: RecruitingPublicResultStatus!
-  finalResult: RecruitingPublicResultStatus!
-  acceptedTrack: ChallengerTrack
-  answers: [RecruitingPublicAnswer!]!
-}
-
-type RecruitingPublicAnswer {
-  questionId: ID!
-  textValue: String
-  selectedOptionIds: [ID!]!
-  fileIds: [String!]!
-  times: [Instant!]!
 }
 
 type RecruitingSeasonConfiguration {
@@ -804,36 +610,6 @@ type RecruitingStatusCount {
   count: Long!
 }
 
-type RecruitingPublicRoundGroup {
-  seasonId: ID!
-  gisuId: ID!
-  chapterId: ID!
-  chapterName: String!
-  schoolId: ID!
-  schoolName: String!
-  rounds: [RecruitingPublicRound!]!
-}
-
-type RecruitingPublicRound {
-  roundId: ID!
-  title: String!
-  type: RecruitingRoundType!
-  roundNo: Int!
-  recruitableTracks: [ChallengerTrack!]!
-  secondChoiceEnabled: Boolean!
-  documentStartAt: Instant!
-  documentEndAt: Instant!
-  documentResultPublishedAt: Instant!
-  interviewRequired: Boolean!
-  interviewStartAt: Instant
-  interviewEndAt: Instant
-  finalResultPublishedAt: Instant!
-  announcement: String
-  applicationFormId: ID!
-  formId: ID!
-  applicationOpen: Boolean!
-}
-
 type RecruitingApplicationReviewPage {
   content: [RecruitingApplicationReview!]!
   page: Int!
@@ -1022,25 +798,9 @@ enum RecruitingInterviewScheduleStatus {
   CANCELLED
 }
 
-enum RecruitingRoundPhase {
-  OPEN
-  PAST
-}
-
 enum RecruitingRoundSort {
   NEWEST
   REGISTERED
   RECRUITMENT
 }
 
-enum FormStatus {
-  DRAFT
-  PUBLISHED
-  CLOSED
-}
-
-enum RecruitingPublicResultStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}

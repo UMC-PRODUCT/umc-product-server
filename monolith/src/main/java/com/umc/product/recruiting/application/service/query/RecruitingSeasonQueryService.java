@@ -1,11 +1,8 @@
 package com.umc.product.recruiting.application.service.query;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -29,13 +26,9 @@ import com.umc.product.organization.application.port.in.query.dto.chapter.Chapte
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
 import com.umc.product.recruiting.application.port.in.query.CheckRecruitingRoundTitleUseCase;
 import com.umc.product.recruiting.application.port.in.query.GetRecruitingSeasonConfigurationUseCase;
-import com.umc.product.recruiting.application.port.in.query.SearchPublicRecruitingRoundUseCase;
 import com.umc.product.recruiting.application.port.in.query.SearchRecruitingRoundGroupUseCase;
 import com.umc.product.recruiting.application.port.in.query.SearchRecruitingRoundUseCase;
 import com.umc.product.recruiting.application.port.in.query.SearchRecruitingSeasonUseCase;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingPublicRoundGroupInfo;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingPublicRoundInfo;
-import com.umc.product.recruiting.application.port.in.query.dto.RecruitingPublicRoundSearchQuery;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingRoundAuthorInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingRoundConfigurationInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingRoundDetailInfo;
@@ -46,19 +39,14 @@ import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeason
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeasonSearchQuery;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeasonSummaryInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingSeasonTrackQuotaInfo;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingChapterQuotaPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonTrackQuotaPort;
-import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingSeason;
-import com.umc.product.recruiting.domain.enums.RecruitingApplicationFormStatus;
-import com.umc.product.recruiting.domain.enums.RecruitingRoundPhase;
 import com.umc.product.recruiting.domain.enums.RecruitingRoundSort;
-import com.umc.product.recruiting.domain.enums.RecruitingRoundStatus;
 
 import lombok.RequiredArgsConstructor;
 
@@ -70,7 +58,6 @@ public class RecruitingSeasonQueryService implements
     SearchRecruitingSeasonUseCase,
     SearchRecruitingRoundUseCase,
     SearchRecruitingRoundGroupUseCase,
-    SearchPublicRecruitingRoundUseCase,
     CheckRecruitingRoundTitleUseCase {
 
     private static final Comparator<RecruitingRound> ROUND_ORDER = Comparator
@@ -82,13 +69,11 @@ public class RecruitingSeasonQueryService implements
     private final LoadRecruitingSeasonTrackQuotaPort loadQuotaPort;
     private final LoadRecruitingChapterQuotaPort loadChapterQuotaPort;
     private final LoadRecruitingRoundPort loadRoundPort;
-    private final LoadRecruitingApplicationFormPort loadApplicationFormPort;
     private final LoadRecruitingApplicationPort loadApplicationPort;
     private final GetSchoolUseCase getSchoolUseCase;
     private final GetMemberUseCase getMemberUseCase;
     private final GetChapterUseCase getChapterUseCase;
     private final CheckPermissionUseCase checkPermissionUseCase;
-    private final Clock clock;
 
     @Override
     public RecruitingSeasonConfigurationInfo getBySeasonId(Long seasonId) {
@@ -202,60 +187,6 @@ public class RecruitingSeasonQueryService implements
     }
 
     @Override
-    public List<RecruitingPublicRoundGroupInfo> searchPublicRounds(RecruitingPublicRoundSearchQuery query) {
-        List<VisibleSeason> seasons = listPublicSeasons(
-            query.gisuId(),
-            query.chapterId(),
-            query.schoolIds(),
-            query.schoolName(),
-            query.seasonId()
-        );
-        List<RecruitingRound> candidateRounds = filterRounds(listRounds(seasons), query.track()).stream()
-            .filter(round -> query.roundIds().isEmpty() || query.roundIds().contains(round.getId()))
-            .filter(round -> round.getStatus() != RecruitingRoundStatus.DRAFT)
-            .toList();
-        Map<Long, RecruitingApplicationForm> formByRoundId = loadApplicationFormPort.listByRoundIds(
-                candidateRounds.stream().map(RecruitingRound::getId).toList()
-            ).stream()
-            .filter(form -> form.getStatus() != RecruitingApplicationFormStatus.DRAFT)
-            .collect(Collectors.toMap(form -> form.getRound().getId(), Function.identity()));
-        Instant now = Instant.now(clock);
-        List<RecruitingRound> rounds = sortRounds(candidateRounds.stream()
-            .filter(round -> formByRoundId.containsKey(round.getId()))
-            .filter(round -> matchesPhase(round, formByRoundId.get(round.getId()), query.effectivePhase(), now))
-            .toList(), query.effectiveSort());
-        Map<Long, VisibleSeason> seasonById = seasons.stream()
-            .collect(Collectors.toMap(visible -> visible.season().getId(), Function.identity()));
-        Map<Long, List<RecruitingPublicRoundInfo>> roundsBySeason = rounds.stream()
-            .collect(Collectors.groupingBy(
-                round -> round.getSeason().getId(),
-                LinkedHashMap::new,
-                Collectors.mapping(round -> {
-                    RecruitingApplicationForm form = formByRoundId.get(round.getId());
-                    return RecruitingPublicRoundInfo.of(
-                        round,
-                        form,
-                        round.isLocalApplicationPeriodOpenAt(now, form.getStatus())
-                    );
-                }, Collectors.toList())
-            ));
-        return roundsBySeason.entrySet().stream()
-            .map(entry -> {
-                VisibleSeason visible = seasonById.get(entry.getKey());
-                return new RecruitingPublicRoundGroupInfo(
-                    visible.season().getId(),
-                    visible.season().getGisuId(),
-                    visible.school().chapterId(),
-                    visible.school().chapterName(),
-                    visible.season().getSchoolId(),
-                    visible.school().schoolName(),
-                    entry.getValue()
-                );
-            })
-            .toList();
-    }
-
-    @Override
     public boolean isTitleAvailable(Long seasonId, String title, Long excludedRoundId) {
         String normalizedTitle = RecruitingRound.normalizeTitle(title);
         return excludedRoundId == null
@@ -331,27 +262,6 @@ public class RecruitingSeasonQueryService implements
             .toList();
     }
 
-    private List<VisibleSeason> listPublicSeasons(
-        Long gisuId,
-        Long chapterId,
-        Set<Long> schoolIds,
-        String schoolName,
-        Long seasonId
-    ) {
-        String normalizedSchoolName = schoolName == null ? null : schoolName.toLowerCase(Locale.ROOT);
-        Map<Long, SchoolDetailInfo> schoolsById = getSchoolUseCase.getSchoolListByGisuId(gisuId).stream()
-            .filter(school -> chapterId == null || chapterId.equals(school.chapterId()))
-            .filter(school -> schoolIds.isEmpty() || schoolIds.contains(school.schoolId()))
-            .filter(school -> normalizedSchoolName == null
-                || school.schoolName().toLowerCase(Locale.ROOT).contains(normalizedSchoolName))
-            .collect(Collectors.toMap(SchoolDetailInfo::schoolId, Function.identity()));
-        return loadSeasonPort.listByGisuId(gisuId).stream()
-            .filter(season -> seasonId == null || seasonId.equals(season.getId()))
-            .filter(season -> schoolsById.containsKey(season.getSchoolId()))
-            .map(season -> new VisibleSeason(season, schoolsById.get(season.getSchoolId())))
-            .toList();
-    }
-
     private List<RecruitingRound> filterRounds(
         List<RecruitingRound> rounds,
         com.umc.product.common.domain.enums.ChallengerTrack track
@@ -379,18 +289,6 @@ public class RecruitingSeasonQueryService implements
         return rounds.stream()
             .sorted(comparator.thenComparing(RecruitingRound::getId))
             .toList();
-    }
-
-    private boolean matchesPhase(
-        RecruitingRound round,
-        RecruitingApplicationForm form,
-        RecruitingRoundPhase phase,
-        Instant now
-    ) {
-        if (phase == RecruitingRoundPhase.OPEN) {
-            return round.isLocalApplicationPeriodOpenAt(now, form.getStatus());
-        }
-        return round.isClosedAt(now);
     }
 
     private List<RecruitingRound> listRounds(List<VisibleSeason> visibleSeasons) {

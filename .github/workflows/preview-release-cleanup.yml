@@ -2,8 +2,9 @@
 # 기록이 남아 있으면 라벨을 다시 붙이는 즉시 이전 이미지로 preview가 생겨
 # 자리·develop 마이그레이션 판정(publish-preview.yml의 admit)을 건너뛰기 때문이다.
 # 발행 workflow의 PR concurrency에 취소되지 않도록 별도 workflow로 둔다.
-# develop과 충돌하는 PR은 라벨을 떼거나 닫아도 pull_request가 실행되지 않는다.
-# 이때는 infra의 argocd/preview-releases/pr-<PR 번호>.json을 직접 지워야 한다.
+# develop과 충돌한 PR과 base가 develop이 아니게 된 PR에서는 pull_request가 실행되지 않고,
+# publish-preview.yml이 GITHUB_TOKEN으로 라벨을 떼어도 실행되지 않는다. 그렇게 남은 기록은 schedule과 push가 지운다.
+# schedule은 기본 브랜치 main의 파일로만 실행되므로, main에 배포되기 전에는 push만 지운다.
 name: Remove Preview Release
 
 on:
@@ -11,6 +12,11 @@ on:
     branches:
       - develop
     types: [unlabeled, closed]
+  push:
+    branches:
+      - develop
+  schedule:
+    - cron: "13,43 * * * *"
 
 concurrency:
   group: preview-release-cleanup-${{ github.event.pull_request.number }}
@@ -25,10 +31,11 @@ jobs:
     name: Remove Preview release record
     if: >-
       github.repository == 'UMC-PRODUCT/umc-product-server' &&
-      github.event.pull_request.base.ref == 'develop' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      ((github.event.action == 'unlabeled' && github.event.label.name == 'preview') ||
-       (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview')))
+      (!github.event.pull_request ||
+       (github.event.pull_request.base.ref == 'develop' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        ((github.event.action == 'unlabeled' && github.event.label.name == 'preview') ||
+         (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview')))))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # dev/prod·Preview 발행의 infra main 갱신과 같은 lock을 사용한다. force push는 하지 않는다.
@@ -38,6 +45,7 @@ jobs:
       queue: max
     permissions:
       contents: read
+      pull-requests: read
 
     steps:
       - name: Checkout automation at the running workflow commit
@@ -56,34 +64,26 @@ jobs:
           token: ${{ secrets.UMC_INFRA_GITOPS_TOKEN }}
           path: infra
 
-      - name: Remove only this PR's release record
+      # 라벨을 뗐다가 바로 다시 붙여도 Preview DB를 새로 만들도록, PR 이벤트에서는 현재 라벨을 확인하지 않는다.
+      - name: Remove release records and push
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git -C infra pull --ff-only origin main
-          node backend/.github/scripts/update-preview-release.mjs remove infra "$PR_NUMBER"
-
-      - name: Commit and push the removal
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        working-directory: infra
-        run: |
-          set -euo pipefail
-          marker="argocd/preview-releases/pr-${PR_NUMBER}.json"
-          # 기록이 처음부터 없으면 파일 경로 pathspec이 실패하므로 .gitkeep이 있는 디렉터리를 준다.
-          # 다른 PR 기록이 섞이면 아래 changed_files 검사가 막는다.
-          git add -A -- argocd/preview-releases
-          changed_files="$(git diff --cached --name-only)"
-          if [[ -z "$changed_files" ]]; then
-            echo "No Preview release record to remove."
-            exit 0
+          git -C infra config user.name "umc-product-deploy-bot"
+          git -C infra config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pr_numbers="$EVENT_PR_NUMBER"
+          if [[ -z "$pr_numbers" ]]; then
+            pr_numbers="$(node backend/.github/scripts/stale-preview-releases.mjs infra)"
           fi
-          if [[ "$changed_files" != "$marker" ]]; then
-            echo "::error::Automation staged a file outside the selected Preview release."
-            exit 1
-          fi
-          git config user.name "umc-product-deploy-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(preview): remove PR ${PR_NUMBER} release"
-          git push origin HEAD:main
+          for pr_number in $pr_numbers; do
+            node backend/.github/scripts/update-preview-release.mjs remove infra "$pr_number"
+            # 기록이 처음부터 없으면 파일 경로 pathspec이 실패하므로 .gitkeep이 있는 디렉터리를 준다.
+            git -C infra add -A -- argocd/preview-releases
+            if ! git -C infra diff --cached --quiet; then
+              git -C infra commit -m "chore(preview): remove PR ${pr_number} release"
+              git -C infra push origin HEAD:main
+            fi
+          done

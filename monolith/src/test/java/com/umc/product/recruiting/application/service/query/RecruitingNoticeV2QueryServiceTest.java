@@ -31,7 +31,6 @@ import com.umc.product.organization.application.port.in.query.dto.gisu.GisuInfo;
 import com.umc.product.organization.application.port.in.query.dto.school.SchoolDetailInfo;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingOpenNoticeV2Info;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingRound;
@@ -57,8 +56,6 @@ class RecruitingNoticeV2QueryServiceTest {
     @Mock
     LoadRecruitingSeasonPort loadSeasonPort;
     @Mock
-    LoadRecruitingRoundPort loadRoundPort;
-    @Mock
     LoadRecruitingApplicationFormPort loadApplicationFormPort;
     @Mock
     Clock clock;
@@ -71,7 +68,6 @@ class RecruitingNoticeV2QueryServiceTest {
     void setUp() {
         RecruitingNoticeV2Finder noticeFinder = new RecruitingNoticeV2Finder(
             getGisuUseCase,
-            loadRoundPort,
             loadApplicationFormPort
         );
         service = new RecruitingNoticeV2QueryService(
@@ -140,8 +136,7 @@ class RecruitingNoticeV2QueryServiceTest {
         givenCurrentGisu();
         RecruitingRound round = round(200L, NOW.minus(Duration.ofDays(1)), Instant.parse("2026-11-20T00:00:00Z"));
         given(loadSeasonPort.findByGisuIdAndSchoolId(GISU_ID, SCHOOL_ID)).willReturn(Optional.of(season));
-        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(round));
-        given(loadApplicationFormPort.listByRoundIds(List.of(200L)))
+        given(loadApplicationFormPort.listActiveBySeasonId(100L))
             .willReturn(List.of(RecruitingApplicationForm.create(round, 900L)));
 
         // when
@@ -225,8 +220,6 @@ class RecruitingNoticeV2QueryServiceTest {
 
     private void givenRoundsWithPublishedForms(RecruitingRound... rounds) {
         given(loadSeasonPort.findByGisuIdAndSchoolId(GISU_ID, SCHOOL_ID)).willReturn(Optional.of(season));
-        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(rounds));
-        List<Long> roundIds = Arrays.stream(rounds).map(RecruitingRound::getId).toList();
         List<RecruitingApplicationForm> forms = Arrays.stream(rounds)
             .map(round -> {
                 RecruitingApplicationForm form = RecruitingApplicationForm.create(round, 900L + round.getId());
@@ -234,7 +227,7 @@ class RecruitingNoticeV2QueryServiceTest {
                 return form;
             })
             .toList();
-        given(loadApplicationFormPort.listByRoundIds(roundIds)).willReturn(forms);
+        given(loadApplicationFormPort.listActiveBySeasonId(100L)).willReturn(forms);
     }
 
     private RecruitingRound round(Long id, Instant documentStartAt, Instant createdAt) {

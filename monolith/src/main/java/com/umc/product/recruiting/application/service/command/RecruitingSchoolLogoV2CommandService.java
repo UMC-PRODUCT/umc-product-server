@@ -6,7 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.umc.product.organization.application.port.in.query.GetGisuUseCase;
 import com.umc.product.organization.application.port.in.query.GetSchoolParticipationUseCase;
 import com.umc.product.recruiting.application.port.in.command.ManageRecruitingSchoolLogoV2UseCase;
-import com.umc.product.recruiting.application.service.RecruitingSettingsRoleSelection;
 import com.umc.product.recruiting.application.service.RecruitingSettingsSchoolAccess;
 import com.umc.product.storage.application.port.in.command.ManageFileUseCase;
 import com.umc.product.storage.application.port.in.command.dto.FileUploadInfo;
@@ -40,8 +39,7 @@ public class RecruitingSchoolLogoV2CommandService implements ManageRecruitingSch
 
     private void requireWrite(Long memberId, Long gisuId, Long challengerRoleId, Long schoolId) {
         if (schoolId == null) {
-            RecruitingSettingsRoleSelection.require(schoolAccess.inGisu(memberId, gisuId, challengerRoleId)
-                .role().centralMember());
+            schoolAccess.requireCentralMemberForWrite(memberId, gisuId, challengerRoleId);
             gisus.getById(gisuId);
             return;
         }

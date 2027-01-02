@@ -92,8 +92,7 @@ class RecruitingEvaluationStatisticsQueryRepositoryTest {
                 RecruitingApplicantEmail.from("applicant" + seed + "@example.com"),
                 track,
                 null
-            ),
-            String.format("A%05d", seed)
+            )
         );
         if (status != RecruitingApplicationStatus.DRAFT) {
             application.submit(application.getApplicantMemberId());

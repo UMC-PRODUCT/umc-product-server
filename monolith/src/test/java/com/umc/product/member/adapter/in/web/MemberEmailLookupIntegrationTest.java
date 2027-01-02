@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -30,7 +29,6 @@ import com.umc.product.member.domain.Member;
 import com.umc.product.support.IntegrationTestSupport;
 import com.umc.product.support.fixture.SchoolFixture;
 
-@TestPropertySource(properties = "app.api-rate-limit.enabled=false")
 class MemberEmailLookupIntegrationTest extends IntegrationTestSupport {
 
     @Autowired

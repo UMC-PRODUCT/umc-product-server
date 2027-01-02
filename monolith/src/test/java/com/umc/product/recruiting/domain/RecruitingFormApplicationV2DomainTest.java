@@ -80,7 +80,7 @@ class RecruitingFormApplicationV2DomainTest {
     }
 
     @Test
-    @DisplayName("회원 지원서는 이메일을 정규화하고 개인정보 동의 없이 생성할 수 있다")
+    @DisplayName("회원 지원서는 이메일을 정규화한다")
     void createMemberDraftWithNormalizedEmail() {
         RecruitingApplication application = memberDraft(
             "홍길동",
@@ -91,9 +91,24 @@ class RecruitingFormApplicationV2DomainTest {
 
         assertThat(application.getApplicantName()).isEqualTo("홍길동");
         assertThat(application.getApplicantEmail()).isEqualTo("applicant@example.com");
-        assertThat(application.getPrivacyTermId()).isNull();
-        assertThat(application.getPrivacyAgreedAt()).isNull();
-        assertThat(application.getApplicationKey()).matches("[A-Z0-9]{6}");
+    }
+
+    @Test
+    @DisplayName("회원 ID 없이는 지원서를 만들 수 없다")
+    void rejectApplicationWithoutMember() {
+        RecruitingApplicationForm form = RecruitingApplicationForm.create(configuredRound(true), 100L);
+        RecruitingApplicantProfile profile = RecruitingApplicantProfile.create(
+            form.getRound(),
+            "홍길동",
+            RecruitingApplicantEmail.from("applicant@example.com"),
+            ChallengerTrack.PLAN,
+            null
+        );
+
+        assertThatThrownBy(() -> RecruitingApplication.createMemberDraft(form, 1000L, null, profile))
+            .isInstanceOf(RecruitingDomainException.class)
+            .extracting("baseCode")
+            .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_REQUIRED_FIELD);
     }
 
     @ParameterizedTest
@@ -149,8 +164,7 @@ class RecruitingFormApplicationV2DomainTest {
                 RecruitingApplicantEmail.from("applicant@example.com"),
                 ChallengerTrack.PLAN,
                 ChallengerTrack.DESIGN
-            ),
-            "A1B2C3"
+            )
         ))
             .isInstanceOf(RecruitingDomainException.class)
             .extracting("baseCode")
@@ -176,27 +190,6 @@ class RecruitingFormApplicationV2DomainTest {
             .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_ACCEPTED_TRACK);
     }
 
-    @Test
-    @DisplayName("개인정보 약관과 동의 시각은 함께 기록한다")
-    void recordPrivacyConsentAsPair() {
-        RecruitingApplication application = memberDraft(
-            "홍길동",
-            "applicant@example.com",
-            ChallengerTrack.PLAN,
-            null
-        );
-        Instant agreedAt = Instant.parse("2026-07-12T00:00:00Z");
-
-        application.recordPrivacyConsent(10L, agreedAt);
-
-        assertThat(application.getPrivacyTermId()).isEqualTo(10L);
-        assertThat(application.getPrivacyAgreedAt()).isEqualTo(agreedAt);
-        assertThatThrownBy(() -> application.recordPrivacyConsent(null, agreedAt))
-            .isInstanceOf(RecruitingDomainException.class)
-            .extracting("baseCode")
-            .isEqualTo(RecruitingErrorCode.RECRUITING_APPLICATION_INVALID_PRIVACY_CONSENT);
-    }
-
     private RecruitingApplication memberDraft(
         String applicantName,
         String applicantEmail,
@@ -214,8 +207,7 @@ class RecruitingFormApplicationV2DomainTest {
                 RecruitingApplicantEmail.from(applicantEmail),
                 firstChoice,
                 secondChoice
-            ),
-            "A1B2C3"
+            )
         );
     }
 

@@ -82,6 +82,7 @@ class WebSocketMessageBrokerConfigTest {
     )
     void configureInboundInterceptorsInFailFastOrder() {
         ChannelRegistration registration = mock(ChannelRegistration.class, Answers.RETURNS_DEEP_STUBS);
+        given(environment.getRequiredProperty("app.websocket.inbound.concurrency", Integer.class)).willReturn(32);
         given(relayDestinationChannelInterceptors.toBroker())
             .willReturn(toBrokerDestinationInterceptor);
 
@@ -100,6 +101,7 @@ class WebSocketMessageBrokerConfigTest {
     @DisplayName("outbound 체인은 공개 destination 복원 후 metric과 client 전송을 수행한다")
     void configureOutboundDestinationRestoreBeforeMetric() {
         ChannelRegistration registration = mock(ChannelRegistration.class, Answers.RETURNS_DEEP_STUBS);
+        given(environment.getRequiredProperty("app.websocket.outbound.concurrency", Integer.class)).willReturn(16);
         given(relayDestinationChannelInterceptors.fromBroker())
             .willReturn(fromBrokerDestinationInterceptor);
 

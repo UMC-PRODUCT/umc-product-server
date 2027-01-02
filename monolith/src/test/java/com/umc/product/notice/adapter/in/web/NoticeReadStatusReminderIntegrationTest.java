@@ -33,6 +33,9 @@ import com.umc.product.challenger.application.port.out.SaveChallengerPort;
 import com.umc.product.challenger.domain.Challenger;
 import com.umc.product.common.domain.enums.ChallengerPart;
 import com.umc.product.common.domain.enums.ChallengerStatus;
+import com.umc.product.global.event.application.service.EventOutboxRelayService;
+import com.umc.product.global.event.application.service.OutboxEventRoutingPolicy;
+import com.umc.product.global.event.application.service.OutboxProcessingGroup;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.adapter.out.persistence.MemberSystemRoleJpaRepository;
 import com.umc.product.member.application.port.out.SaveMemberPort;
@@ -72,6 +75,8 @@ class NoticeReadStatusReminderIntegrationTest extends IntegrationTestSupport {
     @Autowired private EvictAuthoritySnapshotCacheUseCase authorityCache;
     @Autowired private RefreshMaintenanceStateUseCase maintenance;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EventOutboxRelayService relay;
+    @Autowired private OutboxEventRoutingPolicy routingPolicy;
 
     private final List<Long> memberIds = new ArrayList<>();
     private Gisu gisu;
@@ -322,6 +327,36 @@ class NoticeReadStatusReminderIntegrationTest extends IntegrationTestSupport {
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notice_read WHERE notice_id = ?", Long.class, noticeId))
             .isEqualTo(1L);
+    }
+
+    @ParameterizedTest(name = "전체 재알림={0}")
+    @ValueSource(booleans = {false, true})
+    void 선택과_전체_재알림은_미열람_공지_대상에게만_이력을_저장한다(boolean remindEveryone) throws Exception {
+        // given
+        Challenger selectedUnread = challenger("selectedUnread", schoolId, gisu, ChallengerPart.DESIGN);
+        Challenger otherUnread = challenger("otherUnread", schoolId, gisu, ChallengerPart.DESIGN);
+        Challenger reader = challenger("reader", schoolId, gisu, ChallengerPart.DESIGN);
+        Challenger nonRecipient = challenger("nonRecipient", schoolId, gisu, ChallengerPart.PLAN);
+        Long noticeId = notice(NoticeTab.CHALLENGER);
+        read(noticeId, "author").andExpect(status().isOk());
+        read(noticeId, "reader").andExpect(status().isOk());
+
+        // when
+        List<Long> expectedMemberIds;
+        if (remindEveryone) {
+            remindAll(noticeId, "author").andExpect(status().isOk());
+            expectedMemberIds = List.of(selectedUnread.getMemberId(), otherUnread.getMemberId());
+        } else {
+            remind(noticeId, "author", selectedUnread.getId(), reader.getId(), nonRecipient.getId())
+                .andExpect(status().isOk());
+            expectedMemberIds = List.of(selectedUnread.getMemberId());
+        }
+        var group = OutboxProcessingGroup.BACKGROUND;
+        assertThat(relay.relay(group, routingPolicy.selectionFor(group), 1)).isEqualTo(1);
+
+        // then
+        assertThat(jdbc.queryForList("SELECT member_id FROM notification_history WHERE deep_link = ?",
+            Long.class, "umc://notice/" + noticeId)).containsExactlyInAnyOrderElementsOf(expectedMemberIds);
     }
 
     private Gisu gisuWithSchool(long generation) {

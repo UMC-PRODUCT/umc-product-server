@@ -22,4 +22,5 @@
 
 | 실행 | 도메인 | 시나리오 | 목적 |
 |------|--------|----------|------|
+| [2026-12-14-recruiting-submit](runs/2026-12-14-recruiting-submit/summary.md) | recruiting | spike recruiting-submit | V2 지원서 제출 마감 몰림 누락·중복 기준값 (before, after 예정) |
 | _(아직 없음)_ | notice | read-status load | P0 리팩토링 전/후 비교 예정 |

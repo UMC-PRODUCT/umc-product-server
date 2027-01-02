@@ -1,10 +1,8 @@
 package com.umc.product.recruiting.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -25,19 +23,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.umc.product.authorization.application.port.in.query.GetChallengerRoleUseCase;
 import com.umc.product.common.domain.enums.ChallengerTrack;
-import com.umc.product.form.application.port.in.command.ManageFormResponseUseCase;
-import com.umc.product.form.application.port.in.query.GetFormResponseUseCase;
 import com.umc.product.member.application.port.in.query.GetMemberUseCase;
 import com.umc.product.member.application.port.in.query.dto.MemberInfo;
 import com.umc.product.organization.application.port.in.query.GetSchoolUseCase;
-import com.umc.product.recruiting.application.port.in.command.dto.CreateRecruitingApplicationDraftCommand;
 import com.umc.product.recruiting.application.port.in.command.dto.DecideRecruitingFinalCommand;
 import com.umc.product.recruiting.application.port.in.command.dto.RecruitingDecisionStatus;
-import com.umc.product.recruiting.application.port.in.query.GetRecruitingApplicationQuestionScopeUseCase;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingDecisionHistoryPort;
-import com.umc.product.recruiting.application.service.command.RecruitingApplicationCommandService;
-import com.umc.product.recruiting.application.service.command.RecruitingApplicationKeyIssuer;
-import com.umc.product.recruiting.application.service.command.RecruitingApplicationValidationService;
 import com.umc.product.recruiting.application.service.command.RecruitingConcurrencyLockService;
 import com.umc.product.recruiting.application.service.command.RecruitingDecisionCommandService;
 import com.umc.product.recruiting.application.service.command.RecruitingDecisionHistoryRecorder;
@@ -53,7 +44,6 @@ import com.umc.product.recruiting.domain.enums.RecruitingApplicationStatus;
 import com.umc.product.recruiting.domain.exception.RecruitingDomainException;
 import com.umc.product.recruiting.domain.exception.RecruitingErrorCode;
 import com.umc.product.support.PersistenceAdapterTest;
-import com.umc.product.term.application.port.in.query.GetTermUseCase;
 
 @PersistenceAdapterTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -65,14 +55,11 @@ import com.umc.product.term.application.port.in.query.GetTermUseCase;
     RecruitingApplicationQueryRepository.class,
     RecruitingApplicantLockPersistenceAdapter.class,
     RecruitingConcurrencyLockService.class,
-    RecruitingApplicationValidationService.class,
-    RecruitingApplicationCommandService.class,
     RecruitingDecisionCommandService.class,
     RecruitingDecisionHistoryRecorder.class
 })
 class RecruitingApplicantConcurrencyTest {
 
-    private static final Long CREATION_GISU_ID = 91L;
     private static final Long DECISION_GISU_ID = 92L;
     private static final Long APPLICANT_MEMBER_ID = 201L;
     private static final Long DECIDER_MEMBER_ID = 999L;
@@ -88,20 +75,10 @@ class RecruitingApplicantConcurrencyTest {
     @Autowired
     RecruitingApplicationPersistenceAdapter applicationAdapter;
     @Autowired
-    RecruitingApplicationCommandService applicationCommandService;
-    @Autowired
     RecruitingDecisionCommandService decisionCommandService;
     @Autowired
     PlatformTransactionManager transactionManager;
 
-    @MockitoBean
-    ManageFormResponseUseCase manageFormResponseUseCase;
-    @MockitoBean
-    GetFormResponseUseCase getFormResponseUseCase;
-    @MockitoBean
-    GetRecruitingApplicationQuestionScopeUseCase getQuestionScopeUseCase;
-    @MockitoBean
-    RecruitingApplicationKeyIssuer applicationKeyIssuer;
     @MockitoBean
     GetChallengerRoleUseCase getChallengerRoleUseCase;
     @MockitoBean
@@ -112,33 +89,6 @@ class RecruitingApplicantConcurrencyTest {
     SaveRecruitingDecisionHistoryPort saveDecisionHistoryPort;
     @MockitoBean
     RecruitingInterviewAvailabilityRequestCoordinator availabilityRequestCoordinator;
-    @MockitoBean
-    GetTermUseCase getTermUseCase;
-    @MockitoBean
-    Clock clock;
-
-    @Test
-    @DisplayName("같은 기수 지원자가 다른 학교에 동시에 지원해도 하나만 생성된다")
-    void onlyOneConcurrentApplicationAcrossSchoolsSucceeds() throws Exception {
-        CreationFixture fixture = persistCreationFixture();
-        given(clock.instant()).willReturn(TEST_NOW);
-        given(manageFormResponseUseCase.createDraft(any())).willReturn(701L);
-        given(applicationKeyIssuer.issue(APPLICANT_EMAIL)).willReturn("A1B2C3");
-
-        List<Boolean> outcomes = race(
-            () -> createDraft(fixture.firstFormId()),
-            () -> createDraft(fixture.secondFormId())
-        );
-
-        assertThat(outcomes).containsExactlyInAnyOrder(true, false);
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        Long applicationCount = transaction.execute(status -> applicationAdapter.searchSummaryRows(
-            CREATION_GISU_ID,
-            null,
-            null
-        ).stream().filter(row -> APPLICANT_EMAIL.equals(row.applicantEmail())).count());
-        assertThat(applicationCount).isEqualTo(1L);
-    }
 
     @Test
     @DisplayName("같은 기수 지원자를 다른 학교에서 동시에 최종 합격시켜도 하나만 성공한다")
@@ -164,25 +114,6 @@ class RecruitingApplicantConcurrencyTest {
             RecruitingApplicationStatus.FINAL_PASSED,
             RecruitingApplicationStatus.INTERVIEW_SKIPPED
         );
-    }
-
-    private boolean createDraft(Long formId) {
-        try {
-            applicationCommandService.createDraft(CreateRecruitingApplicationDraftCommand.builder()
-                .applicationFormId(formId)
-                .applicantMemberId(APPLICANT_MEMBER_ID)
-                .applicantName("지원자")
-                .applicantEmail(APPLICANT_EMAIL)
-                .firstChoice(ChallengerTrack.WEB_PRODUCT_ENGINEER)
-                .build());
-            return true;
-        } catch (RecruitingDomainException exception) {
-            assertThat(exception.getBaseCode()).isIn(
-                RecruitingErrorCode.RECRUITING_APPLICATION_DIFFERENT_SCHOOL_EXISTS,
-                RecruitingErrorCode.RECRUITING_APPLICATION_REAPPLICATION_BLOCKED
-            );
-            return false;
-        }
     }
 
     private boolean decideFinal(Long applicationId) {
@@ -227,20 +158,11 @@ class RecruitingApplicantConcurrencyTest {
         return action.getAsBoolean();
     }
 
-    private CreationFixture persistCreationFixture() {
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        return transaction.execute(status -> {
-            RecruitingApplicationForm first = persistOpenForm(CREATION_GISU_ID, 101L);
-            RecruitingApplicationForm second = persistOpenForm(CREATION_GISU_ID, 102L);
-            return new CreationFixture(first.getId(), second.getId());
-        });
-    }
-
     private DecisionFixture persistDecisionFixture() {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         return transaction.execute(status -> {
-            RecruitingApplication first = persistDocumentPassedApplication(101L, 801L, "G7H8I9");
-            RecruitingApplication second = persistDocumentPassedApplication(102L, 802L, "J1K2L3");
+            RecruitingApplication first = persistDocumentPassedApplication(101L, 801L);
+            RecruitingApplication second = persistDocumentPassedApplication(102L, 802L);
             return new DecisionFixture(first.getId(), second.getId());
         });
     }
@@ -258,8 +180,7 @@ class RecruitingApplicantConcurrencyTest {
 
     private RecruitingApplication persistDocumentPassedApplication(
         Long schoolId,
-        Long formResponseId,
-        String applicationKey
+        Long formResponseId
     ) {
         RecruitingApplicationForm form = persistOpenForm(DECISION_GISU_ID, schoolId);
         RecruitingApplication application = RecruitingApplication.createMemberDraft(
@@ -272,8 +193,7 @@ class RecruitingApplicantConcurrencyTest {
                 RecruitingApplicantEmail.from(APPLICANT_EMAIL),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            applicationKey
+            )
         );
         application.submit(APPLICANT_MEMBER_ID);
         application.skipInterview(DECIDER_MEMBER_ID, "면접 미진행");
@@ -308,9 +228,6 @@ class RecruitingApplicantConcurrencyTest {
     @FunctionalInterface
     private interface ThrowingBooleanSupplier {
         boolean getAsBoolean() throws Exception;
-    }
-
-    private record CreationFixture(Long firstFormId, Long secondFormId) {
     }
 
     private record DecisionFixture(Long firstApplicationId, Long secondApplicationId) {

@@ -61,8 +61,7 @@ abstract class RecruitingPersistenceAdapterTestSupport {
                 RecruitingApplicantEmail.from(applicantName.replace(':', '.') + "@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            String.format("%06d", seed)
+            )
         );
         moveToStatus(application, status);
         em.persist(application);

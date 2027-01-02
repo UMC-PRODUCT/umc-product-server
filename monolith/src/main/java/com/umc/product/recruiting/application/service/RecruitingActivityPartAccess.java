@@ -17,7 +17,9 @@ public class RecruitingActivityPartAccess {
     private final RecruitingActivityPartPort activityParts;
 
     public Access require(Long memberId, Long gisuId, Long roleId, Long partId, boolean write) {
-        var role = roleSelection.requireInGisu(memberId, gisuId, roleId);
+        var role = write
+            ? roleSelection.requireForWrite(memberId, gisuId, roleId)
+            : roleSelection.requireInGisu(memberId, gisuId, roleId);
         RecruitingSettingsRoleSelection.require(role.centralMember() || (!write && (role.chapterPresident() || role.schoolAdmin())));
         var part = activityParts.findByGisuIdAndPartId(gisuId, partId)
             .orElseThrow(() -> new RecruitingDomainException(RecruitingErrorCode.ACTIVITY_PART_NOT_FOUND));

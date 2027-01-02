@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.adapter.in.web.v2;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,6 +21,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.umc.product.common.domain.enums.ChallengerTrack;
+import com.umc.product.global.config.QueryStatsHolder;
 import com.umc.product.maintenance.application.port.in.command.RefreshMaintenanceStateUseCase;
 import com.umc.product.member.application.port.out.SaveMemberPort;
 import com.umc.product.member.domain.Member;
@@ -27,10 +29,13 @@ import com.umc.product.organization.application.port.out.command.SaveGisuPort;
 import com.umc.product.organization.application.port.out.query.LoadGisuPort;
 import com.umc.product.organization.domain.Gisu;
 import com.umc.product.organization.domain.School;
+import com.umc.product.recruiting.application.port.in.query.ListPublicRecruitingNoticesV2UseCase;
+import com.umc.product.recruiting.application.port.in.query.dto.RecruitingPublicNoticesV2Info;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingApplicationFormPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.SaveRecruitingSeasonPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
+import com.umc.product.recruiting.domain.RecruitingNoticeStatus;
 import com.umc.product.recruiting.domain.RecruitingRound;
 import com.umc.product.recruiting.domain.RecruitingRoundConfiguration;
 import com.umc.product.recruiting.domain.RecruitingSeason;
@@ -43,6 +48,7 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
     private static final String PATH = "/api/v2/recruiting/notices/open";
     private static final String CLOSED_PATH = "/api/v2/recruiting/notices/closed";
     private static final String NOTICE_PATH = "/api/v2/recruiting/notices/{noticeId}";
+    private static final String PUBLIC_PATH = "/api/v2/recruiting/notices/public";
     private static final String TOKEN = "recruiting-notice-token";
     private static final ChallengerTrack TRACK = ChallengerTrack.WEB_PRODUCT_ENGINEER;
 
@@ -64,6 +70,8 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
     private SaveRecruitingApplicationFormPort saveApplicationFormPort;
     @Autowired
     private RefreshMaintenanceStateUseCase refreshMaintenanceStateUseCase;
+    @Autowired
+    private ListPublicRecruitingNoticesV2UseCase listPublicNoticesUseCase;
 
     private Instant now;
     private Gisu gisu;
@@ -226,6 +234,88 @@ class RecruitingNoticeV2ApiIntegrationTest extends IntegrationTestSupport {
         getNotice(memberId, otherSchoolRound.getId())
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("RECRUITING-0002"));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않아도 진행 중 탭에 전체 학교 공고를 학교마다 1건씩, 초안 없이 카드와 페이지 정보로 응답한다")
+    void returnsPublicOpenNoticesWithoutLogin() throws Exception {
+        // given
+        School otherSchool = schoolFixture.학교("다른대학교");
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        RecruitingSeason otherSeason = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), otherSchool.getId()));
+        RecruitingRound closingSoon = savePublishedRound(RecruitingRound.createRegular(
+            season, "11기 본모집", configuration(now.minus(Duration.ofDays(3)))));
+        RecruitingRound closingLater = savePublishedRound(RecruitingRound.createRegular(
+            otherSeason, "다른대학교 11기 본모집", configuration(now.minus(Duration.ofDays(1)))));
+        saveRoundPort.save(RecruitingRound.createAdditional(
+            otherSeason, 1, "작성 중인 추가모집", configuration(now.minus(Duration.ofDays(1)))));
+
+        // when & then
+        mockMvc.perform(get(PUBLIC_PATH).param("status", "OPEN"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.generation").value(gisu.getGeneration()))
+            .andExpect(jsonPath("$.result.page").value(1))
+            .andExpect(jsonPath("$.result.totalPages").value(1))
+            .andExpect(jsonPath("$.result.notices.length()").value(2))
+            .andExpect(jsonPath("$.result.notices[0].noticeId").value(closingSoon.getId()))
+            .andExpect(jsonPath("$.result.notices[0].title").value("11기 본모집"))
+            .andExpect(jsonPath("$.result.notices[0].schoolName").value("UMC대학교"))
+            .andExpect(jsonPath("$.result.notices[0].recruitableTracks[0]").value(TRACK.name()))
+            .andExpect(jsonPath("$.result.notices[0].documentEndAt")
+                .value(now.plus(Duration.ofDays(4)).toString()))
+            .andExpect(jsonPath("$.result.notices[1].noticeId").value(closingLater.getId()))
+            .andExpect(jsonPath("$.result.notices[1].schoolName").value("다른대학교"));
+    }
+
+    @Test
+    @DisplayName("로그인하지 않아도 마감 탭에 운영진이 닫은 공고를 응답한다")
+    void returnsPublicClosedNoticesWithoutLogin() throws Exception {
+        // given
+        RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), school.getId()));
+        RecruitingRound closed = saveClosedRound(RecruitingRound.createRegular(
+            season, "11기 본모집", configuration(now.minus(Duration.ofDays(30)))));
+        savePublishedRound(RecruitingRound.createAdditional(
+            season, 1, "11기 추가모집 1차", configuration(now.minus(Duration.ofDays(1)))));
+
+        // when & then
+        mockMvc.perform(get(PUBLIC_PATH).param("status", "CLOSED").param("page", "9"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.page").value(1))
+            .andExpect(jsonPath("$.result.totalPages").value(1))
+            .andExpect(jsonPath("$.result.notices.length()").value(1))
+            .andExpect(jsonPath("$.result.notices[0].noticeId").value(closed.getId()));
+    }
+
+    @Test
+    @DisplayName("비로그인 목록은 status가 없거나 OPEN·CLOSED가 아니면 400을 응답한다")
+    void publicNoticesRequireValidStatus() throws Exception {
+        // when & then
+        mockMvc.perform(get(PUBLIC_PATH)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(PUBLIC_PATH).param("status", "DRAFT")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("비로그인 목록은 학교·공고 수와 상관없이 기수·공고·학교 상세(학교·링크) 4번만 조회한다")
+    void publicNoticesUseFixedNumberOfQueries() {
+        // given
+        for (int i = 0; i < 8; i++) {
+            School each = schoolFixture.학교("학교" + i);
+            RecruitingSeason season = saveSeasonPort.save(RecruitingSeason.create(gisu.getId(), each.getId()));
+            savePublishedRound(RecruitingRound.createRegular(season, configuration(now.minus(Duration.ofHours(i + 1)))));
+        }
+
+        // when
+        QueryStatsHolder.init();
+        try {
+            RecruitingPublicNoticesV2Info result = listPublicNoticesUseCase.listPublicNotices(
+                RecruitingNoticeStatus.OPEN, 1);
+
+            // then
+            assertThat(result.notices()).hasSize(6);
+            assertThat(QueryStatsHolder.getQueryCount()).isEqualTo(4);
+        } finally {
+            QueryStatsHolder.clear();
+        }
     }
 
     private Long memberOf(Long schoolId) {

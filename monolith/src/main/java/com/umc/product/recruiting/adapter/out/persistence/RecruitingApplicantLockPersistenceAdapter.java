@@ -1,5 +1,6 @@
 package com.umc.product.recruiting.adapter.out.persistence;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -17,7 +18,7 @@ import jakarta.persistence.PersistenceContext;
 @Component
 public class RecruitingApplicantLockPersistenceAdapter implements LockRecruitingApplicantPort {
 
-    private static final String LOCK_TIMEOUT = "3s";
+    private static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(3);
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -28,13 +29,33 @@ public class RecruitingApplicantLockPersistenceAdapter implements LockRecruiting
         Long applicantMemberId,
         Collection<String> normalizedEmails
     ) {
+        lockByGisuAndApplicant(gisuId, applicantMemberId, normalizedEmails, DEFAULT_LOCK_TIMEOUT);
+    }
+
+    @Override
+    public void lockByGisuAndApplicant(
+        Long gisuId,
+        Long applicantMemberId,
+        Collection<String> normalizedEmails,
+        Duration timeout
+    ) {
         RecruitingLockExceptionTranslator.translate(() -> {
-            entityManager.createNativeQuery("SET LOCAL lock_timeout = '" + LOCK_TIMEOUT + "'")
+            entityManager.createNativeQuery("SET LOCAL lock_timeout = '" + timeout.toMillis() + "ms'")
                 .executeUpdate();
             lockKeys(gisuId, applicantMemberId, normalizedEmails)
                 .forEach(this::acquireTransactionLock);
             return null;
         });
+    }
+
+    @Override
+    public boolean tryLockSubmission(Long roundId, Long applicantMemberId) {
+        Object acquired = entityManager.createNativeQuery("""
+            SELECT pg_try_advisory_xact_lock(hashtextextended(CAST(:lockKey AS text), 0))
+            """)
+            .setParameter("lockKey", "recruiting:round:%d:member:%d:submit".formatted(roundId, applicantMemberId))
+            .getSingleResult();
+        return Boolean.TRUE.equals(acquired);
     }
 
     private Stream<String> lockKeys(

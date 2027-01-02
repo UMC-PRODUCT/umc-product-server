@@ -35,7 +35,6 @@ import com.umc.product.organization.application.port.in.query.dto.school.SchoolD
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingClosedNoticesV2Info;
 import com.umc.product.recruiting.application.port.in.query.dto.RecruitingNoticeV2Info;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingApplicationFormPort;
-import com.umc.product.recruiting.application.port.out.LoadRecruitingRoundPort;
 import com.umc.product.recruiting.application.port.out.LoadRecruitingSeasonPort;
 import com.umc.product.recruiting.domain.RecruitingApplicationForm;
 import com.umc.product.recruiting.domain.RecruitingRound;
@@ -67,8 +66,6 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
     @Mock
     LoadRecruitingSeasonPort loadSeasonPort;
     @Mock
-    LoadRecruitingRoundPort loadRoundPort;
-    @Mock
     LoadRecruitingApplicationFormPort loadApplicationFormPort;
     @Mock
     Clock clock;
@@ -82,7 +79,6 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
     void setUp() {
         RecruitingNoticeV2Finder noticeFinder = new RecruitingNoticeV2Finder(
             getGisuUseCase,
-            loadRoundPort,
             loadApplicationFormPort
         );
         service = new RecruitingNoticeV2QueryService(
@@ -164,19 +160,17 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
     }
 
     @Test
-    @DisplayName("초안 회차와 초안·없는 지원 양식 공고는 마감 기간이 지나도 목록에서 빠진다")
+    @DisplayName("초안 회차와 초안 지원 양식 공고는 마감 기간이 지나도 목록에서 빠진다")
     void excludesDraftNotices() {
         // given
         givenMemberWithSchool();
         givenCurrentGisu();
         RecruitingRound draftRound = regularLike(CLOSED_WINDOW, 201L, 1);
         RecruitingRound draftForm = openedRound(regularLike(CLOSED_WINDOW, 202L, 2));
-        RecruitingRound withoutForm = openedRound(regularLike(CLOSED_WINDOW, 203L, 3));
         RecruitingApplicationForm draftRoundForm = RecruitingApplicationForm.create(draftRound, 901L);
         RecruitingApplicationForm unpublished = RecruitingApplicationForm.create(draftForm, 902L);
         given(loadSeasonPort.findByGisuIdAndSchoolId(GISU_ID, SCHOOL_ID)).willReturn(Optional.of(season));
-        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(draftRound, draftForm, withoutForm));
-        given(loadApplicationFormPort.listByRoundIds(List.of(201L, 202L, 203L)))
+        given(loadApplicationFormPort.listActiveBySeasonId(100L))
             .willReturn(List.of(draftRoundForm, unpublished));
 
         // when
@@ -281,7 +275,8 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
         RecruitingRound round = RecruitingRound.createRegular(otherSeason, configuration(OPEN_WINDOW));
         round.open();
         ReflectionTestUtils.setField(round, "id", 200L);
-        given(loadRoundPort.findById(200L)).willReturn(Optional.of(round));
+        given(loadApplicationFormPort.findActiveByRoundId(200L))
+            .willReturn(Optional.of(RecruitingApplicationForm.create(round, 900L)));
 
         // when & then
         assertNotFound(200L);
@@ -321,8 +316,7 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
         givenMemberWithSchool();
         givenCurrentGisu();
         RecruitingRound round = openedRound(regularLike(OPEN_WINDOW, 200L, 1));
-        given(loadRoundPort.findById(200L)).willReturn(Optional.of(round));
-        given(loadApplicationFormPort.findByRoundId(200L)).willReturn(Optional.empty());
+        given(loadApplicationFormPort.findActiveByRoundId(200L)).willReturn(Optional.empty());
 
         // when & then
         assertNotFound(200L);
@@ -346,7 +340,7 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
         // given
         givenMemberWithSchool();
         givenCurrentGisu();
-        given(loadRoundPort.findById(999L)).willReturn(Optional.empty());
+        given(loadApplicationFormPort.findActiveByRoundId(999L)).willReturn(Optional.empty());
 
         // when & then
         assertNotFound(999L);
@@ -363,7 +357,8 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
         RecruitingRound round = RecruitingRound.createRegular(pastSeason, configuration(CLOSED_WINDOW));
         round.open();
         ReflectionTestUtils.setField(round, "id", 200L);
-        given(loadRoundPort.findById(200L)).willReturn(Optional.of(round));
+        given(loadApplicationFormPort.findActiveByRoundId(200L))
+            .willReturn(Optional.of(RecruitingApplicationForm.create(round, 900L)));
 
         // when & then
         assertNotFound(200L);
@@ -380,7 +375,7 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
 
         // when & then
         assertNotFound(200L);
-        then(loadRoundPort).should(never()).findById(any());
+        then(loadApplicationFormPort).should(never()).findActiveByRoundId(any());
     }
 
     private void assertNotFound(Long noticeId) {
@@ -407,17 +402,14 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
 
     private void givenRounds(RecruitingRound... rounds) {
         given(loadSeasonPort.findByGisuIdAndSchoolId(GISU_ID, SCHOOL_ID)).willReturn(Optional.of(season));
-        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(rounds));
-        List<Long> roundIds = Arrays.stream(rounds).map(RecruitingRound::getId).toList();
-        given(loadApplicationFormPort.listByRoundIds(roundIds)).willReturn(
+        given(loadApplicationFormPort.listActiveBySeasonId(100L)).willReturn(
             Arrays.stream(rounds).map(this::formOf).toList()
         );
     }
 
     /** 본문 조회가 /open과 같은 선택 함수로 진행 중 공고를 고를 때 읽는 시즌의 회차와 양식. */
     private void givenSeasonRounds(RecruitingRound... rounds) {
-        given(loadRoundPort.listBySeasonId(100L)).willReturn(List.of(rounds));
-        given(loadApplicationFormPort.listByRoundIds(Arrays.stream(rounds).map(RecruitingRound::getId).toList()))
+        given(loadApplicationFormPort.listActiveBySeasonId(100L))
             .willReturn(Arrays.stream(rounds).map(this::formOf).toList());
     }
 
@@ -426,8 +418,7 @@ class RecruitingNoticeV2ClosedQueryServiceTest {
     }
 
     private void givenRoundWithForm(RecruitingRound round, RecruitingApplicationForm form) {
-        given(loadRoundPort.findById(round.getId())).willReturn(Optional.of(round));
-        given(loadApplicationFormPort.findByRoundId(round.getId())).willReturn(Optional.of(form));
+        given(loadApplicationFormPort.findActiveByRoundId(round.getId())).willReturn(Optional.of(form));
     }
 
     private RecruitingApplicationForm formOf(RecruitingRound round) {

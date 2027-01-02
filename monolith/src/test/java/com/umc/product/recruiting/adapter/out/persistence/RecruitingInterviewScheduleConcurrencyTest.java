@@ -268,8 +268,7 @@ class RecruitingInterviewScheduleConcurrencyTest {
                 RecruitingApplicantEmail.from("batch" + seed + "-" + index + "@example.com"),
                 ChallengerTrack.WEB_PRODUCT_ENGINEER,
                 null
-            ),
-            String.format("%06d", seed + index)
+            )
         );
         application.submit(applicantMemberId);
         application.assignInterview(requesterMemberId, null);

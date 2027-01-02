@@ -18,6 +18,8 @@ Chat WebSocket/STOMP는 공통 k6 하네스를 사용한다. 실행·확장은 [
 | `loadtest/scripts/prepare-data.sh` | API 시딩 후 `seed.json` 생성 |
 | `loadtest/scripts/prepare-chat-data.sh` | Chat 테스트 회원·방 생성 후 전용 시드 파일 저장 |
 | `loadtest/scripts/run-chat-test.sh` | Chat 시나리오 실행 및 실행별 조건·결과 저장 |
+| `loadtest/scripts/prepare-recruiting-submit-data.sh` | 리크루팅 제출 공고·회원 시딩(SEED-008) 후 전용 시드 파일 저장 |
+| `loadtest/scripts/run-recruiting-submit.sh` | 리크루팅 제출 spike 실행, 요청 기록 정리, 정합성 SQL(`recruiting-submit-consistency.sql`) |
 | `loadtest/scripts/new-run.sh` | 실행 기록 템플릿 생성 |
 | `loadtest/run.sh` · `lib/` · `scenarios/notice/` | notice 전/후 비교 미니 하네스 (로컬 실행) |
 | `loadtest/compare.sh` | 두 실행(summary.json)의 p95/p99/에러율/RPS 비교 (jq 필요) |
@@ -93,7 +95,7 @@ dev·Preview의 `/test/**`는 Basic 인증 뒤에 있어 `TEST_API_BASIC_AUTH`�
 
 1. **k6 (항상)** — `scenarios/<profile>/<이름>.js` + `script.js` REGISTRY 한 줄. 상세: `loadtest/k6/README.md`
 2. **시드 데이터 (필요할 때만, 규모로 분기)**
-   - 소규모 → SeedController 에 이미 있는지 확인(SEED-001~007). 없으면 SEED-007 패턴 복제 후 `prepare-data.sh` 에 호출 스텝. **도메인 지식은 Java 에, bash 는 순서만.**
+   - 소규모 → SeedController 에 이미 있는지 확인(SEED-001~008, SEED-008은 리크루팅 제출용 `RecruitingSubmitSeedController`). 없으면 SEED-007 패턴 복제 후 `prepare-data.sh` 에 호출 스텝. **도메인 지식은 Java 에, bash 는 순서만.**
    - 대규모 → `BulkSeedService` 에 seedXxx 단계. 새 테이블당 3곳: Row record → 포트 메서드+어댑터 SQL → 서비스 생성 로직(기존 rng 재사용). `ANALYZE_TABLES`·Result 카운트 갱신.
    - 벌크는 시나리오별 픽스처가 아니라 **공유 월드 1개** — 필요 없는 모양은 `app.bulk-seed.*` 0 으로 끄고, 새 모양은 월드에 추가.
 3. **k6 가 고를 ID (필요할 때만)** — seed.json `targets` + `lib/data.js` pick 함수 (`pickProjectId` 참조).
