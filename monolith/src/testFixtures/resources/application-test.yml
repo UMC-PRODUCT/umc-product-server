@@ -82,9 +82,6 @@ app:
   # 요청 제한을 검증하는 테스트는 직접 켠다.
   api-rate-limit:
     enabled: false
-  project:
-    quota-edit:
-      open-until: ""
   websocket:
     broker:
       mode: simple

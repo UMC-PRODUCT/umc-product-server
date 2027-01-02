@@ -16,10 +16,10 @@ import com.umc.product.project.domain.enums.MatchingType;
 
 class ProjectQuotaEditPolicyTest {
     private static final Instant NOW = Instant.parse("2026-12-05T03:00:00Z");
-    private final ProjectQuotaEditPolicy sut = new ProjectQuotaEditPolicy(new ProjectQuotaEditProperties(null));
+    private final ProjectQuotaEditPolicy sut = new ProjectQuotaEditPolicy();
 
     @ParameterizedTest
-    @CsvSource({"-1,true", "0,false", "60,false", "61,true", "120,true", "121,false", "200,false",
+    @CsvSource({"-1,true", "0,false", "30,false", "60,false", "61,true", "120,true", "121,false", "200,false",
         "260,false", "261,true", "320,true", "321,false", "400,true", "459,true", "460,false"})
     void 최초배정_선발_랜덤기간만_수정하고_지원기간과_차수사이_종료후는_잠근다(long seconds, boolean allowed) {
         // given
@@ -43,16 +43,6 @@ class ProjectQuotaEditPolicyTest {
         assertThat(sut.evaluate(ChallengerPart.WEB_PRODUCT_ENGINEER, List.of(design, developer), NOW)
             .capability().allowed()).isFalse();
         assertThat(sut.evaluate(ChallengerPart.PLAN, List.of(design, developer), NOW).capability().allowed()).isFalse();
-    }
-
-    @Test
-    void 기존_연장설정이_있어도_지원기간은_열리지_않는다() {
-        // given
-        var extended = new ProjectQuotaEditPolicy(new ProjectQuotaEditProperties(NOW.plusSeconds(999)));
-
-        // when & then
-        assertThat(extended.evaluate(ChallengerPart.DESIGN, List.of(round(MatchingPhase.FIRST, -60, 60, 120)), NOW)
-            .capability().allowed()).isFalse();
     }
 
     @Test
