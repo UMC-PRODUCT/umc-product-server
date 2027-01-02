@@ -13,12 +13,8 @@ import com.umc.product.project.domain.enums.MatchingType;
 import com.umc.product.project.domain.exception.ProjectDomainException;
 import com.umc.product.project.domain.exception.ProjectErrorCode;
 
-import lombok.RequiredArgsConstructor;
-
 @Component
-@RequiredArgsConstructor
 public class ProjectQuotaEditPolicy {
-    private final ProjectQuotaEditProperties properties;
 
     public EditWindow evaluate(ChallengerPart part, List<ProjectMatchingRound> rounds, Instant now) {
         var type = MatchingType.fromPart(part).orElse(null);

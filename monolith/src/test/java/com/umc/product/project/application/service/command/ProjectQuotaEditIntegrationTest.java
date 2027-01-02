@@ -24,7 +24,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.umc.product.authorization.application.port.in.command.EvictAuthoritySnapshotCacheUseCase;
@@ -38,9 +37,8 @@ import com.umc.product.support.fixture.ProjectManualMatchingFixture.Scenario;
 import com.umc.product.support.fixture.ProjectQuotaManagementFixture;
 
 @AutoConfigureMockMvc(addFilters = false)
-@Import(ProjectQuotaEditExtensionIntegrationTest.FixedTimeConfiguration.class)
-@TestPropertySource(properties = "app.project.quota-edit.open-until=2026-11-13T04:00:00Z")
-class ProjectQuotaEditExtensionIntegrationTest extends IntegrationTestSupport {
+@Import(ProjectQuotaEditIntegrationTest.FixedTimeConfiguration.class)
+class ProjectQuotaEditIntegrationTest extends IntegrationTestSupport {
     private static final Instant NOW = Instant.parse("2026-11-13T03:00:00Z");
     @Autowired ProjectQuotaManagementFixture fixture;
     @Autowired ProjectManualMatchingFixture projects;
@@ -72,7 +70,7 @@ class ProjectQuotaEditExtensionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 연장설정이_있어도_차수가_끝난_공백에는_TO를_수정하지_못한다() throws Exception {
+    void 차수가_끝난_공백에는_TO를_수정하지_못한다() throws Exception {
         // given
         fixture.차수(scenario, MatchingType.PLAN_DESIGN, MatchingPhase.FIRST,
             NOW.minusSeconds(7200), NOW.minusSeconds(6000), NOW.minusSeconds(5000));
